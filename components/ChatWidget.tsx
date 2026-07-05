@@ -1,0 +1,426 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+type Message = {
+  role: "user" | "assistant";
+  content: string;
+};
+
+export default function ChatWidget() {
+  const [input, setInput] = useState("");
+  const [messages, setMessages] = useState<Message[]>([
+    {
+      role: "assistant",
+      content: "Hello! What treatment are you interested in?",
+    },
+  ]);
+  const [loading, setLoading] = useState(false);
+  const [leadName, setLeadName] = useState("");
+  const [leadPhone, setLeadPhone] = useState("");
+  const [leadService, setLeadService] = useState("");
+  const [leadPreferredDate, setLeadPreferredDate] = useState("");
+  const [leadSaving, setLeadSaving] = useState(false);
+  const [visitorId, setVisitorId] = useState<string | null>(null);
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [initializing, setInitializing] = useState(true);
+
+  async function tryAutoSaveLead(userText: string) {
+    try {
+      const extractRes = await fetch("/api/extract-lead", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ text: userText }),
+      });
+
+      const extractData = await extractRes.json();
+
+      if (!extractRes.ok || !extractData.isLead) {
+        return;
+      }
+
+      const extractedLead = extractData.lead;
+
+      const message = [
+        ...messages,
+        { role: "user" as const, content: userText },
+      ]
+        .map((msg) => `${msg.role}: ${msg.content}`)
+        .join("\n");
+
+      const saveRes = await fetch("/api/leads", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: extractedLead.name || "",
+          phone: extractedLead.phone,
+          service: extractedLead.service || "",
+          preferred_date: extractedLead.preferred_date || "",
+          message,
+        }),
+      });
+
+      const saveData = await saveRes.json();
+
+      if (!saveRes.ok) {
+        console.error("Auto lead save failed:", saveData);
+        return;
+      }
+
+      if (conversationId && visitorId && saveData.lead?.id) {
+        const linkRes = await fetch(
+          `/api/conversations/${conversationId}/link-lead`,
+          {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              lead_id: saveData.lead.id,
+              visitor_id: visitorId,
+            }),
+          },
+        );
+
+        if (!linkRes.ok) {
+          const linkData = await linkRes.json();
+          console.error("Could not link lead to conversation:", linkData);
+        }
+      }
+
+      setMessages((currentMessages) => [
+        ...currentMessages,
+        {
+          role: "assistant",
+          content:
+            "Perfect, I saved your contact details. The clinic will contact you soon.",
+        },
+      ]);
+    } catch (error) {
+      console.error("Auto lead extraction failed:", error);
+    }
+  }
+
+  useEffect(() => {
+    async function initializeConversation() {
+      try {
+        let storedVisitorId = localStorage.getItem(
+          "ai_receptionist_visitor_id",
+        );
+
+        if (!storedVisitorId) {
+          storedVisitorId = crypto.randomUUID();
+          localStorage.setItem("ai_receptionist_visitor_id", storedVisitorId);
+        }
+
+        setVisitorId(storedVisitorId);
+
+        const conversationRes = await fetch("/api/conversations", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            visitor_id: storedVisitorId,
+            channel: "website",
+          }),
+        });
+
+        const conversationData = await conversationRes.json();
+
+        if (!conversationRes.ok) {
+          throw new Error(
+            conversationData.error || "Could not initialize conversation",
+          );
+        }
+
+        const id = conversationData.conversation.id as string;
+        setConversationId(id);
+
+        const messagesRes = await fetch(
+          `/api/conversations/${id}/messages?visitor_id=${encodeURIComponent(
+            storedVisitorId,
+          )}`,
+        );
+
+        const messagesData = await messagesRes.json();
+
+        if (!messagesRes.ok) {
+          throw new Error(messagesData.error || "Could not load messages");
+        }
+
+        if (messagesData.messages?.length) {
+          setMessages(
+            messagesData.messages
+              .filter(
+                (message: { role: string }) =>
+                  message.role === "user" || message.role === "assistant",
+              )
+              .map(
+                (message: { role: "user" | "assistant"; content: string }) => ({
+                  role: message.role,
+                  content: message.content,
+                }),
+              ),
+          );
+        }
+      } catch (error) {
+        console.error("Conversation initialization failed:", error);
+      } finally {
+        setInitializing(false);
+      }
+    }
+
+    initializeConversation();
+  }, []);
+
+  async function saveConversationMessage(
+    role: "user" | "assistant",
+    content: string,
+  ) {
+    if (!conversationId || !visitorId) return;
+
+    const res = await fetch(`/api/conversations/${conversationId}/messages`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        role,
+        content,
+        visitor_id: visitorId,
+      }),
+    });
+
+    if (!res.ok) {
+      const data = await res.json();
+      console.error("Message persistence failed:", data);
+    }
+  }
+
+  async function sendMessage() {
+    const text = input.trim();
+
+    if (!text || loading || initializing || !conversationId) return;
+
+    const newMessages: Message[] = [
+      ...messages,
+      { role: "user", content: text },
+    ];
+
+    setMessages(newMessages);
+    await saveConversationMessage("user", text);
+    setInput("");
+    setLoading(true);
+
+    tryAutoSaveLead(text);
+
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          messages: newMessages,
+          conversation_id: conversationId ?? undefined,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        console.error("Chat API error response:", data);
+        throw new Error(data.error || "Chat request failed");
+      }
+
+      const assistantReply = data.reply || "Sorry, I could not answer.";
+
+      setMessages([
+        ...newMessages,
+        {
+          role: "assistant",
+          content: assistantReply,
+        },
+      ]);
+
+      await saveConversationMessage("assistant", assistantReply);
+    } catch (error) {
+      console.error("Chat request failed:", error);
+
+      setMessages([
+        ...newMessages,
+        {
+          role: "assistant",
+          content: "Something went wrong. Check the terminal error.",
+        },
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function saveLead() {
+    if (!leadPhone.trim()) {
+      alert("Phone is required.");
+      return;
+    }
+
+    setLeadSaving(true);
+
+    const message = messages
+      .map((msg) => `${msg.role}: ${msg.content}`)
+      .join("\n");
+
+    try {
+      const res = await fetch("/api/leads", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: leadName.trim(),
+          phone: leadPhone.trim(),
+          service: leadService.trim(),
+          preferred_date: leadPreferredDate.trim(),
+          message,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        console.error("Lead save error:", data);
+        throw new Error(data.error || "Could not save lead");
+      }
+
+      if (conversationId && visitorId && data.lead?.id) {
+        const linkRes = await fetch(
+          `/api/conversations/${conversationId}/link-lead`,
+          {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              lead_id: data.lead.id,
+              visitor_id: visitorId,
+            }),
+          },
+        );
+
+        if (!linkRes.ok) {
+          const linkData = await linkRes.json();
+          console.error("Could not link lead to conversation:", linkData);
+        }
+      }
+
+      alert("Lead saved successfully.");
+
+      setLeadName("");
+      setLeadPhone("");
+      setLeadService("");
+      setLeadPreferredDate("");
+    } catch (error) {
+      console.error("Lead request failed:", error);
+      alert("Could not save lead. Check terminal.");
+    } finally {
+      setLeadSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed bottom-6 right-6 flex h-[520px] w-[360px] flex-col overflow-hidden rounded-2xl border bg-white shadow-2xl">
+      <div className="bg-black px-4 py-3 text-white">
+        <p className="font-semibold">Clinic Assistant</p>
+        <p className="text-xs text-gray-300">AI receptionist demo</p>
+      </div>
+
+      <div className="flex-1 space-y-3 overflow-y-auto bg-gray-50 p-4">
+        {messages.map((message, index) => (
+          <div
+            key={index}
+            className={`max-w-[85%] rounded-2xl px-4 py-2 text-sm ${
+              message.role === "user"
+                ? "ml-auto bg-black text-white"
+                : "mr-auto bg-white text-gray-900 shadow"
+            }`}>
+            {message.content}
+          </div>
+        ))}
+
+        {loading && (
+          <div className="mr-auto rounded-2xl bg-white px-4 py-2 text-sm text-gray-500 shadow">
+            Typing...
+          </div>
+        )}
+      </div>
+
+      <div className="border-t bg-white p-3">
+        <div className="mb-2 flex gap-2">
+          <input
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                sendMessage();
+              }
+            }}
+            placeholder="Write message..."
+            className="flex-1 rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-black placeholder:text-gray-400 outline-none focus:border-black"
+          />
+
+          <button
+            type="button"
+            onClick={sendMessage}
+            disabled={initializing || loading || !input.trim()}
+            className="rounded-xl bg-black px-5 py-2 text-sm font-medium text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-400 disabled:text-white">
+            {loading ? "..." : "Send"}
+          </button>
+        </div>
+
+        <div className="space-y-2">
+          <input
+            value={leadName}
+            onChange={(event) => setLeadName(event.target.value)}
+            placeholder="Name"
+            className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-black placeholder:text-gray-400 outline-none focus:border-black"
+          />
+
+          <input
+            value={leadPhone}
+            onChange={(event) => setLeadPhone(event.target.value)}
+            placeholder="Phone *"
+            className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-black placeholder:text-gray-400 outline-none focus:border-black"
+          />
+
+          <input
+            value={leadService}
+            onChange={(event) => setLeadService(event.target.value)}
+            placeholder="Service"
+            className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-black placeholder:text-gray-400 outline-none focus:border-black"
+          />
+
+          <input
+            value={leadPreferredDate}
+            onChange={(event) => setLeadPreferredDate(event.target.value)}
+            placeholder="Preferred date/time"
+            className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-black placeholder:text-gray-400 outline-none focus:border-black"
+          />
+
+          <button
+            type="button"
+            onClick={saveLead}
+            disabled={leadSaving || !leadPhone.trim()}
+            className="w-full rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-500">
+            {leadSaving ? "Saving..." : "Save lead"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

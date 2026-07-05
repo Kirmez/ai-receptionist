@@ -1,0 +1,242 @@
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { normalizePhone } from "@/lib/normalizePhone";
+import { checkAppointmentAvailability } from "@/lib/checkAppointmentAvailability";
+import { fromZonedTime } from "date-fns-tz";
+
+/**
+ * Booking + availability logic shared by the website chat, the WhatsApp
+ * webhook, and the REST routes. Pure functions over supabaseAdmin so any
+ * server context can call them directly (no fragile self-`fetch`).
+ */
+
+export type CreateAppointmentInput = {
+  lead_id?: string | null;
+  conversation_id?: string | null;
+  client_name?: string | null;
+  client_phone: string;
+  service?: string | null;
+  appointment_date: string; // YYYY-MM-DD
+  appointment_time: string; // HH:mm
+  duration_minutes?: number;
+  notes?: string | null;
+};
+
+export type CreateAppointmentResult = {
+  ok: boolean;
+  status: number;
+  appointment?: unknown;
+  error?: string;
+};
+
+function timeToMinutes(time: string) {
+  const [h, m] = time.split(":").map(Number);
+  return h * 60 + m;
+}
+
+function minutesToTime(total: number) {
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+export async function createAppointment(
+  businessId: string,
+  input: CreateAppointmentInput,
+): Promise<CreateAppointmentResult> {
+  const normalizedPhone = normalizePhone(input.client_phone);
+
+  const { data: business, error: businessError } = await supabaseAdmin
+    .from("businesses")
+    .select("timezone")
+    .eq("id", businessId)
+    .single();
+
+  if (businessError || !business) {
+    return { ok: false, status: 500, error: "Could not load business timezone" };
+  }
+
+  const businessTimezone = business.timezone || "Europe/Madrid";
+
+  if (input.conversation_id) {
+    const { data: conversation, error: conversationError } = await supabaseAdmin
+      .from("conversations")
+      .select("id")
+      .eq("id", input.conversation_id)
+      .eq("business_id", businessId)
+      .maybeSingle();
+
+    if (conversationError) {
+      return { ok: false, status: 500, error: "Could not validate conversation" };
+    }
+    if (!conversation) {
+      return { ok: false, status: 400, error: "Invalid conversation" };
+    }
+  }
+
+  const { data: existingLead } = await supabaseAdmin
+    .from("leads")
+    .select("id")
+    .eq("business_id", businessId)
+    .eq("phone", normalizedPhone)
+    .maybeSingle();
+
+  const resolvedLeadId = input.lead_id || existingLead?.id || null;
+
+  let resolvedConversationId = input.conversation_id ?? null;
+
+  if (!resolvedConversationId && resolvedLeadId) {
+    const { data: linkedConversation } = await supabaseAdmin
+      .from("conversations")
+      .select("id")
+      .eq("business_id", businessId)
+      .eq("lead_id", resolvedLeadId)
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    resolvedConversationId = linkedConversation?.id ?? null;
+  }
+
+  const dateTime = fromZonedTime(
+    `${input.appointment_date}T${input.appointment_time}:00`,
+    businessTimezone,
+  );
+
+  if (Number.isNaN(dateTime.getTime())) {
+    return { ok: false, status: 400, error: "Invalid appointment date or time" };
+  }
+  if (dateTime.getTime() <= Date.now()) {
+    return { ok: false, status: 400, error: "Appointment time must be in the future" };
+  }
+
+  const startsAt = dateTime.toISOString();
+  const durationMinutes = input.duration_minutes || 60;
+
+  const availability = await checkAppointmentAvailability({
+    startsAt,
+    durationMinutes,
+  });
+
+  if (!availability.available) {
+    return {
+      ok: false,
+      status: 409,
+      error: availability.error || "This time slot is not available",
+    };
+  }
+
+  const { data: appointment, error } = await supabaseAdmin
+    .from("appointments")
+    .insert({
+      business_id: businessId,
+      lead_id: resolvedLeadId,
+      conversation_id: resolvedConversationId,
+      client_name: input.client_name || null,
+      client_phone: normalizedPhone,
+      service: input.service || null,
+      appointment_date: input.appointment_date || null,
+      appointment_time: input.appointment_time || null,
+      duration_minutes: durationMinutes,
+      starts_at: startsAt,
+      status: "pending",
+      notes: input.notes || null,
+    })
+    .select("*")
+    .single();
+
+  if (error) {
+    if (error.code === "23505") {
+      return {
+        ok: false,
+        status: 409,
+        error: "An active appointment already exists for this conversation.",
+      };
+    }
+    console.error("[appointmentService] create error:", error);
+    return { ok: false, status: 500, error: "Could not create appointment" };
+  }
+
+  await supabaseAdmin
+    .from("leads")
+    .update({ status: "booked" })
+    .eq("business_id", businessId)
+    .eq("phone", normalizedPhone);
+
+  return { ok: true, status: 200, appointment };
+}
+
+export type AvailableSlotsResult = {
+  slots: string[];
+  message: string;
+};
+
+export async function getAvailableSlots(
+  businessId: string,
+  params: { date: string; durationMinutes?: number },
+): Promise<AvailableSlotsResult> {
+  const durationMinutes = params.durationMinutes || 60;
+  const targetDate = new Date(`${params.date}T00:00:00`);
+
+  if (Number.isNaN(targetDate.getTime())) {
+    throw new Error("Invalid date");
+  }
+
+  const weekday = targetDate.getDay();
+
+  const { data: workingHours, error: whError } = await supabaseAdmin
+    .from("business_working_hours")
+    .select("is_open, start_time, end_time")
+    .eq("business_id", businessId)
+    .eq("weekday", weekday)
+    .single();
+
+  if (whError || !workingHours) {
+    throw new Error("Could not load working hours for this date");
+  }
+
+  if (!workingHours.is_open) {
+    return { slots: [], message: "Business is closed on this day" };
+  }
+
+  const { data: business, error: businessError } = await supabaseAdmin
+    .from("businesses")
+    .select("timezone, slot_interval_minutes")
+    .eq("id", businessId)
+    .single();
+
+  if (businessError || !business) {
+    throw new Error("Could not load business timezone");
+  }
+
+  const businessTimezone = business.timezone || "Europe/Madrid";
+  const slotIntervalMinutes = business.slot_interval_minutes || 30;
+  const startMinutes = timeToMinutes(workingHours.start_time || "10:00");
+  const endMinutes = timeToMinutes(workingHours.end_time || "20:00");
+
+  const slots: string[] = [];
+
+  for (
+    let minutes = startMinutes;
+    minutes + durationMinutes <= endMinutes;
+    minutes += slotIntervalMinutes
+  ) {
+    const time = minutesToTime(minutes);
+    const slotStart = fromZonedTime(`${params.date}T${time}:00`, businessTimezone);
+
+    if (slotStart.getTime() <= Date.now()) continue;
+
+    const availability = await checkAppointmentAvailability({
+      startsAt: slotStart.toISOString(),
+      durationMinutes,
+    });
+
+    if (availability.available) slots.push(time);
+  }
+
+  return {
+    slots,
+    message: slots.length
+      ? "Available slots found"
+      : "No available slots for this date",
+  };
+}

@@ -1,0 +1,76 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { DEMO_BUSINESS_ID } from "@/constants/demoBusiness";
+
+const LinkLeadSchema = z.object({
+  lead_id: z.string().uuid(),
+  visitor_id: z.string().uuid(),
+});
+
+type RouteContext = {
+  params: Promise<{
+    id: string;
+  }>;
+};
+
+export async function PATCH(req: NextRequest, context: RouteContext) {
+  try {
+    const { id } = await context.params;
+    const body = await req.json();
+
+    const parsed = LinkLeadSchema.safeParse(body);
+
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Invalid lead id" }, { status: 400 });
+    }
+
+    const { data: lead, error: leadError } = await supabaseAdmin
+      .from("leads")
+      .select("id")
+      .eq("id", parsed.data.lead_id)
+      .eq("business_id", DEMO_BUSINESS_ID)
+      .maybeSingle();
+
+    if (leadError) {
+      console.error("Lead validation error:", leadError);
+
+      return NextResponse.json(
+        { error: "Could not validate lead" },
+        { status: 500 },
+      );
+    }
+
+    if (!lead) {
+      return NextResponse.json({ error: "Invalid lead" }, { status: 400 });
+    }
+
+    const { data, error } = await supabaseAdmin
+      .from("conversations")
+      .update({
+        lead_id: parsed.data.lead_id,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", id)
+      .eq("business_id", DEMO_BUSINESS_ID)
+      .eq("visitor_id", parsed.data.visitor_id)
+      .select("id, lead_id")
+      .single();
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json({
+      success: true,
+      conversation: data,
+    });
+  } catch (error) {
+    console.error("Link lead error:", error);
+
+    return NextResponse.json(
+      { error: "Could not link lead to conversation" },
+      { status: 500 },
+    );
+  }
+}

@@ -1,0 +1,210 @@
+import { NextRequest, NextResponse } from "next/server";
+import type { ChatMessage } from "@/types/chat";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import {
+  verifyMetaSignature,
+  verifyMetaWebhookChallenge,
+} from "@/lib/verifyMetaSignature";
+import { resolveBusinessIdByPhoneNumberId } from "@/lib/getBusinessId";
+import { normalizePhone } from "@/lib/normalizePhone";
+import { generateAiReply } from "@/lib/aiReceptionist";
+import { createAppointment } from "@/lib/appointmentService";
+import { sendWhatsAppText } from "@/lib/notifications";
+import { extractDateFromText } from "@/lib/extractDateFromText";
+import { extractTimeFromText } from "@/lib/extractTimeFromText";
+import { extractLeadFromText } from "@/lib/extractLead";
+
+export const runtime = "nodejs";
+
+/**
+ * Meta (WhatsApp Cloud API / Instagram) webhook.
+ *
+ * GET  — verification handshake when you subscribe the webhook.
+ * POST — inbound messages. We verify the X-Hub-Signature-256 against the app
+ *        secret, then run each text message through the same receptionist +
+ *        booking pipeline the website chat uses, and reply over WhatsApp.
+ */
+
+export async function GET(req: NextRequest) {
+  const params = req.nextUrl.searchParams;
+  const challenge = verifyMetaWebhookChallenge(
+    params.get("hub.mode"),
+    params.get("hub.verify_token"),
+    params.get("hub.challenge"),
+  );
+
+  if (challenge === null) {
+    return new NextResponse("Forbidden", { status: 403 });
+  }
+  return new NextResponse(challenge, {
+    status: 200,
+    headers: { "Content-Type": "text/plain" },
+  });
+}
+
+type WhatsAppMessage = {
+  from: string;
+  type: string;
+  text?: { body: string };
+};
+
+export async function POST(req: NextRequest) {
+  // Must read the RAW body for signature verification.
+  const raw = await req.text();
+  const signature = req.headers.get("x-hub-signature-256");
+
+  if (!verifyMetaSignature(raw, signature)) {
+    return new NextResponse("Forbidden", { status: 403 });
+  }
+
+  let payload: unknown;
+  try {
+    payload = JSON.parse(raw);
+  } catch {
+    return new NextResponse("Bad Request", { status: 400 });
+  }
+
+  // Always ACK quickly so Meta doesn't retry; process inline (best-effort).
+  try {
+    await handlePayload(payload);
+  } catch (error) {
+    console.error("[meta webhook] processing error:", error);
+  }
+
+  return NextResponse.json({ received: true });
+}
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+async function handlePayload(payload: any) {
+  const entries = payload?.entry || [];
+
+  for (const entry of entries) {
+    for (const change of entry?.changes || []) {
+      const value = change?.value;
+      if (!value?.messages) continue;
+
+      const phoneNumberId = value?.metadata?.phone_number_id as string | undefined;
+      const businessId = await resolveBusinessIdByPhoneNumberId(phoneNumberId);
+
+      for (const message of value.messages as WhatsAppMessage[]) {
+        if (message.type !== "text" || !message.text?.body) continue;
+        await handleTextMessage(businessId, message.from, message.text.body);
+      }
+    }
+  }
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+async function handleTextMessage(
+  businessId: string,
+  fromWaId: string,
+  text: string,
+) {
+  const phone = normalizePhone(`+${fromWaId.replace(/^\+/, "")}`);
+
+  // 1) Ensure a lead exists for this phone.
+  await supabaseAdmin
+    .from("leads")
+    .upsert(
+      {
+        business_id: businessId,
+        phone,
+        source: "whatsapp",
+        message: text,
+      },
+      { onConflict: "business_id,phone" },
+    );
+
+  // 2) Ensure an open WhatsApp conversation for this sender.
+  const { data: existing } = await supabaseAdmin
+    .from("conversations")
+    .select("id")
+    .eq("business_id", businessId)
+    .eq("visitor_id", fromWaId)
+    .eq("channel", "whatsapp")
+    .eq("status", "open")
+    .maybeSingle();
+
+  let conversationId = existing?.id as string | undefined;
+
+  if (!conversationId) {
+    const { data: created, error } = await supabaseAdmin
+      .from("conversations")
+      .insert({
+        business_id: businessId,
+        visitor_id: fromWaId,
+        channel: "whatsapp",
+        status: "open",
+      })
+      .select("id")
+      .single();
+
+    if (error || !created) {
+      console.error("[meta webhook] conversation create error:", error);
+      return;
+    }
+    conversationId = created.id;
+  }
+
+  // 3) Persist the inbound user message.
+  await supabaseAdmin.from("conversation_messages").insert({
+    conversation_id: conversationId,
+    role: "user",
+    content: text,
+  });
+
+  // 4) Load history as a transcript.
+  const { data: history } = await supabaseAdmin
+    .from("conversation_messages")
+    .select("role, content")
+    .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: true });
+
+  const messages = (history || []) as ChatMessage[];
+
+  // 5) Try to auto-book if we have a date + time in the conversation.
+  const date =
+    [...messages].reverse().map((m) => extractDateFromText(m.content)).find(Boolean) ||
+    null;
+  const time =
+    [...messages].reverse().map((m) => extractTimeFromText(m.content)).find(Boolean) ||
+    null;
+  const lead = extractLeadFromText(text);
+
+  let reply: string;
+
+  if (date && time) {
+    const result = await createAppointment(businessId, {
+      conversation_id: conversationId,
+      client_name: lead.name || null,
+      client_phone: phone,
+      service: lead.service || null,
+      appointment_date: date,
+      appointment_time: time,
+      duration_minutes: 60,
+      notes: "Created automatically from WhatsApp",
+    });
+
+    if (result.ok) {
+      reply = `Perfect, your appointment is booked for ${date} at ${time}. We'll contact you to confirm.`;
+    } else if (result.status === 409) {
+      reply =
+        "You already have an active appointment. We'll contact you to confirm it.";
+    } else {
+      reply =
+        result.error ||
+        "I couldn't book that slot. Could you choose another time?";
+    }
+  } else {
+    reply = await generateAiReply(businessId, messages);
+  }
+
+  // 6) Persist + send the assistant reply.
+  await supabaseAdmin.from("conversation_messages").insert({
+    conversation_id: conversationId,
+    role: "assistant",
+    content: reply,
+  });
+
+  await sendWhatsAppText(fromWaId, reply);
+}

@@ -1,0 +1,82 @@
+import { openai } from "@/lib/openai";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import type { ChatMessage } from "@/types/chat";
+
+/**
+ * AI receptionist reply generation, shared by the website chat route and the
+ * WhatsApp/Instagram webhook. Loads the business profile + FAQs and builds the
+ * system prompt, then calls OpenAI.
+ */
+
+export async function getBusinessContext(businessId: string): Promise<string> {
+  const { data: business, error: businessError } = await supabaseAdmin
+    .from("businesses")
+    .select("*")
+    .eq("id", businessId)
+    .single();
+
+  if (businessError || !business) {
+    console.error("[aiReceptionist] business load error:", businessError);
+    throw new Error("Could not load business");
+  }
+
+  const { data: faqs, error: faqsError } = await supabaseAdmin
+    .from("business_faqs")
+    .select("question, answer")
+    .eq("business_id", businessId)
+    .order("created_at", { ascending: true });
+
+  if (faqsError) {
+    console.error("[aiReceptionist] FAQ load error:", faqsError);
+    throw new Error("Could not load FAQs");
+  }
+
+  const faqText = faqs
+    ?.map((faq) => `Q: ${faq.question}\nA: ${faq.answer}`)
+    .join("\n\n");
+
+  return `
+You are an AI receptionist for this business.
+
+Business:
+- Name: ${business.name}
+- Location: ${business.location || "-"}
+- Phone: ${business.phone || "-"}
+- Email: ${business.email || "-"}
+- Website: ${business.website || "-"}
+- Opening hours: ${business.opening_hours || "-"}
+- Default language: ${business.default_language || "es"}
+
+FAQs:
+${faqText || "No FAQs available."}
+
+Rules:
+- Answer in the same language as the client.
+- Be friendly, professional, and concise.
+- Do not give a medical diagnosis.
+- Do not promise exact results.
+- Do not invent prices unless they are provided in the FAQs.
+- Recommend consultation with a doctor for medical decisions.
+- If the client wants an appointment, collect name, phone, service, and preferred date/time.
+`;
+}
+
+/** Generate a reply for a conversation transcript. */
+export async function generateAiReply(
+  businessId: string,
+  messages: ChatMessage[],
+): Promise<string> {
+  const instructions = await getBusinessContext(businessId);
+
+  const conversationText = messages
+    .map((m) => `${m.role.toUpperCase()}: ${m.content}`)
+    .join("\n");
+
+  const response = await openai.responses.create({
+    model: "gpt-4.1-mini",
+    instructions,
+    input: conversationText,
+  });
+
+  return response.output_text;
+}
