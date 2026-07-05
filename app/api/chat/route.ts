@@ -19,6 +19,7 @@ const ChatRequestSchema = z.object({
     }),
   ),
   conversation_id: z.string().uuid().optional(),
+  language: z.enum(["es", "en"]).optional(),
 });
 
 function detectService(messages: ChatMessage[]): string {
@@ -146,7 +147,11 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const reply = await generateAiReply(businessId, messages);
+    const reply = await generateAiReply(
+      businessId,
+      messages,
+      parsed.data.language,
+    );
     return NextResponse.json({ reply });
   } catch (error) {
     console.error("Chat API error:", error);

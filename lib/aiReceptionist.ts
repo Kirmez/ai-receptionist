@@ -61,12 +61,23 @@ Rules:
 `;
 }
 
+const LANGUAGE_NAMES: Record<string, string> = {
+  es: "Spanish",
+  en: "English",
+};
+
 /** Generate a reply for a conversation transcript. */
 export async function generateAiReply(
   businessId: string,
   messages: ChatMessage[],
+  language?: string,
 ): Promise<string> {
   const instructions = await getBusinessContext(businessId);
+
+  const languageName = language ? LANGUAGE_NAMES[language] : undefined;
+  const languageInstruction = languageName
+    ? `\nThe client has selected ${languageName} as their preferred language. Always answer in ${languageName}, even if they write in a different language.\n`
+    : "";
 
   const conversationText = messages
     .map((m) => `${m.role.toUpperCase()}: ${m.content}`)
@@ -74,7 +85,7 @@ export async function generateAiReply(
 
   const response = await openai.responses.create({
     model: "gpt-4.1-mini",
-    instructions,
+    instructions: instructions + languageInstruction,
     input: conversationText,
   });
 
