@@ -19,6 +19,27 @@ export function getDefaultBusinessId(): string {
 }
 
 /**
+ * Resolve the business a public request (widget chat, lead capture,
+ * conversation creation) belongs to. If the caller supplied a business id,
+ * validate it exists before trusting it; otherwise (or if it's invalid)
+ * fall back to the default business. Never throws on a bad public input.
+ */
+export async function resolveRequestedBusinessId(
+  requested?: string | null,
+): Promise<string> {
+  if (!requested) return getDefaultBusinessId();
+
+  const { supabaseAdmin } = await import("@/lib/supabaseAdmin");
+  const { data } = await supabaseAdmin
+    .from("businesses")
+    .select("id")
+    .eq("id", requested)
+    .maybeSingle();
+
+  return data?.id || getDefaultBusinessId();
+}
+
+/**
  * Resolve the business for a WhatsApp/Instagram webhook by the phone number id
  * Meta delivers in the payload. Falls back to the default business so a single
  * connected number keeps working before you store per-tenant number ids.

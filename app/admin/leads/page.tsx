@@ -2,29 +2,28 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import BookAppointmentButton from "@/components/BookAppointmentButton";
 import LeadStatusSelect from "@/components/LeadStatusSelect";
 import AdminLayout from "@/components/AdminLayout";
-import { DEMO_BUSINESS_ID } from "@/constants/demoBusiness";
 import { redirect } from "next/navigation";
-import { requireAdmin } from "@/lib/requireAdmin";
+import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminLeadsPage() {
-  const isAdmin = await requireAdmin();
+  const business = await getCurrentBusiness();
 
-  if (!isAdmin) {
+  if (!business) {
     redirect("/admin/login");
   }
 
-  const { data: business } = await supabaseAdmin
+  const { data: businessRow } = await supabaseAdmin
     .from("businesses")
     .select("slot_interval_minutes")
-    .eq("id", DEMO_BUSINESS_ID)
+    .eq("id", business.businessId)
     .single();
 
   const { data: leads, error } = await supabaseAdmin
     .from("leads")
     .select("*")
-    .eq("business_id", DEMO_BUSINESS_ID)
+    .eq("business_id", business.businessId)
     .order("created_at", { ascending: false });
 
   if (error) {
@@ -94,7 +93,7 @@ export default async function AdminLeadsPage() {
                     phone={lead.phone}
                     service={lead.service}
                     preferredDate={lead.preferred_date}
-                    slotIntervalMinutes={business?.slot_interval_minutes || 30}
+                    slotIntervalMinutes={businessRow?.slot_interval_minutes || 30}
                   />
                 </td>
               </tr>

@@ -1,14 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { createBrowserSupabaseClient } from "@/lib/supabaseBrowser";
 
 export default function AdminLogoutButton() {
   const router = useRouter();
 
   async function handleLogout() {
-    await fetch("/api/admin/logout", {
-      method: "POST",
-    });
+    const supabase = createBrowserSupabaseClient();
+    await supabase.auth.signOut();
 
     router.push("/admin/login");
     router.refresh();

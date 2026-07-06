@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { requireAdmin } from "@/lib/requireAdmin";
+import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 
 const WorkingHourSchema = z.object({
   weekday: z.number().int().min(0).max(6),
@@ -22,11 +22,18 @@ type RouteContext = {
 
 export async function PUT(req: NextRequest, context: RouteContext) {
   try {
-    if (!(await requireAdmin())) {
+    const business = await getCurrentBusiness();
+
+    if (!business) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const { id } = await context.params;
+
+    if (id !== business.businessId) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     const body = await req.json();
 
     const parsed = WorkingHoursSchema.safeParse(body);

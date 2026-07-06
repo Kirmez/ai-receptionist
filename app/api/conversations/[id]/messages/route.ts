@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { DEMO_BUSINESS_ID } from "@/constants/demoBusiness";
 
 const MessageSchema = z.object({
   role: z.enum(["user", "assistant"]),
@@ -32,7 +31,6 @@ export async function GET(req: NextRequest, context: RouteContext) {
       .from("conversations")
       .select("id")
       .eq("id", id)
-      .eq("business_id", DEMO_BUSINESS_ID)
       .maybeSingle();
 
     if (conversationError) {
@@ -93,7 +91,6 @@ export async function POST(req: NextRequest, context: RouteContext) {
       .from("conversations")
       .select("id")
       .eq("id", id)
-      .eq("business_id", DEMO_BUSINESS_ID)
       .maybeSingle();
 
     if (conversationError) {

@@ -4,22 +4,21 @@ import AppointmentStatusSelect from "@/components/AppointmentStatusSelect";
 import AdminLayout from "@/components/AdminLayout";
 import SyncCalendarButton from "@/components/SyncCalendarButton";
 import UnsyncCalendarButton from "@/components/UnsyncCalendarButton";
-import { requireAdmin } from "@/lib/requireAdmin";
+import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 import Link from "next/link";
-import { DEMO_BUSINESS_ID } from "@/constants/demoBusiness";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminAppointmentsPage() {
-  const isAdmin = await requireAdmin();
+  const business = await getCurrentBusiness();
 
-  if (!isAdmin) {
+  if (!business) {
     redirect("/admin/login");
   }
   const { data: appointments, error } = await supabaseAdmin
     .from("appointments")
     .select("*")
-    .eq("business_id", DEMO_BUSINESS_ID)
+    .eq("business_id", business.businessId)
     .order("created_at", { ascending: false });
 
   if (error) {

@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { DEMO_BUSINESS_ID } from "@/constants/demoBusiness";
 
 const LinkLeadSchema = z.object({
   lead_id: z.string().uuid(),
@@ -25,11 +24,34 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: "Invalid lead id" }, { status: 400 });
     }
 
+    const { data: conversation, error: conversationError } = await supabaseAdmin
+      .from("conversations")
+      .select("id, business_id")
+      .eq("id", id)
+      .eq("visitor_id", parsed.data.visitor_id)
+      .maybeSingle();
+
+    if (conversationError) {
+      console.error("Conversation validation error:", conversationError);
+
+      return NextResponse.json(
+        { error: "Could not validate conversation" },
+        { status: 500 },
+      );
+    }
+
+    if (!conversation) {
+      return NextResponse.json(
+        { error: "Conversation not found" },
+        { status: 404 },
+      );
+    }
+
     const { data: lead, error: leadError } = await supabaseAdmin
       .from("leads")
       .select("id")
       .eq("id", parsed.data.lead_id)
-      .eq("business_id", DEMO_BUSINESS_ID)
+      .eq("business_id", conversation.business_id)
       .maybeSingle();
 
     if (leadError) {
@@ -52,8 +74,6 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
         updated_at: new Date().toISOString(),
       })
       .eq("id", id)
-      .eq("business_id", DEMO_BUSINESS_ID)
-      .eq("visitor_id", parsed.data.visitor_id)
       .select("id, lead_id")
       .single();
 

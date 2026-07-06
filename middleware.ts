@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifyAdminSessionToken } from "@/lib/adminSession";
+import { createServerClient } from "@supabase/ssr";
 
 /**
  * Protects the /admin dashboard at the edge: any request to /admin/* without
- * a valid signed session cookie is redirected to the login page. This is a
- * defense-in-depth layer on top of the per-page/per-API requireAdmin() checks.
+ * a valid Supabase session is redirected to the login page. This is a
+ * defense-in-depth layer on top of the per-page/per-API getCurrentBusiness()
+ * checks, and also refreshes the session cookie on each request.
  *
  * The login page itself is excluded so users can reach it.
  */
@@ -15,15 +16,38 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  const token = req.cookies.get("admin_auth")?.value;
+  let response = NextResponse.next({ request: req });
 
-  if (!(await verifyAdminSessionToken(token))) {
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll() {
+          return req.cookies.getAll();
+        },
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value }) => req.cookies.set(name, value));
+          response = NextResponse.next({ request: req });
+          cookiesToSet.forEach(({ name, value, options }) =>
+            response.cookies.set(name, value, options),
+          );
+        },
+      },
+    },
+  );
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
     const loginUrl = new URL("/admin/login", req.url);
     loginUrl.searchParams.set("next", pathname);
     return NextResponse.redirect(loginUrl);
   }
 
-  return NextResponse.next();
+  return response;
 }
 
 export const config = {

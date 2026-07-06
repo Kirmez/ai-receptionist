@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { calendar, GOOGLE_CALENDAR_ID } from "@/lib/googleCalendar";
-import { requireAdmin } from "@/lib/requireAdmin";
-import { DEMO_BUSINESS_ID } from "@/constants/demoBusiness";
+import { calendar, getCalendarId } from "@/lib/googleCalendar";
+import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 
 type RouteContext = {
   params: Promise<{
@@ -12,9 +11,9 @@ type RouteContext = {
 
 export async function POST(_: Request, context: RouteContext) {
   try {
-    const isAdmin = await requireAdmin();
+    const business = await getCurrentBusiness();
 
-    if (!isAdmin) {
+    if (!business) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -22,9 +21,9 @@ export async function POST(_: Request, context: RouteContext) {
 
     const { data: appointment, error: appointmentError } = await supabaseAdmin
       .from("appointments")
-      .select("*")
+      .select("*, businesses(google_calendar_id)")
       .eq("id", id)
-      .eq("business_id", DEMO_BUSINESS_ID)
+      .eq("business_id", business.businessId)
       .single();
 
     if (appointmentError || !appointment) {
@@ -33,6 +32,10 @@ export async function POST(_: Request, context: RouteContext) {
         { status: 404 },
       );
     }
+
+    const calendarId = getCalendarId({
+      google_calendar_id: appointment.businesses?.google_calendar_id ?? null,
+    });
 
     if (!appointment.starts_at) {
       return NextResponse.json(
@@ -63,7 +66,7 @@ export async function POST(_: Request, context: RouteContext) {
     const endDate = new Date(startDate.getTime() + durationMinutes * 60 * 1000);
 
     const eventResponse = await calendar.events.insert({
-      calendarId: GOOGLE_CALENDAR_ID,
+      calendarId,
       requestBody: {
         summary: `${appointment.service || "Appointment"} - ${
           appointment.client_name || appointment.client_phone
@@ -102,7 +105,7 @@ export async function POST(_: Request, context: RouteContext) {
         google_calendar_event_link: googleEventLink,
       })
       .eq("id", id)
-      .eq("business_id", DEMO_BUSINESS_ID);
+      .eq("business_id", business.businessId);
 
     if (updateError) {
       return NextResponse.json({ error: updateError.message }, { status: 500 });

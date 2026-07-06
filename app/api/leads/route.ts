@@ -2,12 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { normalizePhone } from "@/lib/normalizePhone";
-import { DEMO_BUSINESS_ID } from "@/constants/demoBusiness";
+import { resolveRequestedBusinessId } from "@/lib/getBusinessId";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rateLimit";
 
 export const runtime = "nodejs";
 
 const LeadSchema = z.object({
+  business_id: z.string().uuid().optional(),
   name: z.string().optional(),
   phone: z.string().min(1),
   email: z.string().email().optional().or(z.literal("")),
@@ -18,9 +19,6 @@ const LeadSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
-    const rl = checkRateLimit(`leads:${getClientIp(req)}`, 10, 60);
-    if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
-
     const body = await req.json();
     const parsed = LeadSchema.safeParse(body);
 
@@ -31,12 +29,23 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const businessId = await resolveRequestedBusinessId(
+      parsed.data.business_id,
+    );
+
+    const rl = await checkRateLimit(
+      `leads:${businessId}:${getClientIp(req)}`,
+      10,
+      60,
+    );
+    if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
+
     const normalizedPhone = normalizePhone(parsed.data.phone);
     const { data: lead, error } = await supabaseAdmin
       .from("leads")
       .upsert(
         {
-          business_id: DEMO_BUSINESS_ID,
+          business_id: businessId,
           name: parsed.data.name || null,
           phone: normalizedPhone,
           email: parsed.data.email || null,

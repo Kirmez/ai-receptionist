@@ -2,8 +2,7 @@ import { redirect } from "next/navigation";
 import AdminLayout from "@/components/AdminLayout";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import ConversationStatusSelect from "@/components/ConversationStatusSelect";
-import { requireAdmin } from "@/lib/requireAdmin";
-import { DEMO_BUSINESS_ID } from "@/constants/demoBusiness";
+import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 
 type PageProps = {
   params: Promise<{
@@ -14,9 +13,9 @@ type PageProps = {
 export const dynamic = "force-dynamic";
 
 export default async function ConversationDetailPage({ params }: PageProps) {
-  const isAdmin = await requireAdmin();
+  const business = await getCurrentBusiness();
 
-  if (!isAdmin) {
+  if (!business) {
     redirect("/admin/login");
   }
 
@@ -41,7 +40,7 @@ export default async function ConversationDetailPage({ params }: PageProps) {
       `,
     )
     .eq("id", id)
-    .eq("business_id", DEMO_BUSINESS_ID)
+    .eq("business_id", business.businessId)
     .single();
 
   const { data: messages, error: messagesError } = await supabaseAdmin

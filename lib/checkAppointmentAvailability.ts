@@ -1,8 +1,8 @@
-import { DEMO_BUSINESS_ID } from "@/constants/demoBusiness";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { toZonedTime } from "date-fns-tz";
 
 type AvailabilityInput = {
+  businessId: string;
   startsAt: string;
   durationMinutes: number;
 };
@@ -13,6 +13,7 @@ function timeToMinutes(time: string) {
 }
 
 export async function checkAppointmentAvailability({
+  businessId,
   startsAt,
   durationMinutes,
 }: AvailabilityInput) {
@@ -28,7 +29,7 @@ export async function checkAppointmentAvailability({
   const { data: business, error: businessError } = await supabaseAdmin
     .from("businesses")
     .select("slot_interval_minutes, timezone")
-    .eq("id", DEMO_BUSINESS_ID)
+    .eq("id", businessId)
     .single();
 
   if (businessError || !business) {
@@ -45,7 +46,7 @@ export async function checkAppointmentAvailability({
   const { data: workingHours, error: workingHoursError } = await supabaseAdmin
     .from("business_working_hours")
     .select("weekday, is_open, start_time, end_time")
-    .eq("business_id", DEMO_BUSINESS_ID)
+    .eq("business_id", businessId)
     .eq("weekday", appointmentWeekday)
     .single();
 
@@ -99,7 +100,7 @@ export async function checkAppointmentAvailability({
     .from("appointments")
     .select("id, starts_at, duration_minutes, status")
     .not("starts_at", "is", null)
-    .eq("business_id", DEMO_BUSINESS_ID)
+    .eq("business_id", businessId)
     .in("status", ["pending", "confirmed"]);
 
   if (error) {

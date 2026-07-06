@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { requireAdmin } from "@/lib/requireAdmin";
-import { DEMO_BUSINESS_ID } from "@/constants/demoBusiness";
+import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 
 const LeadStatusSchema = z.object({
   status: z.enum(["new", "contacted", "booked", "cancelled", "completed"]),
@@ -16,9 +15,9 @@ type RouteContext = {
 
 export async function PATCH(req: NextRequest, context: RouteContext) {
   try {
-    const isAdmin = await requireAdmin();
+    const business = await getCurrentBusiness();
 
-    if (!isAdmin) {
+    if (!business) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -40,7 +39,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
         status: parsed.data.status,
       })
       .eq("id", id)
-      .eq("business_id", DEMO_BUSINESS_ID)
+      .eq("business_id", business.businessId)
       .select("id,status")
       .single();
 

@@ -3,39 +3,38 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import AdminLayout from "@/components/AdminLayout";
 import BusinessSettingsForm from "@/components/BusinessSettingsForm";
 import FaqManager from "@/components/FaqManager";
-import { DEMO_BUSINESS_ID } from "@/constants/demoBusiness";
 import WorkingHoursManager from "@/components/WorkingHoursManager";
 import AvailableSlotsTester from "@/components/AvailableSlotsTester";
-import { requireAdmin } from "@/lib/requireAdmin";
+import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminSettingsPage() {
-  const isAdmin = await requireAdmin();
+  const business = await getCurrentBusiness();
 
-  if (!isAdmin) {
+  if (!business) {
     redirect("/admin/login");
   }
 
-  const { data: business, error: businessError } = await supabaseAdmin
+  const { data: businessRow, error: businessError } = await supabaseAdmin
     .from("businesses")
     .select("*")
-    .eq("id", DEMO_BUSINESS_ID)
+    .eq("id", business.businessId)
     .single();
 
   const { data: faqs, error: faqsError } = await supabaseAdmin
     .from("business_faqs")
     .select("id, question, answer")
-    .eq("business_id", DEMO_BUSINESS_ID)
+    .eq("business_id", business.businessId)
     .order("created_at", { ascending: true });
 
   const { data: workingHours, error: workingHoursError } = await supabaseAdmin
     .from("business_working_hours")
     .select("id, weekday, is_open, start_time, end_time")
-    .eq("business_id", DEMO_BUSINESS_ID)
+    .eq("business_id", business.businessId)
     .order("weekday", { ascending: true });
 
-  if (businessError || !business || faqsError || workingHoursError) {
+  if (businessError || !businessRow || faqsError || workingHoursError) {
     return (
       <AdminLayout
         title="Settings"
@@ -51,16 +50,16 @@ export default async function AdminSettingsPage() {
       title="Settings"
       description="Manage business profile used by the AI receptionist."
       activePage="settings">
-      <BusinessSettingsForm business={business} />
+      <BusinessSettingsForm business={businessRow} />
 
       <WorkingHoursManager
-        businessId={business.id}
+        businessId={businessRow.id}
         workingHours={workingHours || []}
       />
 
       <AvailableSlotsTester />
 
-      <FaqManager businessId={business.id} faqs={faqs || []} />
+      <FaqManager businessId={businessRow.id} faqs={faqs || []} />
     </AdminLayout>
   );
 }

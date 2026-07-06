@@ -1,15 +1,14 @@
 import { redirect } from "next/navigation";
 import AdminLayout from "@/components/AdminLayout";
-import { DEMO_BUSINESS_ID } from "@/constants/demoBusiness";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { requireAdmin } from "@/lib/requireAdmin";
+import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminConversationsPage() {
-  const isAdmin = await requireAdmin();
+  const business = await getCurrentBusiness();
 
-  if (!isAdmin) {
+  if (!business) {
     redirect("/admin/login");
   }
 
@@ -31,7 +30,7 @@ export default async function AdminConversationsPage() {
       )
     `,
     )
-    .eq("business_id", DEMO_BUSINESS_ID)
+    .eq("business_id", business.businessId)
     .order("updated_at", { ascending: false });
 
   return (

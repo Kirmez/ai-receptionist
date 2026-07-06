@@ -39,26 +39,44 @@
 **Secrets**
 - `.env.example` documents every variable and which are server-only.
 
+## Update — multi-tenancy pass
+
+- **Real per-clinic auth.** The shared `ADMIN_PASSWORD` is gone. Admin login
+  is now Supabase Auth (`lib/supabaseServer.ts` / `lib/supabaseBrowser.ts`);
+  `lib/getCurrentBusiness.ts` resolves the logged-in user's `business_id` via
+  `business_members` and every admin page/route is scoped to it. The service
+  role client is still used for these reads/writes (not RLS-enforced), but
+  the business boundary is now real per-user data instead of one constant.
+  Manual step required: create each clinic owner's `auth.users` row (Supabase
+  dashboard or `supabaseAdmin.auth.admin.createUser`) and a matching
+  `business_members` row — no self-serve signup yet by design.
+- **`DEMO_BUSINESS_ID` removed from the public widget and admin dashboard.**
+  The chat widget, lead capture, and conversation routes now accept an
+  explicit `business_id` (falling back to the default business when omitted);
+  every admin page/route derives `business_id` from the authenticated session
+  instead. `DEMO_BUSINESS_ID` still exists as the fallback default for
+  single-tenant/demo use.
+- **Durable rate limiting.** `lib/rateLimit.ts` now uses Upstash Redis
+  (`@upstash/ratelimit`) when `UPSTASH_REDIS_REST_URL` /
+  `UPSTASH_REDIS_REST_TOKEN` are set, keyed per business + IP so one
+  clinic's traffic can't throttle another's. Falls back to the original
+  in-memory limiter when Upstash isn't configured.
+- **Per-business Google Calendar.** `businesses.google_calendar_id` (schema
+  column, previously unused) now drives calendar sync per clinic instead of
+  one global `GOOGLE_CALENDAR_ID`; exposed as a field in the admin Settings
+  form.
+
 ## Still recommended before selling to real clinics
 
-1. **Real per-clinic auth.** Replace the single shared `ADMIN_PASSWORD` with
-   Supabase Auth. Each clinic owner gets an account linked via
-   `business_members`. Then drop the service-role client from read paths and
-   let RLS do the isolation. This is the single most important step for a
-   multi-tenant SaaS and is scaffolded but not wired yet.
-2. **Remove the hardcoded `DEMO_BUSINESS_ID`.** Every route currently pins one
-   business. Derive `business_id` from the authenticated session (dashboard)
-   or from the channel/domain (public widget) instead.
-3. **Durable rate limiting.** Swap the in-memory limiter for Upstash Redis
-   (`@upstash/ratelimit`) so limits hold across serverless instances.
-4. **Don't self-call HTTP routes.** `app/api/chat/route.ts` calls its own
-   `/api/appointments` and `/api/available-slots` over `fetch`. Call the
-   library functions directly — faster, and removes an internal unauthenticated
-   surface.
-5. **PII / GDPR.** Clinics are health-adjacent in the EU. Add a data-retention
+1. **Drop the service-role client from admin read paths and let RLS do the
+   isolation**, now that real per-user sessions exist. Currently admin routes
+   still use `supabaseAdmin` (service role) filtered by the resolved
+   `business_id` in application code, which is correct but doesn't get the
+   defense-in-depth the RLS policies in `0002_rls_policies.sql` were built for.
+2. **PII / GDPR.** Clinics are health-adjacent in the EU. Add a data-retention
    policy, a way to delete a client's data on request, and a processing
    agreement. Encrypt or vault the Meta app secret rather than storing it.
-6. **Dependency + secret scanning.** Enable Dependabot and a secret scanner in
+3. **Dependency + secret scanning.** Enable Dependabot and a secret scanner in
    CI; rotate any key that ever touched a commit.
 
 ## Known latent bug (not security, but will break)
@@ -81,6 +99,7 @@ conversation *before* inserting instead.
 - Outbound WhatsApp/email degrade to logged no-ops when unconfigured — no crashes
   and no secret-less sends.
 
-Still recommended (unchanged): real per-clinic Supabase Auth, remove the
-hardcoded default business, durable (Redis) rate limiting, queue-based webhook
-processing, and GDPR data-retention/deletion for EU clinics.
+Real per-clinic Supabase Auth, removing the hardcoded default business, and
+durable (Redis) rate limiting are now done — see "Update — multi-tenancy
+pass" above. Still recommended: queue-based webhook processing and GDPR
+data-retention/deletion for EU clinics.

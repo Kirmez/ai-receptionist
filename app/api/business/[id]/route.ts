@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { requireAdmin } from "@/lib/requireAdmin";
+import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 
 const BusinessSchema = z.object({
   name: z.string().min(1),
@@ -15,6 +15,7 @@ const BusinessSchema = z.object({
   slot_interval_minutes: z.number().int().positive().optional(),
   default_language: z.string().optional(),
   open_weekdays: z.array(z.number().int().min(0).max(6)).optional(),
+  google_calendar_id: z.string().optional(),
 });
 
 type RouteContext = {
@@ -25,11 +26,18 @@ type RouteContext = {
 
 export async function PATCH(req: NextRequest, context: RouteContext) {
   try {
-    if (!(await requireAdmin())) {
+    const business = await getCurrentBusiness();
+
+    if (!business) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const { id } = await context.params;
+
+    if (id !== business.businessId) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     const body = await req.json();
 
     const parsed = BusinessSchema.safeParse(body);
@@ -55,6 +63,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
         slot_interval_minutes: parsed.data.slot_interval_minutes || 30,
         default_language: parsed.data.default_language || "es",
         open_weekdays: parsed.data.open_weekdays || [1, 2, 3, 4, 5],
+        google_calendar_id: parsed.data.google_calendar_id || null,
       })
       .eq("id", id)
       .select("*")

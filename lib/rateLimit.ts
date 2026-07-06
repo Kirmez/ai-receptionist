@@ -1,15 +1,20 @@
 /**
- * Lightweight in-memory rate limiter (fixed window).
+ * Rate limiter with two backends:
  *
- * Good enough for a single Node server / low-traffic launch. It protects
- * the public endpoints (chat, lead capture, booking, login) from abuse and
- * from runaway OpenAI/WhatsApp costs.
+ * - Upstash Redis (@upstash/ratelimit), used when UPSTASH_REDIS_REST_URL /
+ *   UPSTASH_REDIS_REST_TOKEN are set. Shared across serverless instances,
+ *   so limits are exact under multi-instance deployments.
+ * - In-memory Map fixed-window fallback, used otherwise. Good enough for a
+ *   single Node server / low-traffic launch, but per-process: on serverless
+ *   (Vercel) or multi-instance deployments each instance keeps its own
+ *   counters, so limits are approximate.
  *
- * SCALING NOTE: in-memory state is per-process. On serverless (Vercel) or
- * multi-instance deployments each instance keeps its own counters, so limits
- * are approximate. When you outgrow this, swap the Map for Upstash Redis
- * (@upstash/ratelimit) — the checkRateLimit() signature can stay identical.
+ * Callers don't need to know which backend is active — checkRateLimit()
+ * keeps the same signature either way.
  */
+
+import { Ratelimit } from "@upstash/ratelimit";
+import { Redis } from "@upstash/redis";
 
 type Bucket = { count: number; resetAt: number };
 
@@ -29,7 +34,7 @@ export type RateLimitResult = {
   retryAfterSeconds: number;
 };
 
-export function checkRateLimit(
+function checkRateLimitInMemory(
   identifier: string,
   limit: number,
   windowSeconds: number,
@@ -54,6 +59,49 @@ export function checkRateLimit(
 
   bucket.count += 1;
   return { ok: true, remaining: limit - bucket.count, retryAfterSeconds: 0 };
+}
+
+const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
+const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+const redis =
+  redisUrl && redisToken ? new Redis({ url: redisUrl, token: redisToken }) : null;
+
+// One Ratelimit instance per (limit, windowSeconds) pair, built lazily.
+const limiters = new Map<string, Ratelimit>();
+
+function getLimiter(limit: number, windowSeconds: number): Ratelimit {
+  const key = `${limit}:${windowSeconds}`;
+  let limiter = limiters.get(key);
+
+  if (!limiter) {
+    limiter = new Ratelimit({
+      redis: redis!,
+      limiter: Ratelimit.slidingWindow(limit, `${windowSeconds} s`),
+    });
+    limiters.set(key, limiter);
+  }
+
+  return limiter;
+}
+
+export async function checkRateLimit(
+  identifier: string,
+  limit: number,
+  windowSeconds: number,
+): Promise<RateLimitResult> {
+  if (!redis) {
+    return checkRateLimitInMemory(identifier, limit, windowSeconds);
+  }
+
+  const result = await getLimiter(limit, windowSeconds).limit(identifier);
+
+  return {
+    ok: result.success,
+    remaining: result.remaining,
+    retryAfterSeconds: result.success
+      ? 0
+      : Math.max(1, Math.ceil((result.reset - Date.now()) / 1000)),
+  };
 }
 
 /** Best-effort client IP from proxy headers (Vercel, Nginx, Cloudflare). */

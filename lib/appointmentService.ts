@@ -113,6 +113,7 @@ export async function createAppointment(
   const durationMinutes = input.duration_minutes || 60;
 
   const availability = await checkAppointmentAvailability({
+    businessId,
     startsAt,
     durationMinutes,
   });
@@ -226,6 +227,7 @@ export async function getAvailableSlots(
     if (slotStart.getTime() <= Date.now()) continue;
 
     const availability = await checkAppointmentAvailability({
+      businessId,
       startsAt: slotStart.toISOString(),
       durationMinutes,
     });

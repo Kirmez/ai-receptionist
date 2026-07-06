@@ -61,7 +61,7 @@ const translations: Record<
   },
 };
 
-export default function ChatWidget() {
+export default function ChatWidget({ businessId }: { businessId?: string }) {
   const [language, setLanguage] = useState<Language>("es");
   const t = translations[language];
 
@@ -113,6 +113,7 @@ export default function ChatWidget() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
+          business_id: businessId,
           name: extractedLead.name || "",
           phone: extractedLead.phone,
           service: extractedLead.service || "",
@@ -216,6 +217,7 @@ export default function ChatWidget() {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
+            business_id: businessId,
             visitor_id: storedVisitorId,
             channel: "website",
           }),
@@ -267,7 +269,7 @@ export default function ChatWidget() {
     }
 
     initializeConversation();
-  }, []);
+  }, [businessId]);
 
   async function saveConversationMessage(
     role: "user" | "assistant",
@@ -319,6 +321,7 @@ export default function ChatWidget() {
         body: JSON.stringify({
           messages: newMessages,
           conversation_id: conversationId ?? undefined,
+          business_id: businessId,
           language,
         }),
       });
@@ -375,6 +378,7 @@ export default function ChatWidget() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
+          business_id: businessId,
           name: leadName.trim(),
           phone: leadPhone.trim(),
           service: leadService.trim(),

@@ -2,7 +2,6 @@ import { google } from "googleapis";
 
 const clientEmail = process.env.GOOGLE_CLIENT_EMAIL;
 const privateKey = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, "\n");
-const calendarId = process.env.GOOGLE_CALENDAR_ID;
 
 if (!clientEmail) {
   throw new Error("Missing GOOGLE_CLIENT_EMAIL");
@@ -10,10 +9,6 @@ if (!clientEmail) {
 
 if (!privateKey) {
   throw new Error("Missing GOOGLE_PRIVATE_KEY");
-}
-
-if (!calendarId) {
-  throw new Error("Missing GOOGLE_CALENDAR_ID");
 }
 
 const auth = new google.auth.JWT({
@@ -27,4 +22,15 @@ export const calendar = google.calendar({
   auth,
 });
 
-export const GOOGLE_CALENDAR_ID = calendarId;
+/**
+ * Each business can have its own Google Calendar (the shared service
+ * account above must be invited to it). Falls back to GOOGLE_CALENDAR_ID
+ * (dev/demo convenience) or "primary" if a business hasn't set one yet.
+ */
+export function getCalendarId(business: {
+  google_calendar_id: string | null;
+}): string {
+  return (
+    business.google_calendar_id || process.env.GOOGLE_CALENDAR_ID || "primary"
+  );
+}

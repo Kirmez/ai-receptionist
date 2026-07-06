@@ -5,7 +5,7 @@ import { extractTimeFromText } from "@/lib/extractTimeFromText";
 import { extractLeadFromText } from "@/lib/extractLead";
 import { createAppointment, getAvailableSlots } from "@/lib/appointmentService";
 import { generateAiReply } from "@/lib/aiReceptionist";
-import { getDefaultBusinessId } from "@/lib/getBusinessId";
+import { resolveRequestedBusinessId } from "@/lib/getBusinessId";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rateLimit";
 import { z } from "zod";
 
@@ -19,6 +19,7 @@ const ChatRequestSchema = z.object({
     }),
   ),
   conversation_id: z.string().uuid().optional(),
+  business_id: z.string().uuid().optional(),
   language: z.enum(["es", "en"]).optional(),
 });
 
@@ -40,10 +41,6 @@ function detectService(messages: ChatMessage[]): string {
 
 export async function POST(req: NextRequest) {
   try {
-    // Rate limit: 20 messages per IP per minute (protects OpenAI spend).
-    const rl = checkRateLimit(`chat:${getClientIp(req)}`, 20, 60);
-    if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
-
     const parsed = ChatRequestSchema.safeParse(await req.json());
 
     if (!parsed.success) {
@@ -53,7 +50,17 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const businessId = getDefaultBusinessId();
+    const businessId = await resolveRequestedBusinessId(
+      parsed.data.business_id,
+    );
+
+    // Rate limit: 20 messages per business+IP per minute (protects OpenAI spend).
+    const rl = await checkRateLimit(
+      `chat:${businessId}:${getClientIp(req)}`,
+      20,
+      60,
+    );
+    if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
     const messages = parsed.data.messages as ChatMessage[];
     const conversationId = parsed.data.conversation_id;
 

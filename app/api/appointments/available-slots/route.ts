@@ -19,9 +19,6 @@ const AvailableSlotsSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
-    const rl = checkRateLimit(`slots:${getClientIp(req)}`, 30, 60);
-    if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
-
     const parsed = AvailableSlotsSchema.safeParse(await req.json());
 
     if (!parsed.success) {
@@ -31,7 +28,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const result = await getAvailableSlots(getDefaultBusinessId(), {
+    const businessId = getDefaultBusinessId();
+
+    const rl = await checkRateLimit(
+      `slots:${businessId}:${getClientIp(req)}`,
+      30,
+      60,
+    );
+    if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
+
+    const result = await getAvailableSlots(businessId, {
       date: parsed.data.date,
       durationMinutes: parsed.data.duration_minutes,
     });

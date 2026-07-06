@@ -26,9 +26,6 @@ const AppointmentSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
-    const rl = checkRateLimit(`appointments:${getClientIp(req)}`, 15, 60);
-    if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
-
     const parsed = AppointmentSchema.safeParse(await req.json());
 
     if (!parsed.success) {
@@ -38,7 +35,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const result = await createAppointment(getDefaultBusinessId(), {
+    const businessId = getDefaultBusinessId();
+
+    const rl = await checkRateLimit(
+      `appointments:${businessId}:${getClientIp(req)}`,
+      15,
+      60,
+    );
+    if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
+
+    const result = await createAppointment(businessId, {
       lead_id: parsed.data.lead_id || null,
       conversation_id: parsed.data.conversation_id || null,
       client_name: parsed.data.client_name,

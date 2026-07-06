@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { checkAppointmentAvailability } from "@/lib/checkAppointmentAvailability";
+import { getDefaultBusinessId } from "@/lib/getBusinessId";
 
 const AvailabilitySchema = z.object({
   appointment_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -34,6 +35,7 @@ export async function POST(req: NextRequest) {
     }
 
     const result = await checkAppointmentAvailability({
+      businessId: getDefaultBusinessId(),
       startsAt: startDate.toISOString(),
       durationMinutes,
     });

@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { createBrowserSupabaseClient } from "@/lib/supabaseBrowser";
 
 export default function AdminLoginPage() {
   const router = useRouter();
 
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -17,18 +19,14 @@ export default function AdminLoginPage() {
     setLoading(true);
 
     try {
-      const res = await fetch("/api/admin/login", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ password }),
+      const supabase = createBrowserSupabaseClient();
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email,
+        password,
       });
 
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || "Login failed");
+      if (signInError) {
+        throw new Error(signInError.message);
       }
 
       router.push("/admin/leads");
@@ -49,25 +47,35 @@ export default function AdminLoginPage() {
         <h1 className="text-2xl font-bold">Admin login</h1>
 
         <p className="mt-2 text-sm text-gray-600">
-          Enter the admin password to view leads.
+          Sign in with your clinic&apos;s admin account.
         </p>
+
+        <input
+          type="email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          placeholder="Email"
+          autoComplete="email"
+          className="mt-6 w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-black outline-none focus:border-black"
+        />
 
         <input
           type="password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           placeholder="Password"
-          className="mt-6 w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-black outline-none focus:border-black"
+          autoComplete="current-password"
+          className="mt-3 w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-black outline-none focus:border-black"
         />
 
         {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
 
         <button
           type="submit"
-          disabled={loading || !password.trim()}
+          disabled={loading || !email.trim() || !password.trim()}
           className="mt-4 w-full rounded-xl bg-black px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-400"
         >
-          {loading ? "Checking..." : "Login"}
+          {loading ? "Signing in..." : "Sign in"}
         </button>
       </form>
     </main>

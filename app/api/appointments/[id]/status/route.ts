@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { requireAdmin } from "@/lib/requireAdmin";
-import { DEMO_BUSINESS_ID } from "@/constants/demoBusiness";
+import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 
 const StatusSchema = z.object({
   status: z.enum(["pending", "confirmed", "cancelled", "completed"]),
@@ -16,9 +15,9 @@ type RouteParams = {
 
 export async function PATCH(req: NextRequest, { params }: RouteParams) {
   try {
-    const isAdmin = await requireAdmin();
+    const business = await getCurrentBusiness();
 
-    if (!isAdmin) {
+    if (!business) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -40,7 +39,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
         status: parsed.data.status,
       })
       .eq("id", id)
-      .eq("business_id", DEMO_BUSINESS_ID);
+      .eq("business_id", business.businessId);
 
     if (error) {
       console.error("Update appointment status error:", error);
