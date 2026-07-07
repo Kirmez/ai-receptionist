@@ -7,7 +7,7 @@ export default function TryDemoButton({
   className?: string;
   children: React.ReactNode;
 }) {
-  function handleClick() {
+  function focusWidget() {
     const widget = document.getElementById("chat-widget");
     const input = document.getElementById("chat-input");
 
@@ -19,6 +19,18 @@ export default function TryDemoButton({
     }, 1500);
 
     input?.focus();
+  }
+
+  function handleClick() {
+    const bubble = document.getElementById("chat-widget-bubble");
+
+    if (bubble) {
+      bubble.click();
+      window.requestAnimationFrame(focusWidget);
+      return;
+    }
+
+    focusWidget();
   }
 
   return (

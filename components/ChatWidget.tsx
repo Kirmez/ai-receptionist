@@ -27,6 +27,8 @@ const translations: Record<
     datePlaceholder: string;
     saveLead: string;
     saving: string;
+    minimize: string;
+    openChat: string;
   }
 > = {
   es: {
@@ -43,6 +45,8 @@ const translations: Record<
     datePlaceholder: "Fecha/hora preferida",
     saveLead: "Guardar contacto",
     saving: "Guardando...",
+    minimize: "Minimizar chat",
+    openChat: "Abrir chat",
   },
   en: {
     headerTitle: "Clinic Assistant",
@@ -58,12 +62,16 @@ const translations: Record<
     datePlaceholder: "Preferred date/time",
     saveLead: "Save lead",
     saving: "Saving...",
+    minimize: "Minimize chat",
+    openChat: "Open chat",
   },
 };
 
 export default function ChatWidget({ businessId }: { businessId?: string }) {
   const [language, setLanguage] = useState<Language>("es");
   const t = translations[language];
+
+  const [isOpen, setIsOpen] = useState(true);
 
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Message[]>([
@@ -429,10 +437,35 @@ export default function ChatWidget({ businessId }: { businessId?: string }) {
     }
   }
 
+  if (!isOpen) {
+    return (
+      <button
+        id="chat-widget-bubble"
+        type="button"
+        onClick={() => setIsOpen(true)}
+        aria-label={t.openChat}
+        className="fixed bottom-6 right-6 flex h-14 w-14 items-center justify-center rounded-full bg-black text-white shadow-2xl transition hover:bg-gray-800"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="h-6 w-6"
+        >
+          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+        </svg>
+      </button>
+    );
+  }
+
   return (
     <div
       id="chat-widget"
-      className="fixed bottom-6 right-6 flex h-130 w-90 flex-col overflow-hidden rounded-2xl border bg-white shadow-2xl transition-shadow duration-500"
+      className="fixed bottom-6 right-6 flex h-160 max-h-[85vh] w-110 max-w-[90vw] flex-col overflow-hidden rounded-2xl border bg-white shadow-2xl transition-shadow duration-500"
     >
       <div className="flex items-center justify-between bg-black px-4 py-3 text-white">
         <div>
@@ -440,29 +473,51 @@ export default function ChatWidget({ businessId }: { businessId?: string }) {
           <p className="text-xs text-gray-300">{t.headerSubtitle}</p>
         </div>
 
-        <div className="flex gap-1 rounded-lg bg-white/10 p-1">
-          <button
-            type="button"
-            onClick={() => setLanguage("es")}
-            aria-pressed={language === "es"}
-            className={`rounded-md px-2 py-1 text-xs font-medium transition ${
-              language === "es"
-                ? "bg-white text-black"
-                : "text-gray-300 hover:text-white"
-            }`}>
-            ES
-          </button>
+        <div className="flex items-center gap-2">
+          <div className="flex gap-1 rounded-lg bg-white/10 p-1">
+            <button
+              type="button"
+              onClick={() => setLanguage("es")}
+              aria-pressed={language === "es"}
+              className={`rounded-md px-2 py-1 text-xs font-medium transition ${
+                language === "es"
+                  ? "bg-white text-black"
+                  : "text-gray-300 hover:text-white"
+              }`}>
+              ES
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setLanguage("en")}
+              aria-pressed={language === "en"}
+              className={`rounded-md px-2 py-1 text-xs font-medium transition ${
+                language === "en"
+                  ? "bg-white text-black"
+                  : "text-gray-300 hover:text-white"
+              }`}>
+              EN
+            </button>
+          </div>
 
           <button
             type="button"
-            onClick={() => setLanguage("en")}
-            aria-pressed={language === "en"}
-            className={`rounded-md px-2 py-1 text-xs font-medium transition ${
-              language === "en"
-                ? "bg-white text-black"
-                : "text-gray-300 hover:text-white"
-            }`}>
-            EN
+            onClick={() => setIsOpen(false)}
+            aria-label={t.minimize}
+            className="rounded-md p-1.5 text-gray-300 transition hover:bg-white/10 hover:text-white"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-4 w-4"
+            >
+              <path d="M5 12h14" />
+            </svg>
           </button>
         </div>
       </div>
