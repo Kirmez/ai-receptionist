@@ -1,5 +1,6 @@
 import { openai } from "@/lib/openai";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { formatWorkingHoursSummary } from "@/lib/formatWorkingHours";
 import type { ChatMessage } from "@/types/chat";
 
 /**
@@ -35,6 +36,17 @@ export async function getBusinessContext(businessId: string): Promise<string> {
     ?.map((faq) => `Q: ${faq.question}\nA: ${faq.answer}`)
     .join("\n\n");
 
+  const { data: workingHours, error: workingHoursError } = await supabaseAdmin
+    .from("business_working_hours")
+    .select("weekday, is_open, start_time, end_time")
+    .eq("business_id", businessId);
+
+  if (workingHoursError) {
+    console.error("[aiReceptionist] working hours load error:", workingHoursError);
+  }
+
+  const openingHoursSummary = formatWorkingHoursSummary(workingHours || []);
+
   return `
 You are an AI receptionist for this business.
 
@@ -44,7 +56,7 @@ Business:
 - Phone: ${business.phone || "-"}
 - Email: ${business.email || "-"}
 - Website: ${business.website || "-"}
-- Opening hours: ${business.opening_hours || "-"}
+- Opening hours: ${openingHoursSummary}
 - Default language: ${business.default_language || "es"}
 
 FAQs:

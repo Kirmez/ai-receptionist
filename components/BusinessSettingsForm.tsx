@@ -11,7 +11,6 @@ type BusinessSettingsFormProps = {
     phone: string | null;
     email: string | null;
     website: string | null;
-    opening_hours: string | null;
     default_language: string | null;
     workday_start: string | null;
     workday_end: string | null;
@@ -31,9 +30,6 @@ export default function BusinessSettingsForm({
   const [phone, setPhone] = useState(business.phone || "");
   const [email, setEmail] = useState(business.email || "");
   const [website, setWebsite] = useState(business.website || "");
-  const [openingHours, setOpeningHours] = useState(
-    business.opening_hours || "",
-  );
   const [defaultLanguage, setDefaultLanguage] = useState(
     business.default_language || "es",
   );
@@ -65,7 +61,6 @@ export default function BusinessSettingsForm({
           phone,
           email,
           website,
-          opening_hours: openingHours,
           default_language: defaultLanguage,
           slot_interval_minutes: slotIntervalMinutes,
           google_calendar_id: googleCalendarId,
@@ -129,13 +124,10 @@ export default function BusinessSettingsForm({
           className="rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-black"
         />
 
-        <textarea
-          value={openingHours}
-          onChange={(event) => setOpeningHours(event.target.value)}
-          placeholder="Opening hours"
-          rows={3}
-          className="rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-black"
-        />
+        <p className="text-xs text-gray-500">
+          Opening hours shown to the AI assistant are generated automatically
+          from the weekly working hours below — no separate field needed.
+        </p>
 
         <select
           value={defaultLanguage}

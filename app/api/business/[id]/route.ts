@@ -9,7 +9,6 @@ const BusinessSchema = z.object({
   phone: z.string().optional(),
   email: z.string().email().optional().or(z.literal("")),
   website: z.string().optional(),
-  opening_hours: z.string().optional(),
   workday_start: z.string().optional(),
   workday_end: z.string().optional(),
   slot_interval_minutes: z.number().int().positive().optional(),
@@ -64,8 +63,6 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       updatePayload.email = parsed.data.email || null;
     if (parsed.data.website !== undefined)
       updatePayload.website = parsed.data.website || null;
-    if (parsed.data.opening_hours !== undefined)
-      updatePayload.opening_hours = parsed.data.opening_hours || null;
     if (parsed.data.workday_start !== undefined)
       updatePayload.workday_start = parsed.data.workday_start;
     if (parsed.data.workday_end !== undefined)
