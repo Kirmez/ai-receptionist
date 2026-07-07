@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { isMatch } from "date-fns";
 import { createAppointment } from "@/lib/appointmentService";
-import { getDefaultBusinessId } from "@/lib/getBusinessId";
+import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rateLimit";
 
 export const runtime = "nodejs";
@@ -26,6 +26,12 @@ const AppointmentSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    const business = await getCurrentBusiness();
+
+    if (!business) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const parsed = AppointmentSchema.safeParse(await req.json());
 
     if (!parsed.success) {
@@ -35,16 +41,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const businessId = getDefaultBusinessId();
-
     const rl = await checkRateLimit(
-      `appointments:${businessId}:${getClientIp(req)}`,
+      `appointments:${business.businessId}:${getClientIp(req)}`,
       15,
       60,
     );
     if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
 
-    const result = await createAppointment(businessId, {
+    const result = await createAppointment(business.businessId, {
       lead_id: parsed.data.lead_id || null,
       conversation_id: parsed.data.conversation_id || null,
       client_name: parsed.data.client_name,

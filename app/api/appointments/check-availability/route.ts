@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { checkAppointmentAvailability } from "@/lib/checkAppointmentAvailability";
-import { getDefaultBusinessId } from "@/lib/getBusinessId";
+import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 
 const AvailabilitySchema = z.object({
   appointment_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -11,6 +11,12 @@ const AvailabilitySchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    const business = await getCurrentBusiness();
+
+    if (!business) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const body = await req.json();
     const parsed = AvailabilitySchema.safeParse(body);
 
@@ -35,7 +41,7 @@ export async function POST(req: NextRequest) {
     }
 
     const result = await checkAppointmentAvailability({
-      businessId: getDefaultBusinessId(),
+      businessId: business.businessId,
       startsAt: startDate.toISOString(),
       durationMinutes,
     });

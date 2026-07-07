@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { isMatch } from "date-fns";
 import { getAvailableSlots } from "@/lib/appointmentService";
-import { getDefaultBusinessId } from "@/lib/getBusinessId";
+import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rateLimit";
 
 export const runtime = "nodejs";
@@ -19,6 +19,12 @@ const AvailableSlotsSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    const business = await getCurrentBusiness();
+
+    if (!business) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const parsed = AvailableSlotsSchema.safeParse(await req.json());
 
     if (!parsed.success) {
@@ -28,16 +34,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const businessId = getDefaultBusinessId();
-
     const rl = await checkRateLimit(
-      `slots:${businessId}:${getClientIp(req)}`,
+      `slots:${business.businessId}:${getClientIp(req)}`,
       30,
       60,
     );
     if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
 
-    const result = await getAvailableSlots(businessId, {
+    const result = await getAvailableSlots(business.businessId, {
       date: parsed.data.date,
       durationMinutes: parsed.data.duration_minutes,
     });
