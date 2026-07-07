@@ -45,6 +45,13 @@ const features = [
 export default function Home() {
   return (
     <main className="min-h-screen bg-white">
+      <a
+        href="/admin/login"
+        className="fixed right-6 top-6 z-10 rounded-xl border bg-white/80 px-4 py-2 text-sm font-medium text-gray-900 shadow-sm backdrop-blur transition hover:bg-white"
+      >
+        Admin login
+      </a>
+
       <section className="mx-auto flex min-h-screen max-w-5xl flex-col items-start justify-center px-6">
         <p className="mb-4 rounded-full bg-gray-100 px-4 py-2 text-sm text-gray-700">
           AI Receptionist MVP
