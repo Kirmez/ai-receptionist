@@ -49,22 +49,39 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       );
     }
 
+    // Partial update: only touch fields the caller actually sent, so
+    // omitted fields (e.g. workday_start/open_weekdays, which this form
+    // doesn't expose) aren't silently reset to hardcoded defaults.
+    const updatePayload: Record<string, unknown> = {
+      name: parsed.data.name,
+    };
+
+    if (parsed.data.location !== undefined)
+      updatePayload.location = parsed.data.location || null;
+    if (parsed.data.phone !== undefined)
+      updatePayload.phone = parsed.data.phone || null;
+    if (parsed.data.email !== undefined)
+      updatePayload.email = parsed.data.email || null;
+    if (parsed.data.website !== undefined)
+      updatePayload.website = parsed.data.website || null;
+    if (parsed.data.opening_hours !== undefined)
+      updatePayload.opening_hours = parsed.data.opening_hours || null;
+    if (parsed.data.workday_start !== undefined)
+      updatePayload.workday_start = parsed.data.workday_start;
+    if (parsed.data.workday_end !== undefined)
+      updatePayload.workday_end = parsed.data.workday_end;
+    if (parsed.data.slot_interval_minutes !== undefined)
+      updatePayload.slot_interval_minutes = parsed.data.slot_interval_minutes;
+    if (parsed.data.default_language !== undefined)
+      updatePayload.default_language = parsed.data.default_language;
+    if (parsed.data.open_weekdays !== undefined)
+      updatePayload.open_weekdays = parsed.data.open_weekdays;
+    if (parsed.data.google_calendar_id !== undefined)
+      updatePayload.google_calendar_id = parsed.data.google_calendar_id || null;
+
     const { data, error } = await supabaseAdmin
       .from("businesses")
-      .update({
-        name: parsed.data.name,
-        location: parsed.data.location || null,
-        phone: parsed.data.phone || null,
-        email: parsed.data.email || null,
-        website: parsed.data.website || null,
-        opening_hours: parsed.data.opening_hours || null,
-        workday_start: parsed.data.workday_start || "10:00",
-        workday_end: parsed.data.workday_end || "20:00",
-        slot_interval_minutes: parsed.data.slot_interval_minutes || 30,
-        default_language: parsed.data.default_language || "es",
-        open_weekdays: parsed.data.open_weekdays || [1, 2, 3, 4, 5],
-        google_calendar_id: parsed.data.google_calendar_id || null,
-      })
+      .update(updatePayload)
       .eq("id", id)
       .select("*")
       .single();
