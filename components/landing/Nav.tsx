@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Button from "./ui/Button";
 import { AiMark } from "./ui/AiMark";
-import { BRAND_NAME, NAV_LINKS } from "@/constants/landing";
+import Wordmark from "./ui/Wordmark";
+import { NAV_LINKS } from "@/constants/landing";
 
 export default function Nav() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -46,7 +47,7 @@ export default function Nav() {
           className="flex items-center gap-2.5 font-display text-xl tracking-tight text-charcoal"
         >
           <AiMark className="h-8 w-8 rounded-xl" />
-          {BRAND_NAME}
+          <Wordmark />
         </Link>
 
         <ul className="hidden items-center gap-8 lg:flex">
@@ -62,7 +63,13 @@ export default function Nav() {
           ))}
         </ul>
 
-        <div className="hidden lg:block">
+        <div className="hidden items-center gap-5 lg:flex">
+          <Link
+            href="/admin/login"
+            className="text-sm font-medium text-charcoal-soft transition hover:text-charcoal"
+          >
+            Iniciar sesión
+          </Link>
           <Button href="#demo" size="md">
             Solicitar demo
           </Button>
@@ -119,6 +126,13 @@ export default function Nav() {
           >
             Solicitar demo
           </Button>
+          <Link
+            href="/admin/login"
+            onClick={() => setIsMenuOpen(false)}
+            className="mt-4 block text-center text-sm font-medium text-charcoal-soft transition hover:text-charcoal"
+          >
+            ¿Ya eres cliente? Iniciar sesión
+          </Link>
         </div>
       )}
     </header>

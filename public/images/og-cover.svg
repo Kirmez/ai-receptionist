@@ -1,16 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-labelledby="title">
-  <title id="title">[Marca] · Recepcionista con IA para clínicas estéticas</title>
+  <title id="title">AIrila · Recepcionista con IA para clínicas estéticas</title>
   <defs>
     <linearGradient id="bgOg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#fbf8f3"/>
       <stop offset="100%" stop-color="#f0e4d0"/>
     </linearGradient>
+    <linearGradient id="brandGradient" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#635fc9"/>
+      <stop offset="100%" stop-color="#cf9d94"/>
+    </linearGradient>
   </defs>
   <rect width="1200" height="630" fill="url(#bgOg)"/>
   <circle cx="1040" cy="120" r="180" fill="#e7e5f6" opacity="0.7"/>
   <circle cx="120" cy="560" r="220" fill="#f1ded9" opacity="0.6"/>
-  <text x="90" y="270" font-family="Georgia, 'Times New Roman', serif" font-size="58" fill="#221d1a">[Marca]</text>
-  <text x="90" y="340" font-family="Arial, sans-serif" font-size="30" fill="#221d1a">Recepcionista con IA para</text>
-  <text x="90" y="382" font-family="Arial, sans-serif" font-size="30" fill="#221d1a">clínicas estéticas</text>
-  <text x="90" y="440" font-family="Arial, sans-serif" font-size="20" fill="#4a423c">Responde, capta pacientes y reserva citas 24/7</text>
+
+  <rect x="90" y="150" width="64" height="64" rx="18" fill="url(#brandGradient)"/>
+  <path d="M122 168l6.8 16.8L146 192l-17.2 6.8L122 216l-6.8-17.2L98 192l17.2-7.2z" fill="#fbf8f3"/>
+
+  <text x="170" y="202" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="58" fill="#221d1a">AIrila</text>
+  <text x="90" y="290" font-family="Arial, sans-serif" font-size="20" letter-spacing="2" fill="url(#brandGradient)">AI RECEPTION INTELLIGENCE &amp; LEAD ASSISTANT</text>
+  <text x="90" y="360" font-family="Arial, sans-serif" font-size="30" fill="#221d1a">Recepcionista con IA para</text>
+  <text x="90" y="402" font-family="Arial, sans-serif" font-size="30" fill="#221d1a">clínicas estéticas</text>
+  <text x="90" y="460" font-family="Arial, sans-serif" font-size="20" fill="#4a423c">Responde, capta pacientes y reserva citas 24/7</text>
 </svg>

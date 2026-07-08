@@ -1,4 +1,5 @@
-export const BRAND_NAME = "[Marca]";
+export const BRAND_NAME = "AIrila";
+export const BRAND_TAGLINE = "AI Reception Intelligence & Lead Assistant";
 
 export const NAV_LINKS = [
   { href: "#producto", label: "Producto" },

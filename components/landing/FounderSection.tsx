@@ -10,7 +10,7 @@ export default function FounderSection() {
           <Reveal>
             <PlaceholderPhoto
               src="/images/founder.jpeg"
-              alt="Retrato del fundador de [Marca]"
+              alt="Retrato del fundador de AIrila"
               className="aspect-square w-full max-w-xs mx-auto lg:mx-0"
             />
           </Reveal>

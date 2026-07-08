@@ -18,17 +18,18 @@ const sora = Sora({
   weight: ["500", "600", "700"],
 });
 
-const siteUrl = "https://www.example-clinica-ia.com";
+const siteUrl = "https://www.airila.ai";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Recepcionista con IA para clínicas estéticas | [Marca]",
-    template: "%s | [Marca]",
+    default: "Recepcionista con IA para clínicas estéticas | AIrila",
+    template: "%s | AIrila",
   },
   description:
-    "Recepcionista con inteligencia artificial para clínicas estéticas. Responde preguntas, capta pacientes y reserva citas las 24 horas, directamente en tu calendario.",
+    "AIrila es la recepcionista con inteligencia artificial para clínicas estéticas. Responde preguntas, capta pacientes y reserva citas las 24 horas, directamente en tu calendario.",
   keywords: [
+    "AIrila",
     "recepcionista IA clínica estética",
     "asistente virtual clínica",
     "reservas de citas automáticas",
@@ -42,22 +43,22 @@ export const metadata: Metadata = {
     type: "website",
     locale: "es_ES",
     url: siteUrl,
-    siteName: "[Marca]",
-    title: "Recepcionista con IA para clínicas estéticas | [Marca]",
+    siteName: "AIrila",
+    title: "Recepcionista con IA para clínicas estéticas | AIrila",
     description:
-      "Tu clínica responde, capta pacientes y reserva citas las 24 horas. Una recepcionista con IA diseñada para clínicas estéticas.",
+      "Tu clínica responde, capta pacientes y reserva citas las 24 horas. AIrila es la recepcionista con IA diseñada para clínicas estéticas.",
     images: [
       {
         url: "/images/og-cover.svg",
         width: 1200,
         height: 630,
-        alt: "Recepcionista con IA para clínicas estéticas",
+        alt: "AIrila — Recepcionista con IA para clínicas estéticas",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Recepcionista con IA para clínicas estéticas | [Marca]",
+    title: "Recepcionista con IA para clínicas estéticas | AIrila",
     description:
       "Atiende consultas, capta pacientes y reserva citas las 24 horas directamente en el calendario de tu clínica.",
     images: ["/images/og-cover.svg"],

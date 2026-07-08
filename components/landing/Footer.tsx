@@ -1,6 +1,13 @@
 import Container from "./ui/Container";
 import { AiMark } from "./ui/AiMark";
-import { BRAND_NAME, CONTACT_EMAIL, CONTACT_LOCATION, NAV_LINKS } from "@/constants/landing";
+import Wordmark from "./ui/Wordmark";
+import {
+  BRAND_NAME,
+  BRAND_TAGLINE,
+  CONTACT_EMAIL,
+  CONTACT_LOCATION,
+  NAV_LINKS,
+} from "@/constants/landing";
 
 export default function Footer() {
   return (
@@ -10,7 +17,10 @@ export default function Footer() {
           <div>
             <p className="flex items-center gap-2.5 font-display text-xl text-charcoal">
               <AiMark className="h-7 w-7 rounded-lg" />
-              {BRAND_NAME}
+              <Wordmark />
+            </p>
+            <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-wide text-violet-strong">
+              {BRAND_TAGLINE}
             </p>
             <p className="mt-3 max-w-xs text-sm text-charcoal-soft">
               Recepcionista con IA para clínicas estéticas. Atiende, capta

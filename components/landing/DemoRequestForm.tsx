@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
+import { BRAND_NAME } from "@/constants/landing";
 
 type FormValues = {
   name: string;
@@ -287,8 +288,8 @@ export default function DemoRequestForm() {
             className="mt-0.5 h-4 w-4 shrink-0 accent-charcoal"
           />
           <span>
-            Acepto ser contactado/a por [Marca] sobre esta solicitud de demo y
-            he leído la política de privacidad.
+            Acepto ser contactado/a por {BRAND_NAME} sobre esta solicitud de
+            demo y he leído la política de privacidad.
           </span>
         </label>
         {errors.consent && (
