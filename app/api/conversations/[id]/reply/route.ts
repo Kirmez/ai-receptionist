@@ -1,0 +1,88 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
+import { sendWhatsAppText } from "@/lib/notifications";
+
+const ReplySchema = z.object({
+  content: z.string().trim().min(1),
+});
+
+type RouteContext = {
+  params: Promise<{
+    id: string;
+  }>;
+};
+
+/** Clinic owner's manual reply during a human takeover — sent as the business. */
+export async function POST(req: NextRequest, context: RouteContext) {
+  try {
+    const business = await getCurrentBusiness();
+
+    if (!business) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { id } = await context.params;
+    const parsed = ReplySchema.safeParse(await req.json());
+
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Invalid reply" }, { status: 400 });
+    }
+
+    const { data: conversation, error: conversationError } = await supabaseAdmin
+      .from("conversations")
+      .select("id, channel, visitor_id")
+      .eq("id", id)
+      .eq("business_id", business.businessId)
+      .maybeSingle();
+
+    if (conversationError || !conversation) {
+      return NextResponse.json(
+        { error: "Conversation not found" },
+        { status: 404 },
+      );
+    }
+
+    const { data: message, error } = await supabaseAdmin
+      .from("conversation_messages")
+      .insert({
+        conversation_id: id,
+        role: "assistant",
+        content: parsed.data.content,
+      })
+      .select("id, role, content, created_at")
+      .single();
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    await supabaseAdmin
+      .from("conversations")
+      .update({ updated_at: new Date().toISOString() })
+      .eq("id", id);
+
+    let whatsapp: { ok: boolean; error?: string } | null = null;
+
+    if (conversation.channel === "whatsapp") {
+      whatsapp = await sendWhatsAppText(
+        conversation.visitor_id,
+        parsed.data.content,
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      message,
+      whatsapp,
+    });
+  } catch (error) {
+    console.error("Manual reply error:", error);
+
+    return NextResponse.json(
+      { error: "Could not send reply" },
+      { status: 500 },
+    );
+  }
+}

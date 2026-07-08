@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import AdminLayout from "@/components/AdminLayout";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import ConversationStatusSelect from "@/components/ConversationStatusSelect";
+import TakeoverPanel from "@/components/TakeoverPanel";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 
 type PageProps = {
@@ -29,6 +30,7 @@ export default async function ConversationDetailPage({ params }: PageProps) {
         channel,
         status,
         visitor_id,
+        ai_enabled,
         created_at,
         updated_at,
         leads (
@@ -69,6 +71,11 @@ export default async function ConversationDetailPage({ params }: PageProps) {
       title={lead?.name || "Anonymous conversation"}
       description={`${conversation.channel} conversation`}
       activePage="conversations">
+      <TakeoverPanel
+        conversationId={conversation.id}
+        initialAiEnabled={conversation.ai_enabled ?? true}
+      />
+
       <div className="mb-6 flex flex-wrap gap-3 text-sm">
         <span className="rounded-full bg-white px-3 py-1">
           Phone: {lead?.phone || "-"}

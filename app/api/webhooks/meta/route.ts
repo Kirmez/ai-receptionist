@@ -118,7 +118,7 @@ async function handleTextMessage(
   // 2) Ensure an open WhatsApp conversation for this sender.
   const { data: existing } = await supabaseAdmin
     .from("conversations")
-    .select("id")
+    .select("id, ai_enabled")
     .eq("business_id", businessId)
     .eq("visitor_id", fromWaId)
     .eq("channel", "whatsapp")
@@ -126,6 +126,7 @@ async function handleTextMessage(
     .maybeSingle();
 
   let conversationId = existing?.id as string | undefined;
+  let aiEnabled = existing?.ai_enabled ?? true;
 
   if (!conversationId) {
     const { data: created, error } = await supabaseAdmin
@@ -136,7 +137,7 @@ async function handleTextMessage(
         channel: "whatsapp",
         status: "open",
       })
-      .select("id")
+      .select("id, ai_enabled")
       .single();
 
     if (error || !created) {
@@ -144,6 +145,7 @@ async function handleTextMessage(
       return;
     }
     conversationId = created.id;
+    aiEnabled = created.ai_enabled ?? true;
   }
 
   // 3) Persist the inbound user message.
@@ -152,6 +154,9 @@ async function handleTextMessage(
     role: "user",
     content: text,
   });
+
+  // A human has taken over this conversation — leave it for them to reply.
+  if (!aiEnabled) return;
 
   // 4) Load history as a transcript.
   const { data: history } = await supabaseAdmin

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { ChatMessage } from "@/types/chat";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { extractDateFromText } from "@/lib/extractDateFromText";
 import { extractTimeFromText } from "@/lib/extractTimeFromText";
 import { extractLeadFromText } from "@/lib/extractLead";
@@ -63,6 +64,20 @@ export async function POST(req: NextRequest) {
     if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
     const messages = parsed.data.messages as ChatMessage[];
     const conversationId = parsed.data.conversation_id;
+
+    if (conversationId) {
+      const { data: conversation } = await supabaseAdmin
+        .from("conversations")
+        .select("ai_enabled")
+        .eq("id", conversationId)
+        .maybeSingle();
+
+      if (conversation && conversation.ai_enabled === false) {
+        return NextResponse.json({
+          reply: "Our team will be with you shortly.",
+        });
+      }
+    }
 
     const lastUserMessage =
       messages.filter((msg) => msg.role === "user").at(-1)?.content || "";
