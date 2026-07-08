@@ -14,7 +14,7 @@ export async function sendEmail(
   const from = process.env.EMAIL_FROM;
 
   if (!apiKey || !from) {
-    console.warn(`[email] not configured; skipped email to ${to}: ${subject}`);
+    console.warn(`hello@airila.es not configured; skipped email to ${to}: ${subject}`);
     return { ok: false, skipped: true };
   }
 
