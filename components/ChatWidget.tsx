@@ -67,11 +67,17 @@ const translations: Record<
   },
 };
 
-export default function ChatWidget({ businessId }: { businessId?: string }) {
+export default function ChatWidget({
+  businessId,
+  defaultOpen = true,
+}: {
+  businessId?: string;
+  defaultOpen?: boolean;
+}) {
   const [language, setLanguage] = useState<Language>("es");
   const t = translations[language];
 
-  const [isOpen, setIsOpen] = useState(true);
+  const [isOpen, setIsOpen] = useState(defaultOpen);
 
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Message[]>([

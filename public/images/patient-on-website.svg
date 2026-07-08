@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-labelledby="title desc">
+  <title id="title">Paciente consultando la web de la clínica desde el móvil</title>
+  <desc id="desc">Imagen ilustrativa de marcador de posición</desc>
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f1ded9"/>
+      <stop offset="100%" stop-color="#f0e4d0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="900" fill="url(#bg3)"/>
+  <!-- person silhouette sitting -->
+  <circle cx="420" cy="300" r="100" fill="#cf9d94" opacity="0.5"/>
+  <path d="M260 720 C 260 540, 580 540, 580 720 L 580 820 L 260 820 Z" fill="#cf9d94" opacity="0.35"/>
+  <!-- phone -->
+  <rect x="560" y="360" width="220" height="420" rx="34" fill="#221d1a" opacity="0.9"/>
+  <rect x="580" y="392" width="180" height="356" rx="14" fill="#fbf8f3"/>
+  <rect x="596" y="410" width="148" height="60" rx="10" fill="#d9c3a3" opacity="0.7"/>
+  <rect x="596" y="482" width="148" height="10" rx="5" fill="#e7dccb"/>
+  <rect x="596" y="500" width="120" height="10" rx="5" fill="#e7dccb"/>
+  <rect x="596" y="528" width="148" height="70" rx="12" fill="#ffffff"/>
+  <rect x="608" y="540" width="90" height="10" rx="5" fill="#6f6bb0" opacity="0.6"/>
+  <rect x="608" y="558" width="120" height="8" rx="4" fill="#e3d3bd"/>
+  <rect x="608" y="574" width="70" height="8" rx="4" fill="#e3d3bd"/>
+  <rect x="596" y="612" width="148" height="36" rx="18" fill="#221d1a"/>
+  <text x="620" y="635" font-family="Arial, sans-serif" font-size="13" fill="#fbf8f3">Reservar cita</text>
+  <!-- chat bubble floating -->
+  <g transform="translate(120,470)" opacity="0.95">
+    <rect width="240" height="88" rx="20" fill="#ffffff"/>
+    <text x="18" y="34" font-family="Arial, sans-serif" font-size="13" fill="#221d1a">¿Cuánto cuesta la</text>
+    <text x="18" y="54" font-family="Arial, sans-serif" font-size="13" fill="#221d1a">valoración inicial?</text>
+    <circle cx="205" cy="66" r="5" fill="#6f6bb0"/>
+  </g>
+  <g transform="translate(40,820)">
+    <rect width="360" height="42" rx="21" fill="#221d1a" opacity="0.75"/>
+    <text x="20" y="27" font-family="Arial, sans-serif" font-size="16" fill="#fbf8f3">Imagen ilustrativa · paciente en la web</text>
+  </g>
+</svg>
