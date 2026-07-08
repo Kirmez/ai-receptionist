@@ -69,7 +69,7 @@ export default function SecuritySection() {
 
         <Reveal delayMs={200} className="mt-8 text-center">
           <a
-            href="#"
+            href="/privacidad"
             className="text-sm font-medium text-charcoal underline decoration-champagne decoration-2 underline-offset-4 hover:text-charcoal-soft"
           >
             Más información sobre privacidad y seguridad

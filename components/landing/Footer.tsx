@@ -87,7 +87,10 @@ export default function Footer() {
                 </a>
               </li>
               <li>
-                <a href="#" className="transition hover:text-charcoal">
+                <a
+                  href="/privacidad"
+                  className="transition hover:text-charcoal"
+                >
                   Política de privacidad
                 </a>
               </li>

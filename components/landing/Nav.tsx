@@ -43,7 +43,7 @@ export default function Nav() {
         className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4 lg:px-8"
       >
         <Link
-          href="#top"
+          href="/"
           className="flex items-center gap-2.5 font-display text-xl tracking-tight text-charcoal"
         >
           <AiMark className="h-8 w-8 rounded-xl" />
@@ -70,7 +70,7 @@ export default function Nav() {
           >
             Iniciar sesión
           </Link>
-          <Button href="#demo" size="md">
+          <Button href="/#demo" size="md">
             Solicitar demo
           </Button>
         </div>
@@ -119,7 +119,7 @@ export default function Nav() {
             ))}
           </ul>
           <Button
-            href="#demo"
+            href="/#demo"
             size="lg"
             className="mt-5 w-full"
             onClick={() => setIsMenuOpen(false)}

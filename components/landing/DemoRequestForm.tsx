@@ -289,7 +289,16 @@ export default function DemoRequestForm() {
           />
           <span>
             Acepto ser contactado/a por {BRAND_NAME} sobre esta solicitud de
-            demo y he leído la política de privacidad.
+            demo y he leído la{" "}
+            <a
+              href="/privacidad"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-charcoal underline decoration-champagne decoration-2 underline-offset-4 hover:text-charcoal-soft"
+            >
+              política de privacidad
+            </a>
+            .
           </span>
         </label>
         {errors.consent && (
