@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import Button from "./ui/Button";
-import { AiMark } from "./ui/AiMark";
-import Wordmark from "./ui/Wordmark";
 import { NAV_LINKS } from "@/constants/landing";
 
 export default function Nav() {
@@ -42,12 +41,15 @@ export default function Nav() {
         aria-label="Navegación principal"
         className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4 lg:px-8"
       >
-        <Link
-          href="/"
-          className="flex items-center gap-2.5 font-display text-xl tracking-tight text-charcoal"
-        >
-          <AiMark className="h-8 w-8 rounded-xl" />
-          <Wordmark />
+        <Link href="/" className="flex items-center">
+          <Image
+            src="/images/big-logo.png"
+            alt="AIrila"
+            width={2508}
+            height={627}
+            priority
+            className="h-9 w-auto"
+          />
         </Link>
 
         <ul className="hidden items-center gap-8 lg:flex">

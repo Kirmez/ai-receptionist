@@ -48,7 +48,7 @@ export default function SolutionSection() {
         <div className="mt-14 grid gap-12 lg:grid-cols-[0.85fr_1.15fr] lg:items-center lg:gap-16">
           <Reveal className="order-2 lg:order-1">
             <PlaceholderPhoto
-              src="/images/patient-on-website.svg"
+              src="/images/on-website.jpg"
               alt="Paciente consultando la web de una clínica estética desde el móvil"
               className="aspect-[4/5] w-full"
             />

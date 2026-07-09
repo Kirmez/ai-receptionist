@@ -1,6 +1,5 @@
+import Image from "next/image";
 import Container from "./ui/Container";
-import { AiMark } from "./ui/AiMark";
-import Wordmark from "./ui/Wordmark";
 import {
   BRAND_NAME,
   BRAND_TAGLINE,
@@ -15,10 +14,13 @@ export default function Footer() {
       <Container>
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <p className="flex items-center gap-2.5 font-display text-xl text-charcoal">
-              <AiMark className="h-7 w-7 rounded-lg" />
-              <Wordmark />
-            </p>
+            <Image
+              src="/images/big-logo.png"
+              alt="AIrila"
+              width={2508}
+              height={627}
+              className="h-8 w-auto"
+            />
             <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-wide text-violet-strong">
               {BRAND_TAGLINE}
             </p>

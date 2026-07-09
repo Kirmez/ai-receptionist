@@ -1,3 +1,4 @@
+import Image from "next/image";
 import AdminLogoutButton from "@/components/AdminLogoutButton";
 
 type AdminLayoutProps = {
@@ -18,6 +19,14 @@ export default function AdminLayout({
       <div className="mx-auto w-full max-w-7xl">
         <div className="mb-8 flex items-start justify-between gap-4">
           <div>
+            <Image
+              src="/images/small-logo.png"
+              alt="AIrila"
+              width={512}
+              height={512}
+              className="mb-4 h-9 w-9 rounded-lg"
+            />
+
             <h1 className="text-3xl font-bold">{title}</h1>
 
             <p className="mt-2 text-gray-600">{description}</p>

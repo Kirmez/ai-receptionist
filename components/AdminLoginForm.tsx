@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { createBrowserSupabaseClient } from "@/lib/supabaseBrowser";
 
 export default function AdminLoginForm() {
@@ -44,6 +45,14 @@ export default function AdminLoginForm() {
         onSubmit={handleLogin}
         className="w-full max-w-sm rounded-2xl border border-gray-200 bg-white p-6 shadow-sm"
       >
+        <Image
+          src="/images/small-logo.png"
+          alt="AIrila"
+          width={512}
+          height={512}
+          className="mb-4 h-10 w-10 rounded-xl"
+        />
+
         <h1 className="text-2xl font-bold">Admin login</h1>
 
         <p className="mt-2 text-sm text-gray-600">

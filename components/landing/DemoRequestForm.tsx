@@ -8,9 +8,6 @@ type FormValues = {
   clinic: string;
   email: string;
   phone: string;
-  city: string;
-  website: string;
-  locations: string;
   objective: string;
   contactMethod: string;
   consent: boolean;
@@ -21,9 +18,6 @@ const initialValues: FormValues = {
   clinic: "",
   email: "",
   phone: "",
-  city: "",
-  website: "",
-  locations: "1",
   objective: "",
   contactMethod: "email",
   consent: false,
@@ -33,16 +27,17 @@ type Status = "idle" | "submitting" | "success" | "error";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/**
- * INTEGRATION POINT: no backend endpoint for demo requests exists yet in
- * this project (the `leads` API models chat-captured leads, not this form's
- * fields). Swap this simulated call for a real request — e.g.
- * `fetch("/api/demo-requests", { method: "POST", body: ... })` — once that
- * endpoint is built.
- */
 async function submitDemoRequest(values: FormValues): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 900));
-  console.info("Demo request captured (frontend-only placeholder):", values);
+  const res = await fetch("/api/demo-requests", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(values),
+  });
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || "Could not send demo request");
+  }
 }
 
 function validate(values: FormValues): Partial<Record<keyof FormValues, string>> {
@@ -190,44 +185,12 @@ export default function DemoRequestForm() {
           />
         </Field>
 
-        <Field id={`${formId}-city`} label="Ciudad" optional>
-          <input
-            id={`${formId}-city`}
-            type="text"
-            autoComplete="address-level2"
-            value={values.city}
-            onChange={(event) => updateField("city", event.target.value)}
-            className={inputClasses(false)}
-          />
-        </Field>
-
-        <Field id={`${formId}-website`} label="Página web" optional>
-          <input
-            id={`${formId}-website`}
-            type="text"
-            inputMode="url"
-            placeholder="https://"
-            autoComplete="url"
-            value={values.website}
-            onChange={(event) => updateField("website", event.target.value)}
-            className={inputClasses(false)}
-          />
-        </Field>
-
-        <Field id={`${formId}-locations`} label="Número de ubicaciones">
-          <select
-            id={`${formId}-locations`}
-            value={values.locations}
-            onChange={(event) => updateField("locations", event.target.value)}
-            className={inputClasses(false)}
-          >
-            <option value="1">1 ubicación</option>
-            <option value="2-3">2-3 ubicaciones</option>
-            <option value="4+">4 o más ubicaciones</option>
-          </select>
-        </Field>
-
-        <Field id={`${formId}-objective`} label="Principal objetivo" optional>
+        <Field
+          id={`${formId}-objective`}
+          label="Principal objetivo"
+          optional
+          className="sm:col-span-2"
+        >
           <select
             id={`${formId}-objective`}
             value={values.objective}
@@ -361,16 +324,18 @@ function Field({
   label,
   error,
   optional,
+  className = "",
   children,
 }: {
   id: string;
   label: string;
   error?: string;
   optional?: boolean;
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
-    <div>
+    <div className={className}>
       <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-charcoal">
         {label}
         {optional && (
