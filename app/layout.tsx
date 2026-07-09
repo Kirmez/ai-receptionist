@@ -18,7 +18,7 @@ const sora = Sora({
   weight: ["500", "600", "700"],
 });
 
-const siteUrl = "https://www.airila.ai";
+const siteUrl = "https://www.airila.es";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
