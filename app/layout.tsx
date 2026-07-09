@@ -67,7 +67,7 @@ export const metadata: Metadata = {
       "Tu clínica responde, capta pacientes y reserva citas las 24 horas. AIrila es la recepcionista con IA diseñada para clínicas estéticas.",
     images: [
       {
-        url: "/images/og-cover.svg",
+        url: "/images/og-cover.png",
         width: 1200,
         height: 630,
         alt: "AIrila — Recepcionista con IA para clínicas estéticas",
@@ -79,7 +79,7 @@ export const metadata: Metadata = {
     title: "Recepcionista con IA para clínicas estéticas | AIrila",
     description:
       "Atiende consultas, capta pacientes y reserva citas las 24 horas directamente en el calendario de tu clínica.",
-    images: ["/images/og-cover.svg"],
+    images: ["/images/og-cover.png"],
   },
   robots: {
     index: true,
