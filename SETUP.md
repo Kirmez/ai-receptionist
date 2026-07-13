@@ -80,6 +80,24 @@ npm run dev      # http://localhost:3000
 Instagram DMs flow through the same Graph webhook; wire the IG account and
 subscribe messaging events when you're ready.
 
+### Self-serve Instagram connect (required for Meta App Review)
+
+Business owners connect their own Instagram Business account from
+`/admin/settings` instead of an operator hand-configuring it — this is what
+Meta reviewers exercise when testing the `instagram_business_basic` and
+`instagram_business_manage_messages` permissions.
+
+1. In the Meta app, add the **Instagram** product with Instagram login and
+   set a redirect URI of `https://YOUR-DOMAIN/api/instagram/callback`.
+2. Set `META_APP_ID` (the Instagram app id from that product, distinct from
+   the WhatsApp app id) and `INSTAGRAM_REDIRECT_URI` (must match exactly).
+3. Set `TOKEN_ENCRYPTION_KEY` (`openssl rand -hex 32`) — the long-lived
+   access token is encrypted with this before being stored in
+   `businesses.instagram_access_token`.
+4. Apply migration `0005_instagram_oauth.sql`.
+5. From `/admin/settings`, click **Connect Instagram** and complete the
+   OAuth flow. **Disconnect** clears the stored account id/token.
+
 ## 7. Automations (cron)
 
 The jobs live under `/api/cron/*` and are protected by `CRON_SECRET`.
