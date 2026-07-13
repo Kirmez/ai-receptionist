@@ -49,3 +49,38 @@ export function verifyMetaWebhookChallenge(
   }
   return null;
 }
+
+/**
+ * Verifies and decodes Meta's "signed_request" payload — the format used by
+ * the deauthorize and data-deletion callbacks (distinct from the
+ * X-Hub-Signature-256 header used by the messaging webhook above).
+ *
+ * Format: "<base64url HMAC-SHA256 signature>.<base64url JSON payload>",
+ * where the signature is HMAC-SHA256 of the base64url payload string, keyed
+ * with the Meta App Secret. Returns the decoded payload (e.g. containing
+ * `user_id`), or null if missing/malformed/signature mismatch.
+ */
+export function parseSignedRequest(
+  signedRequest: string | null | undefined,
+  appSecret = process.env.META_APP_SECRET,
+): Record<string, unknown> | null {
+  if (!signedRequest || !appSecret) return null;
+
+  const [encodedSig, encodedPayload] = signedRequest.split(".");
+  if (!encodedSig || !encodedPayload) return null;
+
+  const expectedSig = createHmac("sha256", appSecret)
+    .update(encodedPayload)
+    .digest();
+  const receivedSig = Buffer.from(encodedSig, "base64url");
+
+  if (receivedSig.length !== expectedSig.length) return null;
+  if (!timingSafeEqual(receivedSig, expectedSig)) return null;
+
+  try {
+    const json = Buffer.from(encodedPayload, "base64url").toString("utf8");
+    return JSON.parse(json);
+  } catch {
+    return null;
+  }
+}
