@@ -201,7 +201,17 @@ async function handleTextMessage(
         "I couldn't book that slot. Could you choose another time?";
     }
   } else {
-    reply = await generateAiReply(businessId, messages);
+    const { data: business } = await supabaseAdmin
+      .from("businesses")
+      .select("default_language")
+      .eq("id", businessId)
+      .maybeSingle();
+
+    reply = await generateAiReply(
+      businessId,
+      messages,
+      business?.default_language ?? undefined,
+    );
   }
 
   // 6) Persist + send the assistant reply.
