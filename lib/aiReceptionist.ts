@@ -5,9 +5,51 @@ import type { ChatMessage } from "@/types/chat";
 
 /**
  * AI receptionist reply generation, shared by the website chat route and the
- * WhatsApp/Instagram webhook. Loads the business profile + FAQs and builds the
- * system prompt, then calls OpenAI.
+ * WhatsApp/Instagram webhook. Loads the business profile, services, and FAQs
+ * and builds the system prompt, then calls OpenAI.
  */
+
+type ServiceRow = {
+  name: string;
+  price: number | null;
+  duration_minutes: number | null;
+  category: string | null;
+};
+
+function formatServiceLine(service: ServiceRow): string {
+  const parts = [service.name];
+
+  if (service.price !== null && service.price !== undefined) {
+    parts.push(`€${service.price}`);
+  }
+  if (service.duration_minutes) {
+    parts.push(`${service.duration_minutes} min`);
+  }
+
+  return parts.join(" — ");
+}
+
+function formatServicesSection(services: ServiceRow[]): string {
+  if (!services.length) return "No services configured yet.";
+
+  const byCategory = new Map<string, ServiceRow[]>();
+
+  for (const service of services) {
+    const key = service.category || "General";
+    if (!byCategory.has(key)) byCategory.set(key, []);
+    byCategory.get(key)!.push(service);
+  }
+
+  // Only bother with category headings when there's more than one — a
+  // single flat list is easier for the model to scan.
+  if (byCategory.size <= 1) {
+    return services.map(formatServiceLine).join("\n");
+  }
+
+  return Array.from(byCategory.entries())
+    .map(([category, items]) => `${category}:\n${items.map(formatServiceLine).join("\n")}`)
+    .join("\n\n");
+}
 
 export async function getBusinessContext(businessId: string): Promise<string> {
   const { data: business, error: businessError } = await supabaseAdmin
@@ -20,6 +62,20 @@ export async function getBusinessContext(businessId: string): Promise<string> {
     console.error("[aiReceptionist] business load error:", businessError);
     throw new Error("Could not load business");
   }
+
+  const { data: services, error: servicesError } = await supabaseAdmin
+    .from("services")
+    .select("name, price, duration_minutes, category")
+    .eq("business_id", businessId)
+    .eq("is_active", true)
+    .order("category", { ascending: true })
+    .order("name", { ascending: true });
+
+  if (servicesError) {
+    console.error("[aiReceptionist] services load error:", servicesError);
+  }
+
+  const servicesText = formatServicesSection(services || []);
 
   const { data: faqs, error: faqsError } = await supabaseAdmin
     .from("business_faqs")
@@ -59,7 +115,10 @@ Business:
 - Opening hours: ${openingHoursSummary}
 - Default language: ${business.default_language || "es"}
 
-FAQs:
+Services & pricing (this is the source of truth for cost/duration questions):
+${servicesText}
+
+FAQs (hours, parking, policies, and other non-pricing questions):
 ${faqText || "No FAQs available."}
 
 Rules:
@@ -72,7 +131,10 @@ Rules:
   back to how you can help with this business.
 - Do not give a medical diagnosis.
 - Do not promise exact results.
-- Do not invent prices unless they are provided in the FAQs.
+- When asked about cost, price, or duration of a treatment, answer using
+  the Services & pricing list above — never the FAQs, and never a number
+  you're not certain is in that list.
+- Do not invent services, prices, or durations that aren't listed above.
 - Recommend consultation with a doctor for medical decisions.
 - If asked to compare treatments or which one is "better" or "best for me"
   (e.g. Botox vs filler, Ultherapy vs Potenza vs Exilis), do not pick a

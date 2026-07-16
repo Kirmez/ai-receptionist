@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import AdminLayout from "@/components/AdminLayout";
 import BusinessSettingsForm from "@/components/BusinessSettingsForm";
 import FaqManager from "@/components/FaqManager";
+import ServicesManager from "@/components/ServicesManager";
 import WorkingHoursManager from "@/components/WorkingHoursManager";
 import AvailableSlotsTester from "@/components/AvailableSlotsTester";
 import InstagramConnectionCard from "@/components/InstagramConnectionCard";
@@ -55,13 +56,26 @@ export default async function AdminSettingsPage({
     .eq("business_id", business.businessId)
     .order("created_at", { ascending: true });
 
+  const { data: services, error: servicesError } = await supabaseAdmin
+    .from("services")
+    .select("id, name, price, duration_minutes, category")
+    .eq("business_id", business.businessId)
+    .order("category", { ascending: true })
+    .order("name", { ascending: true });
+
   const { data: workingHours, error: workingHoursError } = await supabaseAdmin
     .from("business_working_hours")
     .select("id, weekday, is_open, start_time, end_time")
     .eq("business_id", business.businessId)
     .order("weekday", { ascending: true });
 
-  if (businessError || !businessRow || faqsError || workingHoursError) {
+  if (
+    businessError ||
+    !businessRow ||
+    faqsError ||
+    servicesError ||
+    workingHoursError
+  ) {
     return (
       <AdminLayout
         title="Settings"
@@ -115,6 +129,8 @@ export default async function AdminSettingsPage({
       />
 
       <AvailableSlotsTester />
+
+      <ServicesManager businessId={businessRow.id} services={services || []} />
 
       <FaqManager businessId={businessRow.id} faqs={faqs || []} />
     </AdminLayout>
