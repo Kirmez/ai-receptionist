@@ -171,51 +171,79 @@ async function handleTextMessage(
 
   const messages = (history || []) as ChatMessage[];
 
-  // 5) Try to auto-book if we have a date + time in the conversation.
-  const date =
-    [...messages].reverse().map((m) => extractDateFromText(m.content)).find(Boolean) ||
-    null;
-  const time =
-    [...messages].reverse().map((m) => extractTimeFromText(m.content)).find(Boolean) ||
-    null;
-  const lead = extractLeadFromText(text);
+  const { data: business } = await supabaseAdmin
+    .from("businesses")
+    .select("default_language")
+    .eq("id", businessId)
+    .maybeSingle();
+  const language = business?.default_language ?? undefined;
+
+  // 5) Never re-attempt booking once this conversation already has an active
+  // appointment — otherwise every later message (even "Hi") re-triggers a
+  // create attempt that just hits the duplicate guard below and repeats
+  // "you already have an active appointment" forever. Let the AI answer
+  // instead, informed about the existing booking so it can reference it if
+  // the client actually asks about it.
+  const { data: existingAppointment } = await supabaseAdmin
+    .from("appointments")
+    .select("appointment_date, appointment_time")
+    .eq("conversation_id", conversationId)
+    .in("status", ["pending", "confirmed"])
+    .maybeSingle();
 
   let reply: string;
 
-  if (date && time) {
-    const result = await createAppointment(businessId, {
-      conversation_id: conversationId,
-      client_name: lead.name || null,
-      client_phone: phone,
-      service: lead.service || null,
-      appointment_date: date,
-      appointment_time: time,
-      duration_minutes: 60,
-      notes: "Created automatically from WhatsApp",
+  if (existingAppointment) {
+    reply = await generateAiReply(businessId, messages, language, {
+      date: existingAppointment.appointment_date,
+      time: existingAppointment.appointment_time,
     });
-
-    if (result.ok) {
-      reply = `Perfect, your appointment is booked for ${date} at ${time}. We'll contact you to confirm.`;
-    } else if (result.status === 409) {
-      reply =
-        "You already have an active appointment. We'll contact you to confirm it.";
-    } else {
-      reply =
-        result.error ||
-        "I couldn't book that slot. Could you choose another time?";
-    }
   } else {
-    const { data: business } = await supabaseAdmin
-      .from("businesses")
-      .select("default_language")
-      .eq("id", businessId)
-      .maybeSingle();
+    // Only treat this as fresh booking intent if the latest inbound message
+    // itself mentions a date and/or time — not merely because one was
+    // mentioned earlier in the conversation history.
+    const latestDate = extractDateFromText(text);
+    const latestTime = extractTimeFromText(text);
+    const hasFreshBookingSignal = Boolean(latestDate || latestTime);
 
-    reply = await generateAiReply(
-      businessId,
-      messages,
-      business?.default_language ?? undefined,
-    );
+    const date = hasFreshBookingSignal
+      ? latestDate ||
+        [...messages].reverse().map((m) => extractDateFromText(m.content)).find(Boolean) ||
+        null
+      : null;
+    const time = hasFreshBookingSignal
+      ? latestTime ||
+        [...messages].reverse().map((m) => extractTimeFromText(m.content)).find(Boolean) ||
+        null
+      : null;
+
+    if (date && time) {
+      const lead = extractLeadFromText(text);
+
+      const result = await createAppointment(businessId, {
+        conversation_id: conversationId,
+        client_name: lead.name || null,
+        client_phone: phone,
+        service: lead.service || null,
+        appointment_date: date,
+        appointment_time: time,
+        duration_minutes: 60,
+        notes: "Created automatically from WhatsApp",
+      });
+
+      if (result.ok) {
+        reply = `Perfect, your appointment is booked for ${date} at ${time}. We'll contact you to confirm.`;
+      } else if (result.status === 409) {
+        reply =
+          "You already have an active appointment. We'll contact you to confirm it.";
+      } else {
+        reply =
+          result.error ||
+          "I couldn't book that slot. Could you choose another time?";
+      }
+    } else {
+      reply = await generateAiReply(businessId, messages, language);
+    }
   }
 
   // 6) Persist + send the assistant reply.

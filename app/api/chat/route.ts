@@ -85,23 +85,55 @@ export async function POST(req: NextRequest) {
     const requestedDate = extractDateFromText(lastUserMessage);
     const requestedTime = extractTimeFromText(lastUserMessage);
 
-    const latestDateFromConversation =
-      [...messages]
-        .reverse()
-        .map((message) => extractDateFromText(message.content))
-        .find(Boolean) || null;
+    // Never re-attempt booking once this conversation already has an active
+    // appointment — otherwise every later message (even an unrelated "Hi")
+    // re-triggers a create attempt that just hits the duplicate guard and
+    // repeats "you already have an active appointment" forever.
+    let existingAppointment: {
+      appointment_date: string | null;
+      appointment_time: string | null;
+    } | null = null;
 
-    const latestTimeFromConversation =
-      [...messages]
-        .reverse()
-        .map((message) => extractTimeFromText(message.content))
-        .find(Boolean) || null;
+    if (conversationId) {
+      const { data } = await supabaseAdmin
+        .from("appointments")
+        .select("appointment_date, appointment_time")
+        .eq("conversation_id", conversationId)
+        .in("status", ["pending", "confirmed"])
+        .maybeSingle();
+
+      existingAppointment = data;
+    }
+
+    // Only treat this as fresh booking intent if the client's latest
+    // message itself mentions a date and/or time — not merely because one
+    // was mentioned earlier in the conversation history.
+    const hasFreshBookingSignal = Boolean(requestedDate || requestedTime);
+
+    const latestDateFromConversation = hasFreshBookingSignal
+      ? requestedDate ||
+        [...messages]
+          .reverse()
+          .map((message) => extractDateFromText(message.content))
+          .find(Boolean) ||
+        null
+      : null;
+
+    const latestTimeFromConversation = hasFreshBookingSignal
+      ? requestedTime ||
+        [...messages]
+          .reverse()
+          .map((message) => extractTimeFromText(message.content))
+          .find(Boolean) ||
+        null
+      : null;
 
     const latestServiceFromConversation = detectService(messages);
     const extractedLead = extractLeadFromText(lastUserMessage);
 
     // Auto-book once we have conversation + phone + date + time.
     if (
+      !existingAppointment &&
       conversationId &&
       extractedLead.phone &&
       latestDateFromConversation &&
@@ -173,6 +205,12 @@ export async function POST(req: NextRequest) {
       businessId,
       messages,
       parsed.data.language,
+      existingAppointment
+        ? {
+            date: existingAppointment.appointment_date,
+            time: existingAppointment.appointment_time,
+          }
+        : null,
     );
     return NextResponse.json({ reply });
   } catch (error) {

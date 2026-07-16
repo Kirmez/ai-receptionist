@@ -105,11 +105,17 @@ const LANGUAGE_NAMES: Record<string, string> = {
   en: "English",
 };
 
+export type ExistingAppointment = {
+  date: string | null;
+  time: string | null;
+};
+
 /** Generate a reply for a conversation transcript. */
 export async function generateAiReply(
   businessId: string,
   messages: ChatMessage[],
   language?: string,
+  existingAppointment?: ExistingAppointment | null,
 ): Promise<string> {
   const instructions = await getBusinessContext(businessId);
 
@@ -118,13 +124,18 @@ export async function generateAiReply(
     ? `\nThe client has selected ${languageName} as their preferred language. Always answer in ${languageName}, even if they write in a different language.\n`
     : "";
 
+  const appointmentInstruction =
+    existingAppointment?.date && existingAppointment?.time
+      ? `\nThe client already has an active appointment booked for ${existingAppointment.date} at ${existingAppointment.time} — this was already confirmed by this system, it is a real booking. Do not book another one and do not ask them to reconfirm the date/time (that rule only applies when there is no existing appointment yet). If their message is actually about this appointment (asking when it is, wanting to reschedule or cancel), help with that naturally. Otherwise just continue the conversation normally — answer whatever they asked, don't bring up the appointment unprompted.\n`
+      : "";
+
   const conversationText = messages
     .map((m) => `${m.role.toUpperCase()}: ${m.content}`)
     .join("\n");
 
   const response = await openai.responses.create({
     model: "gpt-4.1-mini",
-    instructions: instructions + languageInstruction,
+    instructions: instructions + languageInstruction + appointmentInstruction,
     input: conversationText,
   });
 
