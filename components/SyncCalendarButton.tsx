@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useDictionary } from "@/lib/i18n/LocaleContext";
 
 type SyncCalendarButtonProps = {
   appointmentId: string;
@@ -15,6 +16,7 @@ export default function SyncCalendarButton({
   status,
 }: SyncCalendarButtonProps) {
   const router = useRouter();
+  const t = useDictionary();
   const [loading, setLoading] = useState(false);
 
   async function handleSync() {
@@ -38,9 +40,7 @@ export default function SyncCalendarButton({
       router.refresh();
     } catch (error) {
       console.error(error);
-      alert(
-        error instanceof Error ? error.message : "Could not sync calendar.",
-      );
+      alert(error instanceof Error ? error.message : "Could not sync calendar.");
     } finally {
       setLoading(false);
     }
@@ -49,7 +49,7 @@ export default function SyncCalendarButton({
   if (googleCalendarEventId) {
     return (
       <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-medium text-green-700">
-        Synced
+        {t.calendarSync.synced}
       </span>
     );
   }
@@ -57,7 +57,7 @@ export default function SyncCalendarButton({
   if (status !== "confirmed") {
     return (
       <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-500">
-        Confirm first
+        {t.calendarSync.confirmFirst}
       </span>
     );
   }
@@ -68,7 +68,7 @@ export default function SyncCalendarButton({
       onClick={handleSync}
       disabled={loading}
       className="rounded-lg border border-gray-300 bg-white px-3 py-1 text-xs font-medium transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:bg-gray-200">
-      {loading ? "Syncing..." : "Sync Calendar"}
+      {loading ? t.calendarSync.syncing : t.calendarSync.sync}
     </button>
   );
 }

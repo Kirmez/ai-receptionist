@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useDictionary } from "@/lib/i18n/LocaleContext";
 
 type TakeoverPanelProps = {
   conversationId: string;
@@ -13,6 +14,7 @@ export default function TakeoverPanel({
   initialAiEnabled,
 }: TakeoverPanelProps) {
   const router = useRouter();
+  const t = useDictionary();
   const [aiEnabled, setAiEnabled] = useState(initialAiEnabled);
   const [toggling, setToggling] = useState(false);
   const [content, setContent] = useState("");
@@ -36,7 +38,7 @@ export default function TakeoverPanel({
       router.refresh();
     } catch (error) {
       console.error(error);
-      alert("Could not update takeover state.");
+      alert(t.conversationDetail.couldNotUpdateTakeover);
     } finally {
       setToggling(false);
     }
@@ -65,7 +67,7 @@ export default function TakeoverPanel({
       router.refresh();
     } catch (error) {
       console.error(error);
-      alert("Could not send reply.");
+      alert(t.conversationDetail.couldNotSendReply);
     } finally {
       setSending(false);
     }
@@ -81,7 +83,7 @@ export default function TakeoverPanel({
         }`}
       >
         <span>
-          {aiEnabled ? "🤖 AI is active" : "🧑 Human is in control"}
+          {aiEnabled ? t.conversationDetail.aiActive : t.conversationDetail.humanInControl}
         </span>
 
         <button
@@ -92,10 +94,10 @@ export default function TakeoverPanel({
           }`}
         >
           {toggling
-            ? "Updating..."
+            ? t.conversationDetail.updating
             : aiEnabled
-              ? "Take over"
-              : "Hand back to AI"}
+              ? t.conversationDetail.takeOver
+              : t.conversationDetail.handBackToAi}
         </button>
       </div>
 
@@ -104,7 +106,7 @@ export default function TakeoverPanel({
           <textarea
             value={content}
             onChange={(event) => setContent(event.target.value)}
-            placeholder="Type a manual reply to send to the patient..."
+            placeholder={t.conversationDetail.replyPlaceholder}
             rows={3}
             className="w-full resize-none rounded-lg border border-gray-300 p-3 text-sm text-black outline-none focus:border-black"
           />
@@ -115,7 +117,7 @@ export default function TakeoverPanel({
               disabled={sending || !content.trim()}
               className="rounded-lg bg-black px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
             >
-              {sending ? "Sending..." : "Send"}
+              {sending ? t.conversationDetail.sending : t.conversationDetail.send}
             </button>
           </div>
         </div>

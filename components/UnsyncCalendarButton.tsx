@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useDictionary } from "@/lib/i18n/LocaleContext";
 
 type UnsyncCalendarButtonProps = {
   appointmentId: string;
@@ -13,12 +14,11 @@ export default function UnsyncCalendarButton({
   googleCalendarEventId,
 }: UnsyncCalendarButtonProps) {
   const router = useRouter();
+  const t = useDictionary();
   const [loading, setLoading] = useState(false);
 
   async function handleUnsync() {
-    const confirmed = confirm(
-      "Cancel this appointment and remove it from Google Calendar?"
-    );
+    const confirmed = confirm(t.calendarSync.confirmCancelSync);
 
     if (!confirmed) return;
 
@@ -29,7 +29,7 @@ export default function UnsyncCalendarButton({
         `/api/appointments/${appointmentId}/unsync-calendar`,
         {
           method: "POST",
-        }
+        },
       );
 
       const data = await res.json();
@@ -45,7 +45,7 @@ export default function UnsyncCalendarButton({
       alert(
         error instanceof Error
           ? error.message
-          : "Could not remove calendar event."
+          : "Could not remove calendar event.",
       );
     } finally {
       setLoading(false);
@@ -63,7 +63,7 @@ export default function UnsyncCalendarButton({
       disabled={loading}
       className="rounded-lg border border-red-300 bg-white px-3 py-1 text-xs font-medium text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-500"
     >
-      {loading ? "Cancelling..." : "Cancel"}
+      {loading ? t.calendarSync.cancellingSync : t.calendarSync.cancelSync}
     </button>
   );
 }

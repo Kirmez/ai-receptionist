@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useDictionary } from "@/lib/i18n/LocaleContext";
 
 type ConversationStatus = "open" | "handled" | "closed";
 
@@ -17,6 +18,7 @@ export default function ConversationStatusSelect({
   currentStatus,
 }: ConversationStatusSelectProps) {
   const router = useRouter();
+  const t = useDictionary();
   const [status, setStatus] = useState<ConversationStatus>(currentStatus);
   const [loading, setLoading] = useState(false);
 
@@ -48,7 +50,7 @@ export default function ConversationStatusSelect({
     } catch (error) {
       console.error(error);
       setStatus(currentStatus);
-      alert("Could not update conversation status.");
+      alert(t.conversationDetail.couldNotUpdateStatus);
     } finally {
       setLoading(false);
     }
@@ -65,7 +67,7 @@ export default function ConversationStatusSelect({
     >
       {STATUSES.map((item) => (
         <option key={item} value={item}>
-          {item}
+          {t.conversationStatus[item]}
         </option>
       ))}
     </select>

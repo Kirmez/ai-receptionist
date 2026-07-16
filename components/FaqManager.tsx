@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useDictionary } from "@/lib/i18n/LocaleContext";
 
 type Faq = {
   id: string;
@@ -16,6 +17,7 @@ type FaqManagerProps = {
 
 export default function FaqManager({ businessId, faqs }: FaqManagerProps) {
   const router = useRouter();
+  const t = useDictionary();
 
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
@@ -57,7 +59,7 @@ export default function FaqManager({ businessId, faqs }: FaqManagerProps) {
       router.refresh();
     } catch (error) {
       console.error(error);
-      alert("Could not create FAQ.");
+      alert(t.faqs.createError);
     } finally {
       setLoading(false);
     }
@@ -103,14 +105,14 @@ export default function FaqManager({ businessId, faqs }: FaqManagerProps) {
       router.refresh();
     } catch (error) {
       console.error(error);
-      alert("Could not update FAQ.");
+      alert(t.faqs.updateError);
     } finally {
       setEditLoading(false);
     }
   }
 
   async function deleteFaq(faqId: string) {
-    const confirmed = confirm("Delete this FAQ?");
+    const confirmed = confirm(t.faqs.confirmDelete);
 
     if (!confirmed) return;
 
@@ -129,26 +131,26 @@ export default function FaqManager({ businessId, faqs }: FaqManagerProps) {
       router.refresh();
     } catch (error) {
       console.error(error);
-      alert("Could not delete FAQ.");
+      alert(t.faqs.deleteError);
     }
   }
 
   return (
     <section className="mt-8 max-w-3xl rounded-2xl border border-gray-200 bg-white p-6">
-      <h2 className="text-xl font-bold">FAQs</h2>
+      <h2 className="text-xl font-bold">{t.faqs.heading}</h2>
 
       <form onSubmit={addFaq} className="mt-5 grid gap-3">
         <input
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
-          placeholder="Question"
+          placeholder={t.faqs.questionPlaceholder}
           className="rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-black"
         />
 
         <textarea
           value={answer}
           onChange={(event) => setAnswer(event.target.value)}
-          placeholder="Answer"
+          placeholder={t.faqs.answerPlaceholder}
           rows={3}
           className="rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-black"
         />
@@ -158,7 +160,7 @@ export default function FaqManager({ businessId, faqs }: FaqManagerProps) {
           disabled={loading || !question.trim() || !answer.trim()}
           className="rounded-xl bg-black px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-400"
         >
-          {loading ? "Adding..." : "Add FAQ"}
+          {loading ? t.common.adding : t.faqs.addFaq}
         </button>
       </form>
 
@@ -197,7 +199,7 @@ export default function FaqManager({ businessId, faqs }: FaqManagerProps) {
                       }
                       className="rounded-lg bg-black px-3 py-1 text-xs font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-400"
                     >
-                      {editLoading ? "Saving..." : "Save"}
+                      {editLoading ? t.common.saving : t.common.save}
                     </button>
 
                     <button
@@ -205,7 +207,7 @@ export default function FaqManager({ businessId, faqs }: FaqManagerProps) {
                       onClick={cancelEdit}
                       className="rounded-lg border border-gray-300 bg-white px-3 py-1 text-xs font-medium hover:bg-gray-100"
                     >
-                      Cancel
+                      {t.common.cancel}
                     </button>
                   </div>
                 </div>
@@ -222,7 +224,7 @@ export default function FaqManager({ businessId, faqs }: FaqManagerProps) {
                       onClick={() => startEdit(faq)}
                       className="rounded-lg border border-gray-300 bg-white px-3 py-1 text-xs font-medium hover:bg-gray-100"
                     >
-                      Edit
+                      {t.common.edit}
                     </button>
 
                     <button
@@ -230,7 +232,7 @@ export default function FaqManager({ businessId, faqs }: FaqManagerProps) {
                       onClick={() => deleteFaq(faq.id)}
                       className="rounded-lg border border-gray-300 bg-white px-3 py-1 text-xs font-medium hover:bg-gray-100"
                     >
-                      Delete
+                      {t.common.delete}
                     </button>
                   </div>
                 </div>
@@ -239,7 +241,7 @@ export default function FaqManager({ businessId, faqs }: FaqManagerProps) {
           );
         })}
 
-        {!faqs.length && <p className="text-sm text-gray-500">No FAQs yet.</p>}
+        {!faqs.length && <p className="text-sm text-gray-500">{t.faqs.empty}</p>}
       </div>
     </section>
   );

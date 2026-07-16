@@ -1,11 +1,13 @@
 import { redirect } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
+import { es as esLocale } from "date-fns/locale";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import BookAppointmentButton from "@/components/BookAppointmentButton";
 import LeadStatusSelect from "@/components/LeadStatusSelect";
 import AdminLayout from "@/components/AdminLayout";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
-import { channelBadgeClass, channelLabel } from "@/lib/channelBadge";
+import { channelBadgeClass, channelDictKey } from "@/lib/channelBadge";
+import { getDictionary } from "@/lib/i18n/dictionaries";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +26,9 @@ export default async function AdminLeadsPage() {
     redirect("/admin/login");
   }
 
+  const t = getDictionary(business.uiLanguage);
+  const dateFnsLocale = business.uiLanguage === "es" ? esLocale : undefined;
+
   const { data: businessRow } = await supabaseAdmin
     .from("businesses")
     .select("slot_interval_minutes")
@@ -39,34 +44,50 @@ export default async function AdminLeadsPage() {
   if (error) {
     return (
       <AdminLayout
-        title="Leads"
-        description="Saved website chat leads from Supabase."
-        activePage="leads">
-        <p className="text-red-600">Could not load leads.</p>
+        title={t.leads.title}
+        description={t.leads.description}
+        activePage="leads"
+        locale={business.uiLanguage}>
+        <p className="text-red-600">{t.leads.loadError}</p>
       </AdminLayout>
     );
   }
 
   return (
     <AdminLayout
-      title="Leads"
-      description="Saved website chat leads from Supabase."
-      activePage="leads">
+      title={t.leads.title}
+      description={t.leads.description}
+      activePage="leads"
+      locale={business.uiLanguage}>
       {/* Desktop: table */}
       <div className="hidden overflow-x-auto rounded-2xl border border-pine/10 bg-white md:block">
         <table className="w-full min-w-[1100px] border-collapse text-left text-sm">
           <thead className="bg-pine-soft">
             <tr>
-              <th className="whitespace-nowrap border-b px-4 py-3">Name</th>
-              <th className="whitespace-nowrap border-b px-4 py-3">Phone</th>
-              <th className="whitespace-nowrap border-b px-4 py-3">Email</th>
-              <th className="whitespace-nowrap border-b px-4 py-3">Service</th>
               <th className="whitespace-nowrap border-b px-4 py-3">
-                Preferred date
+                {t.leads.columns.name}
               </th>
-              <th className="whitespace-nowrap border-b px-4 py-3">Status</th>
-              <th className="whitespace-nowrap border-b px-4 py-3">Created</th>
-              <th className="whitespace-nowrap border-b px-4 py-3">Action</th>
+              <th className="whitespace-nowrap border-b px-4 py-3">
+                {t.leads.columns.phone}
+              </th>
+              <th className="whitespace-nowrap border-b px-4 py-3">
+                {t.leads.columns.email}
+              </th>
+              <th className="whitespace-nowrap border-b px-4 py-3">
+                {t.leads.columns.service}
+              </th>
+              <th className="whitespace-nowrap border-b px-4 py-3">
+                {t.leads.columns.preferredDate}
+              </th>
+              <th className="whitespace-nowrap border-b px-4 py-3">
+                {t.leads.columns.status}
+              </th>
+              <th className="whitespace-nowrap border-b px-4 py-3">
+                {t.leads.columns.created}
+              </th>
+              <th className="whitespace-nowrap border-b px-4 py-3">
+                {t.leads.columns.action}
+              </th>
             </tr>
           </thead>
 
@@ -127,7 +148,7 @@ export default async function AdminLeadsPage() {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate font-semibold">
-                    {lead.name || "New inquiry"}
+                    {lead.name || t.leads.newInquiry}
                   </p>
                   {secondary && (
                     <p className="truncate text-sm text-pine/60">
@@ -148,13 +169,14 @@ export default async function AdminLeadsPage() {
                   className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium ${channelBadgeClass(
                     lead.source,
                   )}`}>
-                  {channelLabel(lead.source)}
+                  {t.channels[channelDictKey(lead.source)]}
                 </span>
 
                 {lead.created_at && (
                   <span className="text-xs text-pine/45">
                     {formatDistanceToNow(new Date(lead.created_at), {
                       addSuffix: true,
+                      locale: dateFnsLocale,
                     })}
                   </span>
                 )}
@@ -175,7 +197,7 @@ export default async function AdminLeadsPage() {
         })}
       </div>
 
-      {!leads?.length && <p className="mt-6 text-pine/60">No leads yet.</p>}
+      {!leads?.length && <p className="mt-6 text-pine/60">{t.leads.empty}</p>}
     </AdminLayout>
   );
 }

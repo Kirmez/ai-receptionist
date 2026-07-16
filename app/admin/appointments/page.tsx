@@ -1,38 +1,47 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { isToday, isTomorrow, isYesterday, formatDistanceToNow } from "date-fns";
+import { es as esLocale } from "date-fns/locale";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import AppointmentStatusSelect from "@/components/AppointmentStatusSelect";
 import AdminLayout from "@/components/AdminLayout";
 import SyncCalendarButton from "@/components/SyncCalendarButton";
 import UnsyncCalendarButton from "@/components/UnsyncCalendarButton";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
-import { channelBadgeClass, channelLabel } from "@/lib/channelBadge";
+import { channelBadgeClass, channelDictKey } from "@/lib/channelBadge";
+import { getDictionary, type Dictionary, type Locale } from "@/lib/i18n/dictionaries";
 
 export const dynamic = "force-dynamic";
 
-function formatStartsAt(startsAt: string): string {
-  return new Intl.DateTimeFormat("en-US", {
+function formatStartsAt(startsAt: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(locale === "es" ? "es-ES" : "en-US", {
     timeZone: "Europe/Madrid",
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
-    hour12: true,
+    hour12: locale !== "es",
   }).format(new Date(startsAt));
 }
 
 /** "Today" / "Tomorrow" / "Yesterday" when applicable, otherwise a plain
  * relative distance ("in 3 days", "3 days ago") — more scannable than a
  * raw timestamp for "how soon is this appointment" at a glance. */
-function formatAppointmentTiming(startsAt: string): string {
+function formatAppointmentTiming(
+  startsAt: string,
+  t: Dictionary,
+  locale: Locale,
+): string {
   const date = new Date(startsAt);
 
-  if (isToday(date)) return "Today";
-  if (isTomorrow(date)) return "Tomorrow";
-  if (isYesterday(date)) return "Yesterday";
+  if (isToday(date)) return t.appointments.today;
+  if (isTomorrow(date)) return t.appointments.tomorrow;
+  if (isYesterday(date)) return t.appointments.yesterday;
 
-  return formatDistanceToNow(date, { addSuffix: true });
+  return formatDistanceToNow(date, {
+    addSuffix: true,
+    locale: locale === "es" ? esLocale : undefined,
+  });
 }
 
 export default async function AdminAppointmentsPage() {
@@ -41,6 +50,8 @@ export default async function AdminAppointmentsPage() {
   if (!business) {
     redirect("/admin/login");
   }
+
+  const t = getDictionary(business.uiLanguage);
 
   const { data: appointments, error } = await supabaseAdmin
     .from("appointments")
@@ -51,10 +62,11 @@ export default async function AdminAppointmentsPage() {
   if (error) {
     return (
       <AdminLayout
-        title="Appointments"
-        description="Booked appointments from website chat leads."
-        activePage="appointments">
-        <p className="text-red-600">Could not load appointments.</p>
+        title={t.appointments.title}
+        description={t.appointments.description}
+        activePage="appointments"
+        locale={business.uiLanguage}>
+        <p className="text-red-600">{t.appointments.loadError}</p>
       </AdminLayout>
     );
   }
@@ -69,29 +81,48 @@ export default async function AdminAppointmentsPage() {
 
   return (
     <AdminLayout
-      title="Appointments"
-      description="Booked appointments from website chat leads."
-      activePage="appointments">
+      title={t.appointments.title}
+      description={t.appointments.description}
+      activePage="appointments"
+      locale={business.uiLanguage}>
       {/* Desktop: table */}
       <div className="hidden overflow-x-auto rounded-2xl border border-pine/10 md:block">
         <table className="w-full min-w-[1100px] border-collapse text-left text-sm">
           <thead className="bg-pine-soft">
             <tr>
-              <th className="whitespace-nowrap border-b px-4 py-3">Client</th>
               <th className="whitespace-nowrap border-b px-4 py-3">
-                Conversation
+                {t.appointments.columns.client}
               </th>
-              <th className="whitespace-nowrap border-b px-4 py-3">Phone</th>
-              <th className="whitespace-nowrap border-b px-4 py-3">Service</th>
-              <th className="whitespace-nowrap border-b px-4 py-3">Date</th>
-              <th className="whitespace-nowrap border-b px-4 py-3">Time</th>
-              <th className="whitespace-nowrap border-b px-4 py-3">Duration</th>
               <th className="whitespace-nowrap border-b px-4 py-3">
-                Starts at
+                {t.appointments.columns.conversation}
               </th>
-              <th className="whitespace-nowrap border-b px-4 py-3">Status</th>
-              <th className="whitespace-nowrap border-b px-4 py-3">Calendar</th>
-              <th className="whitespace-nowrap border-b px-4 py-3">Created</th>
+              <th className="whitespace-nowrap border-b px-4 py-3">
+                {t.appointments.columns.phone}
+              </th>
+              <th className="whitespace-nowrap border-b px-4 py-3">
+                {t.appointments.columns.service}
+              </th>
+              <th className="whitespace-nowrap border-b px-4 py-3">
+                {t.appointments.columns.date}
+              </th>
+              <th className="whitespace-nowrap border-b px-4 py-3">
+                {t.appointments.columns.time}
+              </th>
+              <th className="whitespace-nowrap border-b px-4 py-3">
+                {t.appointments.columns.duration}
+              </th>
+              <th className="whitespace-nowrap border-b px-4 py-3">
+                {t.appointments.columns.startsAt}
+              </th>
+              <th className="whitespace-nowrap border-b px-4 py-3">
+                {t.appointments.columns.status}
+              </th>
+              <th className="whitespace-nowrap border-b px-4 py-3">
+                {t.appointments.columns.calendar}
+              </th>
+              <th className="whitespace-nowrap border-b px-4 py-3">
+                {t.appointments.columns.created}
+              </th>
             </tr>
           </thead>
 
@@ -106,7 +137,7 @@ export default async function AdminAppointmentsPage() {
                     <Link
                       href={`/admin/conversations/${appointment.conversation_id}`}
                       className="text-blue-600 hover:underline">
-                      Open conversation
+                      {t.appointments.openConversation}
                     </Link>
                   ) : (
                     "-"
@@ -168,7 +199,7 @@ export default async function AdminAppointmentsPage() {
                         target="_blank"
                         rel="noreferrer"
                         className="rounded-lg border border-pine/15 bg-white px-3 py-1 text-xs font-medium hover:bg-pine-soft">
-                        Open
+                        {t.common.open}
                       </a>
                     )}
                     <UnsyncCalendarButton
@@ -200,7 +231,7 @@ export default async function AdminAppointmentsPage() {
                   {[
                     appointment.service,
                     appointment.starts_at
-                      ? formatStartsAt(appointment.starts_at)
+                      ? formatStartsAt(appointment.starts_at, business.uiLanguage)
                       : null,
                   ]
                     .filter(Boolean)
@@ -221,12 +252,16 @@ export default async function AdminAppointmentsPage() {
                 className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium ${channelBadgeClass(
                   appointment.source,
                 )}`}>
-                {channelLabel(appointment.source)}
+                {t.channels[channelDictKey(appointment.source)]}
               </span>
 
               {appointment.starts_at && (
                 <span className="text-xs text-pine/45">
-                  {formatAppointmentTiming(appointment.starts_at)}
+                  {formatAppointmentTiming(
+                    appointment.starts_at,
+                    t,
+                    business.uiLanguage,
+                  )}
                 </span>
               )}
             </div>
@@ -244,7 +279,7 @@ export default async function AdminAppointmentsPage() {
                   target="_blank"
                   rel="noreferrer"
                   className="rounded-lg border border-pine/15 bg-white px-3 py-1 text-xs font-medium hover:bg-pine-soft">
-                  Open in Calendar
+                  {t.appointments.openInCalendar}
                 </a>
               )}
 
@@ -252,7 +287,7 @@ export default async function AdminAppointmentsPage() {
                 <Link
                   href={`/admin/conversations/${appointment.conversation_id}`}
                   className="rounded-lg border border-pine/15 bg-white px-3 py-1 text-xs font-medium hover:bg-pine-soft">
-                  Open conversation
+                  {t.appointments.openConversation}
                 </Link>
               )}
 
@@ -266,7 +301,7 @@ export default async function AdminAppointmentsPage() {
       </div>
 
       {!rows.length && (
-        <p className="mt-6 text-pine/60">No appointments yet.</p>
+        <p className="mt-6 text-pine/60">{t.appointments.empty}</p>
       )}
     </AdminLayout>
   );

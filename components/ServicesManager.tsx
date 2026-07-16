@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useDictionary } from "@/lib/i18n/LocaleContext";
 
 type Service = {
   id: string;
@@ -58,6 +59,7 @@ export default function ServicesManager({
   services,
 }: ServicesManagerProps) {
   const router = useRouter();
+  const t = useDictionary();
 
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
@@ -113,7 +115,7 @@ export default function ServicesManager({
       router.refresh();
     } catch (error) {
       console.error(error);
-      alert("Could not create service.");
+      alert(t.services.createError);
     } finally {
       setLoading(false);
     }
@@ -165,14 +167,14 @@ export default function ServicesManager({
       router.refresh();
     } catch (error) {
       console.error(error);
-      alert("Could not update service.");
+      alert(t.services.updateError);
     } finally {
       setEditLoading(false);
     }
   }
 
   async function deleteService(serviceId: string) {
-    const confirmed = confirm("Delete this service?");
+    const confirmed = confirm(t.services.confirmDelete);
 
     if (!confirmed) return;
 
@@ -191,7 +193,7 @@ export default function ServicesManager({
       router.refresh();
     } catch (error) {
       console.error(error);
-      alert("Could not delete service.");
+      alert(t.services.deleteError);
     }
   }
 
@@ -232,7 +234,7 @@ export default function ServicesManager({
       router.refresh();
     } catch (error) {
       console.error(error);
-      alert("Could not import services.");
+      alert(t.services.importError);
     } finally {
       setBulkLoading(false);
     }
@@ -242,17 +244,14 @@ export default function ServicesManager({
 
   return (
     <section className="mt-8 max-w-3xl rounded-2xl border border-gray-200 bg-white p-6">
-      <h2 className="text-xl font-bold">Services & pricing</h2>
-      <p className="mt-1 text-sm text-gray-500">
-        The AI receptionist quotes prices and durations from this list —
-        keep it up to date instead of relying on FAQ text.
-      </p>
+      <h2 className="text-xl font-bold">{t.services.heading}</h2>
+      <p className="mt-1 text-sm text-gray-500">{t.services.description}</p>
 
       <form onSubmit={addService} className="mt-5 grid gap-3 sm:grid-cols-2">
         <input
           value={name}
           onChange={(event) => setName(event.target.value)}
-          placeholder="Service name"
+          placeholder={t.services.namePlaceholder}
           className="rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-black sm:col-span-2"
         />
 
@@ -262,7 +261,7 @@ export default function ServicesManager({
           type="number"
           min="0"
           step="0.01"
-          placeholder="Price (e.g. 200)"
+          placeholder={t.services.pricePlaceholder}
           className="rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-black"
         />
 
@@ -272,14 +271,14 @@ export default function ServicesManager({
           type="number"
           min="0"
           step="5"
-          placeholder="Duration (minutes)"
+          placeholder={t.services.durationPlaceholder}
           className="rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-black"
         />
 
         <input
           value={category}
           onChange={(event) => setCategory(event.target.value)}
-          placeholder="Category (optional)"
+          placeholder={t.services.categoryPlaceholder}
           className="rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-black sm:col-span-2"
         />
 
@@ -288,7 +287,7 @@ export default function ServicesManager({
           disabled={loading || !name.trim()}
           className="rounded-xl bg-black px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-400 sm:col-span-2"
         >
-          {loading ? "Adding..." : "Add service"}
+          {loading ? t.common.adding : t.services.addService}
         </button>
       </form>
 
@@ -315,7 +314,7 @@ export default function ServicesManager({
                     type="number"
                     min="0"
                     step="0.01"
-                    placeholder="Price"
+                    placeholder={t.services.pricePlaceholder}
                     className="rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-black"
                   />
 
@@ -325,14 +324,14 @@ export default function ServicesManager({
                     type="number"
                     min="0"
                     step="5"
-                    placeholder="Duration (minutes)"
+                    placeholder={t.services.durationPlaceholder}
                     className="rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-black"
                   />
 
                   <input
                     value={editCategory}
                     onChange={(event) => setEditCategory(event.target.value)}
-                    placeholder="Category"
+                    placeholder={t.services.categoryPlaceholder}
                     className="rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-black sm:col-span-2"
                   />
 
@@ -343,7 +342,7 @@ export default function ServicesManager({
                       disabled={editLoading || !editName.trim()}
                       className="rounded-lg bg-black px-3 py-1 text-xs font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-400"
                     >
-                      {editLoading ? "Saving..." : "Save"}
+                      {editLoading ? t.common.saving : t.common.save}
                     </button>
 
                     <button
@@ -351,7 +350,7 @@ export default function ServicesManager({
                       onClick={cancelEdit}
                       className="rounded-lg border border-gray-300 bg-white px-3 py-1 text-xs font-medium hover:bg-gray-100"
                     >
-                      Cancel
+                      {t.common.cancel}
                     </button>
                   </div>
                 </div>
@@ -374,7 +373,7 @@ export default function ServicesManager({
                           : null,
                       ]
                         .filter(Boolean)
-                        .join(" · ") || "No price/duration set"}
+                        .join(" · ") || t.services.noPriceSet}
                     </p>
                   </div>
 
@@ -384,7 +383,7 @@ export default function ServicesManager({
                       onClick={() => startEdit(service)}
                       className="rounded-lg border border-gray-300 bg-white px-3 py-1 text-xs font-medium hover:bg-gray-100"
                     >
-                      Edit
+                      {t.common.edit}
                     </button>
 
                     <button
@@ -392,7 +391,7 @@ export default function ServicesManager({
                       onClick={() => deleteService(service.id)}
                       className="rounded-lg border border-gray-300 bg-white px-3 py-1 text-xs font-medium hover:bg-gray-100"
                     >
-                      Delete
+                      {t.common.delete}
                     </button>
                   </div>
                 </div>
@@ -402,15 +401,14 @@ export default function ServicesManager({
         })}
 
         {!services.length && (
-          <p className="text-sm text-gray-500">No services yet.</p>
+          <p className="text-sm text-gray-500">{t.services.empty}</p>
         )}
       </div>
 
       <div className="mt-8 border-t border-gray-200 pt-6">
-        <h3 className="text-sm font-semibold">Bulk import</h3>
+        <h3 className="text-sm font-semibold">{t.services.bulkHeading}</h3>
         <p className="mt-1 text-xs text-gray-500">
-          Paste one service per line: Name, Price, Duration (minutes)[,
-          Category]. Comma or tab separated.
+          {t.services.bulkInstructions}
         </p>
 
         <textarea
@@ -430,24 +428,27 @@ export default function ServicesManager({
           disabled={!bulkText.trim()}
           className="mt-3 rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-medium hover:bg-gray-100 disabled:cursor-not-allowed disabled:text-gray-400"
         >
-          Preview
+          {t.services.preview}
         </button>
 
         {parsedRows.length > 0 && (
           <div className="mt-4 space-y-3">
             <p className="text-xs text-gray-500">
-              {validRowCount} of {parsedRows.length} row
-              {parsedRows.length === 1 ? "" : "s"} look valid.
+              {t.services.rowsValid(validRowCount, parsedRows.length)}
             </p>
 
             <div className="max-h-64 overflow-y-auto rounded-xl border border-gray-200">
               <table className="w-full text-left text-xs">
                 <thead className="sticky top-0 bg-gray-50">
                   <tr>
-                    <th className="px-3 py-2">Name</th>
-                    <th className="px-3 py-2">Price</th>
-                    <th className="px-3 py-2">Duration</th>
-                    <th className="px-3 py-2">Category</th>
+                    <th className="px-3 py-2">{t.services.namePlaceholder}</th>
+                    <th className="px-3 py-2">{t.services.pricePlaceholder}</th>
+                    <th className="px-3 py-2">
+                      {t.services.durationPlaceholder}
+                    </th>
+                    <th className="px-3 py-2">
+                      {t.services.categoryPlaceholder}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -458,7 +459,9 @@ export default function ServicesManager({
                     >
                       <td className="whitespace-nowrap px-3 py-2">
                         {row.name || (
-                          <span className="text-red-600">missing name</span>
+                          <span className="text-red-600">
+                            {t.services.missingName}
+                          </span>
                         )}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2">
@@ -484,7 +487,9 @@ export default function ServicesManager({
               disabled={bulkLoading || !validRowCount}
               className="rounded-xl bg-black px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-400"
             >
-              {bulkLoading ? "Importing..." : `Import ${validRowCount} service${validRowCount === 1 ? "" : "s"}`}
+              {bulkLoading
+                ? t.services.importing
+                : t.services.importButton(validRowCount)}
             </button>
           </div>
         )}

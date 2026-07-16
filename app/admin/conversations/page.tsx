@@ -1,15 +1,24 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
+import { es as esLocale } from "date-fns/locale";
 import AdminLayout from "@/components/AdminLayout";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
-import { channelBadgeClass, channelLabel } from "@/lib/channelBadge";
+import { channelBadgeClass, channelDictKey } from "@/lib/channelBadge";
+import { getDictionary, type Dictionary } from "@/lib/i18n/dictionaries";
 
 export const dynamic = "force-dynamic";
 
 function truncate(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max).trimEnd()}…` : text;
+}
+
+function conversationStatusLabel(status: string, t: Dictionary): string {
+  return (
+    t.conversationStatus[status as keyof Dictionary["conversationStatus"]] ||
+    status
+  );
 }
 
 export default async function AdminConversationsPage() {
@@ -18,6 +27,9 @@ export default async function AdminConversationsPage() {
   if (!business) {
     redirect("/admin/login");
   }
+
+  const t = getDictionary(business.uiLanguage);
+  const dateFnsLocale = business.uiLanguage === "es" ? esLocale : undefined;
 
   const { data: conversations, error } = await supabaseAdmin
     .from("conversations")
@@ -86,11 +98,12 @@ export default async function AdminConversationsPage() {
 
   return (
     <AdminLayout
-      title="Conversations"
-      description="Website and future WhatsApp or Instagram conversations."
-      activePage="conversations">
+      title={t.conversations.title}
+      description={t.conversations.description}
+      activePage="conversations"
+      locale={business.uiLanguage}>
       {error ? (
-        <p className="text-red-600">Could not load conversations.</p>
+        <p className="text-red-600">{t.conversations.loadError}</p>
       ) : (
         <>
           {/* Desktop: table */}
@@ -98,13 +111,27 @@ export default async function AdminConversationsPage() {
             <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="bg-pine-soft">
                 <tr>
-                  <th className="border-b px-4 py-3">Lead</th>
-                  <th className="border-b px-4 py-3">Phone</th>
-                  <th className="border-b px-4 py-3">Service</th>
-                  <th className="border-b px-4 py-3">Channel</th>
-                  <th className="border-b px-4 py-3">Status</th>
-                  <th className="border-b px-4 py-3">Last activity</th>
-                  <th className="border-b px-4 py-3">Action</th>
+                  <th className="border-b px-4 py-3">
+                    {t.conversations.columns.lead}
+                  </th>
+                  <th className="border-b px-4 py-3">
+                    {t.conversations.columns.phone}
+                  </th>
+                  <th className="border-b px-4 py-3">
+                    {t.conversations.columns.service}
+                  </th>
+                  <th className="border-b px-4 py-3">
+                    {t.conversations.columns.channel}
+                  </th>
+                  <th className="border-b px-4 py-3">
+                    {t.conversations.columns.status}
+                  </th>
+                  <th className="border-b px-4 py-3">
+                    {t.conversations.columns.lastActivity}
+                  </th>
+                  <th className="border-b px-4 py-3">
+                    {t.conversations.columns.action}
+                  </th>
                 </tr>
               </thead>
 
@@ -112,7 +139,7 @@ export default async function AdminConversationsPage() {
                 {rows.map((conversation) => (
                   <tr key={conversation.id} className="hover:bg-pine-soft/40">
                     <td className="border-b px-4 py-3">
-                      {conversation.lead?.name || "New visitor"}
+                      {conversation.lead?.name || t.conversations.newVisitor}
                     </td>
                     <td className="border-b px-4 py-3">
                       {conversation.lead?.phone || "-"}
@@ -121,10 +148,10 @@ export default async function AdminConversationsPage() {
                       {conversation.lead?.service || "-"}
                     </td>
                     <td className="border-b px-4 py-3">
-                      {conversation.channel}
+                      {t.channels[channelDictKey(conversation.channel)]}
                     </td>
                     <td className="border-b px-4 py-3">
-                      {conversation.status}
+                      {conversationStatusLabel(conversation.status, t)}
                     </td>
                     <td className="border-b px-4 py-3">
                       {new Date(conversation.lastActivityAt).toLocaleString()}
@@ -133,7 +160,7 @@ export default async function AdminConversationsPage() {
                       <Link
                         href={`/admin/conversations/${conversation.id}`}
                         className="rounded-lg border border-pine/15 px-3 py-1 text-xs font-medium hover:bg-pine-soft">
-                        Open
+                        {t.conversations.open}
                       </Link>
                     </td>
                   </tr>
@@ -152,7 +179,7 @@ export default async function AdminConversationsPage() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate font-semibold">
-                      {conversation.lead?.name || "New visitor"}
+                      {conversation.lead?.name || t.conversations.newVisitor}
                     </p>
                     {conversation.lead?.phone && (
                       <p className="truncate text-sm text-pine/60">
@@ -165,21 +192,22 @@ export default async function AdminConversationsPage() {
                     className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium ${channelBadgeClass(
                       conversation.channel,
                     )}`}>
-                    {channelLabel(conversation.channel)}
+                    {t.channels[channelDictKey(conversation.channel)]}
                   </span>
                 </div>
 
                 <p className="mt-2 truncate text-sm text-pine/70">
                   {conversation.lastMessage
                     ? truncate(conversation.lastMessage.content, 70)
-                    : "No messages yet."}
+                    : t.conversations.noMessagesYet}
                 </p>
 
                 <div className="mt-2 flex items-center justify-between text-xs text-pine/45">
-                  <span className="capitalize">{conversation.status}</span>
+                  <span>{conversationStatusLabel(conversation.status, t)}</span>
                   <span>
                     {formatDistanceToNow(new Date(conversation.lastActivityAt), {
                       addSuffix: true,
+                      locale: dateFnsLocale,
                     })}
                   </span>
                 </div>
@@ -188,7 +216,7 @@ export default async function AdminConversationsPage() {
           </div>
 
           {!rows.length && (
-            <p className="mt-6 text-pine/60">No conversations yet.</p>
+            <p className="mt-6 text-pine/60">{t.conversations.empty}</p>
           )}
         </>
       )}

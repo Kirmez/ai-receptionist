@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { leadStatusBadgeClass } from "@/lib/leadStatusBadge";
+import { useDictionary } from "@/lib/i18n/LocaleContext";
 
 type LeadStatus = "new" | "contacted" | "booked" | "cancelled" | "completed";
 
@@ -28,6 +29,7 @@ export default function LeadStatusSelect({
   variant = "table",
 }: LeadStatusSelectProps) {
   const router = useRouter();
+  const t = useDictionary();
 
   const [status, setStatus] = useState<LeadStatus>(currentStatus);
   const [loading, setLoading] = useState(false);
@@ -57,7 +59,7 @@ export default function LeadStatusSelect({
       router.refresh();
     } catch (error) {
       console.error(error);
-      alert("Could not update lead status.");
+      alert(t.leads.updateStatusError);
       setStatus(currentStatus);
     } finally {
       setLoading(false);
@@ -78,7 +80,7 @@ export default function LeadStatusSelect({
     >
       {STATUSES.map((item) => (
         <option key={item} value={item}>
-          {item}
+          {t.leadStatus[item]}
         </option>
       ))}
     </select>

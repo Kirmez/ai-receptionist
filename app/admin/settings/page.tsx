@@ -8,22 +8,11 @@ import WorkingHoursManager from "@/components/WorkingHoursManager";
 import AvailableSlotsTester from "@/components/AvailableSlotsTester";
 import InstagramConnectionCard from "@/components/InstagramConnectionCard";
 import AdminLogoutButton from "@/components/AdminLogoutButton";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
+import { getDictionary, type Dictionary } from "@/lib/i18n/dictionaries";
 
 export const dynamic = "force-dynamic";
-
-const INSTAGRAM_ERROR_MESSAGES: Record<string, string> = {
-  denied: "Instagram authorization was cancelled.",
-  invalid_state:
-    "Instagram connection request expired or is invalid. Please try again.",
-  config: "Instagram connection isn't configured yet.",
-  token_exchange:
-    "Could not verify the Instagram connection. Please try again.",
-  profile_fetch:
-    "Connected to Instagram, but couldn't load the account details.",
-  save_failed: "Could not save the Instagram connection. Please try again.",
-  unknown: "Something went wrong connecting Instagram.",
-};
 
 type AdminSettingsPageProps = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -38,6 +27,7 @@ export default async function AdminSettingsPage({
     redirect("/admin/login");
   }
 
+  const t = getDictionary(business.uiLanguage);
   const params = await searchParams;
 
   // instagram_access_token is deliberately excluded from this select — it
@@ -78,10 +68,11 @@ export default async function AdminSettingsPage({
   ) {
     return (
       <AdminLayout
-        title="Settings"
-        description="Manage business settings."
-        activePage="settings">
-        <p className="text-red-600">Could not load business settings.</p>
+        title={t.settings.title}
+        description={t.settings.description}
+        activePage="settings"
+        locale={business.uiLanguage}>
+        <p className="text-red-600">{t.settings.loadError}</p>
       </AdminLayout>
     );
   }
@@ -90,29 +81,37 @@ export default async function AdminSettingsPage({
     null;
 
   if (params.instagram_connected === "1") {
-    instagramStatus = { type: "success", text: "Instagram account connected." };
+    instagramStatus = {
+      type: "success",
+      text: t.instagram.connectedSuccess,
+    };
   } else if (typeof params.instagram_error === "string") {
+    const key = params.instagram_error as keyof Dictionary["instagram"]["errors"];
     instagramStatus = {
       type: "error",
-      text:
-        INSTAGRAM_ERROR_MESSAGES[params.instagram_error] ||
-        "Could not connect Instagram.",
+      text: t.instagram.errors[key] || t.instagram.errors.unknown,
     };
   }
 
   return (
     <AdminLayout
-      title="Settings"
-      description="Manage business profile used by the AI receptionist."
-      activePage="settings">
-      {/* Desktop keeps Logout in the header; mobile's bottom tab bar has no
-          room for a 5th tab, so it lives here instead. */}
-      <div className="mb-6 flex items-center justify-between rounded-2xl border border-pine/10 bg-white p-4 md:hidden">
+      title={t.settings.title}
+      description={t.settings.description}
+      activePage="settings"
+      locale={business.uiLanguage}>
+      {/* Desktop keeps Logout + language switcher in the header; mobile's
+          bottom tab bar has no room for a 5th tab, so they live here. */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-pine/10 bg-white p-4 md:hidden">
         <div>
-          <p className="text-sm font-semibold">Account</p>
-          <p className="text-xs text-pine/60">Signed in to {businessRow.name}</p>
+          <p className="text-sm font-semibold">{t.settings.account}</p>
+          <p className="text-xs text-pine/60">
+            {t.settings.signedInTo(businessRow.name)}
+          </p>
         </div>
-        <AdminLogoutButton />
+        <div className="flex items-center gap-2">
+          <LanguageSwitcher currentLocale={business.uiLanguage} />
+          <AdminLogoutButton />
+        </div>
       </div>
 
       <InstagramConnectionCard

@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useDictionary } from "@/lib/i18n/LocaleContext";
+import type { Dictionary } from "@/lib/i18n/dictionaries";
 
 type WorkingHour = {
   id?: string;
@@ -16,18 +18,18 @@ type WorkingHoursManagerProps = {
   workingHours: WorkingHour[];
 };
 
-const DAYS = [
-  { value: 1, label: "Monday" },
-  { value: 2, label: "Tuesday" },
-  { value: 3, label: "Wednesday" },
-  { value: 4, label: "Thursday" },
-  { value: 5, label: "Friday" },
-  { value: 6, label: "Saturday" },
-  { value: 0, label: "Sunday" },
+const DAY_ORDER: { value: number; key: keyof Dictionary["workingHours"]["days"] }[] = [
+  { value: 1, key: "monday" },
+  { value: 2, key: "tuesday" },
+  { value: 3, key: "wednesday" },
+  { value: 4, key: "thursday" },
+  { value: 5, key: "friday" },
+  { value: 6, key: "saturday" },
+  { value: 0, key: "sunday" },
 ];
 
 function normalizeWorkingHours(workingHours: WorkingHour[]) {
-  return DAYS.map((day) => {
+  return DAY_ORDER.map((day) => {
     const existing = workingHours.find((item) => item.weekday === day.value);
 
     return {
@@ -44,6 +46,7 @@ export default function WorkingHoursManager({
   workingHours,
 }: WorkingHoursManagerProps) {
   const router = useRouter();
+  const t = useDictionary();
 
   const [rows, setRows] = useState<WorkingHour[]>(
     normalizeWorkingHours(workingHours)
@@ -89,10 +92,10 @@ export default function WorkingHoursManager({
       }
 
       router.refresh();
-      alert("Working hours saved.");
+      alert(t.workingHours.savedAlert);
     } catch (error) {
       console.error(error);
-      alert("Could not save working hours.");
+      alert(t.workingHours.saveErrorAlert);
     } finally {
       setLoading(false);
     }
@@ -100,18 +103,20 @@ export default function WorkingHoursManager({
 
   return (
     <section className="mt-8 max-w-3xl rounded-2xl border border-gray-200 bg-white p-6">
-      <h2 className="text-xl font-bold">Weekly working hours</h2>
+      <h2 className="text-xl font-bold">{t.workingHours.heading}</h2>
 
       <div className="mt-5 space-y-3">
         {rows.map((row) => {
-          const day = DAYS.find((item) => item.value === row.weekday);
+          const day = DAY_ORDER.find((item) => item.value === row.weekday);
 
           return (
             <div
               key={row.weekday}
               className="grid gap-3 rounded-xl border border-gray-200 bg-gray-50 p-4 md:grid-cols-[120px_90px_1fr_1fr]"
             >
-              <div className="font-medium">{day?.label}</div>
+              <div className="font-medium">
+                {day ? t.workingHours.days[day.key] : ""}
+              </div>
 
               <label className="flex items-center gap-2 text-sm">
                 <input
@@ -121,7 +126,7 @@ export default function WorkingHoursManager({
                     updateRow(row.weekday, "is_open", event.target.checked)
                   }
                 />
-                Open
+                {t.workingHours.openLabel}
               </label>
 
               <input
@@ -154,7 +159,7 @@ export default function WorkingHoursManager({
         disabled={loading}
         className="mt-5 rounded-xl bg-black px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-400"
       >
-        {loading ? "Saving..." : "Save working hours"}
+        {loading ? t.common.saving : t.workingHours.save}
       </button>
     </section>
   );

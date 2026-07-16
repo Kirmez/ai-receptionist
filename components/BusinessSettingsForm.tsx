@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useDictionary } from "@/lib/i18n/LocaleContext";
 
 type BusinessSettingsFormProps = {
   business: {
@@ -24,6 +25,7 @@ export default function BusinessSettingsForm({
   business,
 }: BusinessSettingsFormProps) {
   const router = useRouter();
+  const t = useDictionary();
 
   const [name, setName] = useState(business.name || "");
   const [location, setLocation] = useState(business.location || "");
@@ -75,10 +77,10 @@ export default function BusinessSettingsForm({
       }
 
       router.refresh();
-      alert("Business settings saved.");
+      alert(t.businessForm.savedAlert);
     } catch (error) {
       console.error(error);
-      alert("Could not save business settings.");
+      alert(t.businessForm.saveErrorAlert);
     } finally {
       setLoading(false);
     }
@@ -92,68 +94,68 @@ export default function BusinessSettingsForm({
         <input
           value={name}
           onChange={(event) => setName(event.target.value)}
-          placeholder="Business name"
+          placeholder={t.businessForm.namePlaceholder}
           className="rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-black"
         />
 
         <input
           value={location}
           onChange={(event) => setLocation(event.target.value)}
-          placeholder="Location"
+          placeholder={t.businessForm.locationPlaceholder}
           className="rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-black"
         />
 
         <input
           value={phone}
           onChange={(event) => setPhone(event.target.value)}
-          placeholder="Phone"
+          placeholder={t.businessForm.phonePlaceholder}
           className="rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-black"
         />
 
         <input
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          placeholder="Email"
+          placeholder={t.businessForm.emailPlaceholder}
           className="rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-black"
         />
 
         <input
           value={website}
           onChange={(event) => setWebsite(event.target.value)}
-          placeholder="Website"
+          placeholder={t.businessForm.websitePlaceholder}
           className="rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-black"
         />
 
-        <p className="text-xs text-gray-500">
-          Opening hours shown to the AI assistant are generated automatically
-          from the weekly working hours below — no separate field needed.
-        </p>
-
-        <select
-          value={defaultLanguage}
-          onChange={(event) => setDefaultLanguage(event.target.value)}
-          className="rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-black">
-          <option value="es">Spanish</option>
-          <option value="en">English</option>
-          <option value="ru">Russian</option>
-        </select>
+        <p className="text-xs text-gray-500">{t.businessForm.workingHoursNote}</p>
 
         <label className="grid gap-1 text-sm">
-          <span className="font-medium">Google Calendar ID</span>
+          <span className="font-medium">{t.businessForm.aiReplyLanguageLabel}</span>
+          <select
+            value={defaultLanguage}
+            onChange={(event) => setDefaultLanguage(event.target.value)}
+            className="rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-black">
+            <option value="es">{t.businessForm.languageSpanish}</option>
+            <option value="en">{t.businessForm.languageEnglish}</option>
+            <option value="ru">{t.businessForm.languageRussian}</option>
+          </select>
+        </label>
+
+        <label className="grid gap-1 text-sm">
+          <span className="font-medium">{t.businessForm.googleCalendarLabel}</span>
           <input
             value={googleCalendarId}
             onChange={(event) => setGoogleCalendarId(event.target.value)}
-            placeholder="e.g. your-clinic@group.calendar.google.com"
+            placeholder={t.businessForm.googleCalendarPlaceholder}
             className="rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-black"
           />
           <span className="text-xs text-gray-500">
-            Make sure the shared service account is invited to this calendar.
+            {t.businessForm.googleCalendarHelp}
           </span>
         </label>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <label className="grid gap-1 text-sm">
-            <span className="font-medium">Slot interval</span>
+            <span className="font-medium">{t.businessForm.slotInterval}</span>
             <select
               value={slotIntervalMinutes}
               onChange={(event) =>
@@ -172,7 +174,7 @@ export default function BusinessSettingsForm({
           type="submit"
           disabled={loading || !name.trim()}
           className="rounded-xl bg-black px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-400">
-          {loading ? "Saving..." : "Save settings"}
+          {loading ? t.common.saving : t.businessForm.saveSettings}
         </button>
       </div>
     </form>

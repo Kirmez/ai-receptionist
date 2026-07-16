@@ -4,6 +4,8 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import ConversationStatusSelect from "@/components/ConversationStatusSelect";
 import TakeoverPanel from "@/components/TakeoverPanel";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
+import { getDictionary } from "@/lib/i18n/dictionaries";
+import { channelDictKey } from "@/lib/channelBadge";
 
 type PageProps = {
   params: Promise<{
@@ -19,6 +21,8 @@ export default async function ConversationDetailPage({ params }: PageProps) {
   if (!business) {
     redirect("/admin/login");
   }
+
+  const t = getDictionary(business.uiLanguage);
 
   const { id } = await params;
 
@@ -54,10 +58,11 @@ export default async function ConversationDetailPage({ params }: PageProps) {
   if (conversationError || !conversation || messagesError) {
     return (
       <AdminLayout
-        title="Conversation"
-        description="Conversation details."
-        activePage="conversations">
-        <p className="text-red-600">Could not load conversation.</p>
+        title={t.conversations.title}
+        description={t.conversationDetail.couldNotLoad}
+        activePage="conversations"
+        locale={business.uiLanguage}>
+        <p className="text-red-600">{t.conversationDetail.couldNotLoad}</p>
       </AdminLayout>
     );
   }
@@ -68,9 +73,12 @@ export default async function ConversationDetailPage({ params }: PageProps) {
 
   return (
     <AdminLayout
-      title={lead?.name || "Anonymous conversation"}
-      description={`${conversation.channel} conversation`}
-      activePage="conversations">
+      title={lead?.name || t.conversationDetail.anonymous}
+      description={t.conversationDetail.channelDescription(
+        t.channels[channelDictKey(conversation.channel)],
+      )}
+      activePage="conversations"
+      locale={business.uiLanguage}>
       <TakeoverPanel
         conversationId={conversation.id}
         initialAiEnabled={conversation.ai_enabled ?? true}
@@ -78,11 +86,11 @@ export default async function ConversationDetailPage({ params }: PageProps) {
 
       <div className="mb-6 flex flex-wrap gap-3 text-sm">
         <span className="rounded-full bg-white px-3 py-1">
-          Phone: {lead?.phone || "-"}
+          {t.conversationDetail.phoneLabel}: {lead?.phone || "-"}
         </span>
 
         <span className="rounded-full bg-white px-3 py-1">
-          Service: {lead?.service || "-"}
+          {t.conversationDetail.serviceLabel}: {lead?.service || "-"}
         </span>
 
         <ConversationStatusSelect
@@ -114,7 +122,9 @@ export default async function ConversationDetailPage({ params }: PageProps) {
         ))}
 
         {!messages?.length && (
-          <p className="text-sm text-gray-500">No messages yet.</p>
+          <p className="text-sm text-gray-500">
+            {t.conversationDetail.noMessagesYet}
+          </p>
         )}
       </div>
     </AdminLayout>

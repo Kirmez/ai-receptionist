@@ -1,36 +1,21 @@
 import Link from "next/link";
 import { Users, CalendarDays, MessageCircle, Settings } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import type { Dictionary } from "@/lib/i18n/dictionaries";
 
 type ActivePage = "leads" | "appointments" | "conversations" | "settings";
 
 type Tab = {
   href: string;
-  label: string;
   page: ActivePage;
   icon: LucideIcon;
 };
 
 const TABS: Tab[] = [
-  { href: "/admin/leads", label: "Leads", page: "leads", icon: Users },
-  {
-    href: "/admin/appointments",
-    label: "Appointments",
-    page: "appointments",
-    icon: CalendarDays,
-  },
-  {
-    href: "/admin/conversations",
-    label: "Chats",
-    page: "conversations",
-    icon: MessageCircle,
-  },
-  {
-    href: "/admin/settings",
-    label: "Settings",
-    page: "settings",
-    icon: Settings,
-  },
+  { href: "/admin/leads", page: "leads", icon: Users },
+  { href: "/admin/appointments", page: "appointments", icon: CalendarDays },
+  { href: "/admin/conversations", page: "conversations", icon: MessageCircle },
+  { href: "/admin/settings", page: "settings", icon: Settings },
 ];
 
 /**
@@ -40,16 +25,25 @@ const TABS: Tab[] = [
  */
 export default function AdminBottomNav({
   activePage,
+  labels,
 }: {
   activePage: ActivePage;
+  labels: Dictionary["nav"];
 }) {
+  const tabLabels: Record<ActivePage, string> = {
+    leads: labels.leads,
+    appointments: labels.appointments,
+    conversations: labels.chats,
+    settings: labels.settings,
+  };
+
   return (
     <nav
       className="fixed inset-x-0 bottom-0 z-30 border-t border-pine/10 bg-white/95 backdrop-blur md:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       aria-label="Primary">
       <div className="mx-auto flex max-w-md">
-        {TABS.map(({ href, label, page, icon: Icon }) => {
+        {TABS.map(({ href, page, icon: Icon }) => {
           const active = activePage === page;
 
           return (
@@ -66,7 +60,7 @@ export default function AdminBottomNav({
 
               <Icon className="h-5 w-5" strokeWidth={active ? 2.4 : 1.8} />
 
-              {label}
+              {tabLabels[page]}
             </Link>
           );
         })}

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useDictionary } from "@/lib/i18n/LocaleContext";
 
 type BookAppointmentButtonProps = {
   leadId: string;
@@ -21,6 +22,7 @@ export default function BookAppointmentButton({
   slotIntervalMinutes,
 }: BookAppointmentButtonProps) {
   const router = useRouter();
+  const t = useDictionary();
 
   const [isOpen, setIsOpen] = useState(false);
   const [appointmentDate, setAppointmentDate] = useState("");
@@ -100,7 +102,7 @@ export default function BookAppointmentButton({
 
   async function handleBookAppointment() {
     if (!appointmentDate.trim() || !appointmentTime.trim()) {
-      alert("Date and time are required.");
+      alert(t.appointmentBooking.missingDateTime);
       return;
     }
 
@@ -128,7 +130,7 @@ export default function BookAppointmentButton({
 
       if (!res.ok) {
         console.error("Appointment create failed:", data);
-        alert(data.error || "Could not book appointment");
+        alert(data.error || t.appointmentBooking.bookError);
         return;
       }
 
@@ -137,7 +139,7 @@ export default function BookAppointmentButton({
       router.refresh();
     } catch (error) {
       console.error(error);
-      alert("Could not book appointment. Check terminal.");
+      alert(t.appointmentBooking.bookError);
     } finally {
       setLoading(false);
     }
@@ -149,7 +151,7 @@ export default function BookAppointmentButton({
         type="button"
         onClick={() => setIsOpen(true)}
         className="rounded-lg border border-gray-300 px-3 py-1 text-xs font-medium transition hover:bg-gray-100">
-        Book
+        {t.appointmentBooking.book}
       </button>
     );
   }
@@ -216,7 +218,9 @@ export default function BookAppointmentButton({
           !appointmentTime.trim()
         }
         className="rounded-lg border border-gray-300 bg-white px-3 py-1 text-xs font-medium hover:bg-gray-100 disabled:cursor-not-allowed disabled:bg-gray-200">
-        {checkingAvailability ? "Checking..." : "Check availability"}
+        {checkingAvailability
+          ? t.appointmentBooking.checking
+          : t.appointmentBooking.checkAvailability}
       </button>
 
       {availabilityMessage && (
@@ -239,14 +243,14 @@ export default function BookAppointmentButton({
             isAvailable === false
           }
           className="rounded-lg bg-black px-3 py-1 text-xs font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-400">
-          {loading ? "Saving..." : "Save"}
+          {loading ? t.appointmentBooking.saving : t.appointmentBooking.save}
         </button>
 
         <button
           type="button"
           onClick={() => setIsOpen(false)}
           className="rounded-lg border border-gray-300 px-3 py-1 text-xs font-medium hover:bg-gray-100">
-          Cancel
+          {t.appointmentBooking.cancel}
         </button>
       </div>
     </div>

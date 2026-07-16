@@ -1,0 +1,791 @@
+// Admin dashboard UI translations. Separate from businesses.default_language,
+// which controls what language the AI receptionist replies to clients in —
+// this is a per-admin-account preference for the dashboard's own interface
+// (business_members.ui_language). The pre-login screen isn't covered: there's
+// no account yet to key a preference off of.
+
+export type Locale = "en" | "es";
+
+export const LOCALES: { value: Locale; label: string }[] = [
+  { value: "en", label: "English" },
+  { value: "es", label: "Español" },
+];
+
+export type Dictionary = {
+  common: {
+    save: string;
+    saving: string;
+    add: string;
+    adding: string;
+    edit: string;
+    delete: string;
+    cancel: string;
+    open: string;
+  };
+  nav: {
+    leads: string;
+    appointments: string;
+    conversations: string;
+    chats: string;
+    settings: string;
+    logout: string;
+  };
+  leads: {
+    title: string;
+    description: string;
+    columns: {
+      name: string;
+      phone: string;
+      email: string;
+      service: string;
+      preferredDate: string;
+      status: string;
+      created: string;
+      action: string;
+    };
+    newInquiry: string;
+    empty: string;
+    loadError: string;
+    updateStatusError: string;
+    book: string;
+  };
+  appointments: {
+    title: string;
+    description: string;
+    columns: {
+      client: string;
+      conversation: string;
+      phone: string;
+      service: string;
+      date: string;
+      time: string;
+      duration: string;
+      startsAt: string;
+      status: string;
+      calendar: string;
+      created: string;
+    };
+    openConversation: string;
+    openInCalendar: string;
+    empty: string;
+    loadError: string;
+    updateStatusError: string;
+    today: string;
+    tomorrow: string;
+    yesterday: string;
+  };
+  conversations: {
+    title: string;
+    description: string;
+    columns: {
+      lead: string;
+      phone: string;
+      service: string;
+      channel: string;
+      status: string;
+      lastActivity: string;
+      action: string;
+    };
+    newVisitor: string;
+    noMessagesYet: string;
+    empty: string;
+    loadError: string;
+    open: string;
+  };
+  conversationDetail: {
+    anonymous: string;
+    channelDescription: (channelLabel: string) => string;
+    couldNotLoad: string;
+    phoneLabel: string;
+    serviceLabel: string;
+    noMessagesYet: string;
+    aiActive: string;
+    humanInControl: string;
+    takeOver: string;
+    handBackToAi: string;
+    updating: string;
+    replyPlaceholder: string;
+    send: string;
+    sending: string;
+    couldNotUpdateTakeover: string;
+    couldNotSendReply: string;
+    couldNotUpdateStatus: string;
+  };
+  channels: {
+    website: string;
+    whatsapp: string;
+    instagram: string;
+    unknown: string;
+  };
+  leadStatus: {
+    new: string;
+    contacted: string;
+    booked: string;
+    cancelled: string;
+    completed: string;
+  };
+  appointmentStatus: {
+    pending: string;
+    confirmed: string;
+    cancelled: string;
+    completed: string;
+    noShow: string;
+  };
+  conversationStatus: {
+    open: string;
+    handled: string;
+    closed: string;
+  };
+  settings: {
+    title: string;
+    description: string;
+    loadError: string;
+    account: string;
+    signedInTo: (name: string) => string;
+    dashboardLanguage: string;
+  };
+  businessForm: {
+    namePlaceholder: string;
+    locationPlaceholder: string;
+    phonePlaceholder: string;
+    emailPlaceholder: string;
+    websitePlaceholder: string;
+    workingHoursNote: string;
+    aiReplyLanguageLabel: string;
+    languageSpanish: string;
+    languageEnglish: string;
+    languageRussian: string;
+    googleCalendarLabel: string;
+    googleCalendarPlaceholder: string;
+    googleCalendarHelp: string;
+    slotInterval: string;
+    saveSettings: string;
+    savedAlert: string;
+    saveErrorAlert: string;
+  };
+  workingHours: {
+    heading: string;
+    days: {
+      monday: string;
+      tuesday: string;
+      wednesday: string;
+      thursday: string;
+      friday: string;
+      saturday: string;
+      sunday: string;
+    };
+    openLabel: string;
+    save: string;
+    savedAlert: string;
+    saveErrorAlert: string;
+  };
+  availableSlots: {
+    heading: string;
+    loadSlots: string;
+    loading: string;
+  };
+  services: {
+    heading: string;
+    description: string;
+    namePlaceholder: string;
+    pricePlaceholder: string;
+    durationPlaceholder: string;
+    categoryPlaceholder: string;
+    addService: string;
+    empty: string;
+    noPriceSet: string;
+    confirmDelete: string;
+    createError: string;
+    updateError: string;
+    deleteError: string;
+    bulkHeading: string;
+    bulkInstructions: string;
+    preview: string;
+    missingName: string;
+    rowsValid: (valid: number, total: number) => string;
+    importButton: (count: number) => string;
+    importing: string;
+    importError: string;
+  };
+  faqs: {
+    heading: string;
+    questionPlaceholder: string;
+    answerPlaceholder: string;
+    addFaq: string;
+    empty: string;
+    confirmDelete: string;
+    createError: string;
+    updateError: string;
+    deleteError: string;
+  };
+  instagram: {
+    heading: string;
+    description: string;
+    connect: string;
+    connectedAs: (username: string) => string;
+    disconnect: string;
+    disconnecting: string;
+    confirmDisconnect: string;
+    disconnectError: string;
+    connectedSuccess: string;
+    errors: {
+      denied: string;
+      invalidState: string;
+      config: string;
+      tokenExchange: string;
+      profileFetch: string;
+      saveFailed: string;
+      unknown: string;
+    };
+  };
+  appointmentBooking: {
+    book: string;
+    checkAvailability: string;
+    checking: string;
+    save: string;
+    saving: string;
+    cancel: string;
+    missingDateTime: string;
+    bookError: string;
+  };
+  calendarSync: {
+    synced: string;
+    confirmFirst: string;
+    sync: string;
+    syncing: string;
+    cancelSync: string;
+    cancellingSync: string;
+    confirmCancelSync: string;
+    cancelledWithCalendarWarning: string;
+  };
+};
+
+const en: Dictionary = {
+  common: {
+    save: "Save",
+    saving: "Saving...",
+    add: "Add",
+    adding: "Adding...",
+    edit: "Edit",
+    delete: "Delete",
+    cancel: "Cancel",
+    open: "Open",
+  },
+  nav: {
+    leads: "Leads",
+    appointments: "Appointments",
+    conversations: "Conversations",
+    chats: "Chats",
+    settings: "Settings",
+    logout: "Logout",
+  },
+  leads: {
+    title: "Leads",
+    description: "Saved website chat leads from Supabase.",
+    columns: {
+      name: "Name",
+      phone: "Phone",
+      email: "Email",
+      service: "Service",
+      preferredDate: "Preferred date",
+      status: "Status",
+      created: "Created",
+      action: "Action",
+    },
+    newInquiry: "New inquiry",
+    empty: "No leads yet.",
+    loadError: "Could not load leads.",
+    updateStatusError: "Could not update lead status.",
+    book: "Book",
+  },
+  appointments: {
+    title: "Appointments",
+    description: "Booked appointments from website chat leads.",
+    columns: {
+      client: "Client",
+      conversation: "Conversation",
+      phone: "Phone",
+      service: "Service",
+      date: "Date",
+      time: "Time",
+      duration: "Duration",
+      startsAt: "Starts at",
+      status: "Status",
+      calendar: "Calendar",
+      created: "Created",
+    },
+    openConversation: "Open conversation",
+    openInCalendar: "Open in Calendar",
+    empty: "No appointments yet.",
+    loadError: "Could not load appointments.",
+    updateStatusError: "Could not update appointment status.",
+    today: "Today",
+    tomorrow: "Tomorrow",
+    yesterday: "Yesterday",
+  },
+  conversations: {
+    title: "Conversations",
+    description: "Website and future WhatsApp or Instagram conversations.",
+    columns: {
+      lead: "Lead",
+      phone: "Phone",
+      service: "Service",
+      channel: "Channel",
+      status: "Status",
+      lastActivity: "Last activity",
+      action: "Action",
+    },
+    newVisitor: "New visitor",
+    noMessagesYet: "No messages yet.",
+    empty: "No conversations yet.",
+    loadError: "Could not load conversations.",
+    open: "Open",
+  },
+  conversationDetail: {
+    anonymous: "Anonymous conversation",
+    channelDescription: (channelLabel) => `${channelLabel} conversation`,
+    couldNotLoad: "Could not load conversation.",
+    phoneLabel: "Phone",
+    serviceLabel: "Service",
+    noMessagesYet: "No messages yet.",
+    aiActive: "🤖 AI is active",
+    humanInControl: "🧑 Human is in control",
+    takeOver: "Take over",
+    handBackToAi: "Hand back to AI",
+    updating: "Updating...",
+    replyPlaceholder: "Type a manual reply to send to the patient...",
+    send: "Send",
+    sending: "Sending...",
+    couldNotUpdateTakeover: "Could not update takeover state.",
+    couldNotSendReply: "Could not send reply.",
+    couldNotUpdateStatus: "Could not update conversation status.",
+  },
+  channels: {
+    website: "Website",
+    whatsapp: "WhatsApp",
+    instagram: "Instagram",
+    unknown: "Unknown",
+  },
+  leadStatus: {
+    new: "New",
+    contacted: "Contacted",
+    booked: "Booked",
+    cancelled: "Cancelled",
+    completed: "Completed",
+  },
+  appointmentStatus: {
+    pending: "Pending",
+    confirmed: "Confirmed",
+    cancelled: "Cancelled",
+    completed: "Completed",
+    noShow: "No-show",
+  },
+  conversationStatus: {
+    open: "Open",
+    handled: "Handled",
+    closed: "Closed",
+  },
+  settings: {
+    title: "Settings",
+    description: "Manage business profile used by the AI receptionist.",
+    loadError: "Could not load business settings.",
+    account: "Account",
+    signedInTo: (name) => `Signed in to ${name}`,
+    dashboardLanguage: "Dashboard language",
+  },
+  businessForm: {
+    namePlaceholder: "Business name",
+    locationPlaceholder: "Location",
+    phonePlaceholder: "Phone",
+    emailPlaceholder: "Email",
+    websitePlaceholder: "Website",
+    workingHoursNote:
+      "Opening hours shown to the AI assistant are generated automatically from the weekly working hours below — no separate field needed.",
+    aiReplyLanguageLabel: "AI reply language",
+    languageSpanish: "Spanish",
+    languageEnglish: "English",
+    languageRussian: "Russian",
+    googleCalendarLabel: "Google Calendar ID",
+    googleCalendarPlaceholder: "e.g. your-clinic@group.calendar.google.com",
+    googleCalendarHelp:
+      "Make sure the shared service account is invited to this calendar.",
+    slotInterval: "Slot interval",
+    saveSettings: "Save settings",
+    savedAlert: "Business settings saved.",
+    saveErrorAlert: "Could not save business settings.",
+  },
+  workingHours: {
+    heading: "Weekly working hours",
+    days: {
+      monday: "Monday",
+      tuesday: "Tuesday",
+      wednesday: "Wednesday",
+      thursday: "Thursday",
+      friday: "Friday",
+      saturday: "Saturday",
+      sunday: "Sunday",
+    },
+    openLabel: "Open",
+    save: "Save working hours",
+    savedAlert: "Working hours saved.",
+    saveErrorAlert: "Could not save working hours.",
+  },
+  availableSlots: {
+    heading: "Available slots tester",
+    loadSlots: "Load slots",
+    loading: "Loading...",
+  },
+  services: {
+    heading: "Services & pricing",
+    description:
+      "The AI receptionist quotes prices and durations from this list — keep it up to date instead of relying on FAQ text.",
+    namePlaceholder: "Service name",
+    pricePlaceholder: "Price (e.g. 200)",
+    durationPlaceholder: "Duration (minutes)",
+    categoryPlaceholder: "Category (optional)",
+    addService: "Add service",
+    empty: "No services yet.",
+    noPriceSet: "No price/duration set",
+    confirmDelete: "Delete this service?",
+    createError: "Could not create service.",
+    updateError: "Could not update service.",
+    deleteError: "Could not delete service.",
+    bulkHeading: "Bulk import",
+    bulkInstructions:
+      "Paste one service per line: Name, Price, Duration (minutes)[, Category]. Comma or tab separated.",
+    preview: "Preview",
+    missingName: "missing name",
+    rowsValid: (valid, total) =>
+      `${valid} of ${total} row${total === 1 ? "" : "s"} look valid.`,
+    importButton: (count) => `Import ${count} service${count === 1 ? "" : "s"}`,
+    importing: "Importing...",
+    importError: "Could not import services.",
+  },
+  faqs: {
+    heading: "FAQs",
+    questionPlaceholder: "Question",
+    answerPlaceholder: "Answer",
+    addFaq: "Add FAQ",
+    empty: "No FAQs yet.",
+    confirmDelete: "Delete this FAQ?",
+    createError: "Could not create FAQ.",
+    updateError: "Could not update FAQ.",
+    deleteError: "Could not delete FAQ.",
+  },
+  instagram: {
+    heading: "Instagram",
+    description:
+      "Connect your Instagram Business account so the AI receptionist can reply to Instagram DMs.",
+    connect: "Connect Instagram",
+    connectedAs: (username) => `Connected as @${username}`,
+    disconnect: "Disconnect",
+    disconnecting: "Disconnecting...",
+    confirmDisconnect:
+      "Disconnect Instagram? The AI receptionist will stop replying to Instagram DMs until you reconnect.",
+    disconnectError: "Could not disconnect Instagram.",
+    connectedSuccess: "Instagram account connected.",
+    errors: {
+      denied: "Instagram authorization was cancelled.",
+      invalidState:
+        "Instagram connection request expired or is invalid. Please try again.",
+      config: "Instagram connection isn't configured yet.",
+      tokenExchange:
+        "Could not verify the Instagram connection. Please try again.",
+      profileFetch:
+        "Connected to Instagram, but couldn't load the account details.",
+      saveFailed: "Could not save the Instagram connection. Please try again.",
+      unknown: "Something went wrong connecting Instagram.",
+    },
+  },
+  appointmentBooking: {
+    book: "Book",
+    checkAvailability: "Check availability",
+    checking: "Checking...",
+    save: "Save",
+    saving: "Saving...",
+    cancel: "Cancel",
+    missingDateTime: "Date and time are required.",
+    bookError: "Could not book appointment.",
+  },
+  calendarSync: {
+    synced: "Synced",
+    confirmFirst: "Confirm first",
+    sync: "Sync Calendar",
+    syncing: "Syncing...",
+    cancelSync: "Cancel",
+    cancellingSync: "Cancelling...",
+    confirmCancelSync:
+      "Cancel this appointment and remove it from Google Calendar?",
+    cancelledWithCalendarWarning:
+      "This appointment is synced with Google Calendar. Use the Cancel button to remove it from calendar and cancel it.",
+  },
+};
+
+const es: Dictionary = {
+  common: {
+    save: "Guardar",
+    saving: "Guardando...",
+    add: "Añadir",
+    adding: "Añadiendo...",
+    edit: "Editar",
+    delete: "Eliminar",
+    cancel: "Cancelar",
+    open: "Abrir",
+  },
+  nav: {
+    leads: "Contactos",
+    appointments: "Citas",
+    conversations: "Conversaciones",
+    chats: "Chats",
+    settings: "Ajustes",
+    logout: "Cerrar sesión",
+  },
+  leads: {
+    title: "Contactos",
+    description: "Contactos guardados desde el chat de la web (Supabase).",
+    columns: {
+      name: "Nombre",
+      phone: "Teléfono",
+      email: "Email",
+      service: "Servicio",
+      preferredDate: "Fecha preferida",
+      status: "Estado",
+      created: "Creado",
+      action: "Acción",
+    },
+    newInquiry: "Nueva consulta",
+    empty: "Todavía no hay contactos.",
+    loadError: "No se pudieron cargar los contactos.",
+    updateStatusError: "No se pudo actualizar el estado del contacto.",
+    book: "Reservar",
+  },
+  appointments: {
+    title: "Citas",
+    description: "Citas reservadas a partir de contactos del chat de la web.",
+    columns: {
+      client: "Cliente",
+      conversation: "Conversación",
+      phone: "Teléfono",
+      service: "Servicio",
+      date: "Fecha",
+      time: "Hora",
+      duration: "Duración",
+      startsAt: "Comienza",
+      status: "Estado",
+      calendar: "Calendario",
+      created: "Creado",
+    },
+    openConversation: "Ver conversación",
+    openInCalendar: "Abrir en Calendar",
+    empty: "Todavía no hay citas.",
+    loadError: "No se pudieron cargar las citas.",
+    updateStatusError: "No se pudo actualizar el estado de la cita.",
+    today: "Hoy",
+    tomorrow: "Mañana",
+    yesterday: "Ayer",
+  },
+  conversations: {
+    title: "Conversaciones",
+    description: "Conversaciones de la web y, próximamente, WhatsApp o Instagram.",
+    columns: {
+      lead: "Contacto",
+      phone: "Teléfono",
+      service: "Servicio",
+      channel: "Canal",
+      status: "Estado",
+      lastActivity: "Última actividad",
+      action: "Acción",
+    },
+    newVisitor: "Nuevo visitante",
+    noMessagesYet: "Todavía no hay mensajes.",
+    empty: "Todavía no hay conversaciones.",
+    loadError: "No se pudieron cargar las conversaciones.",
+    open: "Abrir",
+  },
+  conversationDetail: {
+    anonymous: "Conversación anónima",
+    channelDescription: (channelLabel) => `Conversación de ${channelLabel}`,
+    couldNotLoad: "No se pudo cargar la conversación.",
+    phoneLabel: "Teléfono",
+    serviceLabel: "Servicio",
+    noMessagesYet: "Todavía no hay mensajes.",
+    aiActive: "🤖 La IA está activa",
+    humanInControl: "🧑 Control manual activado",
+    takeOver: "Tomar el control",
+    handBackToAi: "Devolver a la IA",
+    updating: "Actualizando...",
+    replyPlaceholder: "Escribe una respuesta manual para el paciente...",
+    send: "Enviar",
+    sending: "Enviando...",
+    couldNotUpdateTakeover: "No se pudo actualizar el control de la conversación.",
+    couldNotSendReply: "No se pudo enviar la respuesta.",
+    couldNotUpdateStatus: "No se pudo actualizar el estado de la conversación.",
+  },
+  channels: {
+    website: "Web",
+    whatsapp: "WhatsApp",
+    instagram: "Instagram",
+    unknown: "Desconocido",
+  },
+  leadStatus: {
+    new: "Nuevo",
+    contacted: "Contactado",
+    booked: "Reservado",
+    cancelled: "Cancelado",
+    completed: "Completado",
+  },
+  appointmentStatus: {
+    pending: "Pendiente",
+    confirmed: "Confirmada",
+    cancelled: "Cancelada",
+    completed: "Completada",
+    noShow: "No asistió",
+  },
+  conversationStatus: {
+    open: "Abierta",
+    handled: "Gestionada",
+    closed: "Cerrada",
+  },
+  settings: {
+    title: "Ajustes",
+    description: "Gestiona el perfil del negocio que usa la IA receptionist.",
+    loadError: "No se pudo cargar la configuración del negocio.",
+    account: "Cuenta",
+    signedInTo: (name) => `Sesión iniciada en ${name}`,
+    dashboardLanguage: "Idioma del panel",
+  },
+  businessForm: {
+    namePlaceholder: "Nombre del negocio",
+    locationPlaceholder: "Ubicación",
+    phonePlaceholder: "Teléfono",
+    emailPlaceholder: "Email",
+    websitePlaceholder: "Sitio web",
+    workingHoursNote:
+      "El horario que ve la IA se genera automáticamente a partir del horario semanal de abajo — no hace falta un campo aparte.",
+    aiReplyLanguageLabel: "Idioma de respuesta de la IA",
+    languageSpanish: "Español",
+    languageEnglish: "Inglés",
+    languageRussian: "Ruso",
+    googleCalendarLabel: "ID de Google Calendar",
+    googleCalendarPlaceholder: "p. ej. tu-clinica@group.calendar.google.com",
+    googleCalendarHelp:
+      "Asegúrate de invitar a la cuenta de servicio compartida a este calendario.",
+    slotInterval: "Intervalo de citas",
+    saveSettings: "Guardar ajustes",
+    savedAlert: "Configuración del negocio guardada.",
+    saveErrorAlert: "No se pudo guardar la configuración del negocio.",
+  },
+  workingHours: {
+    heading: "Horario semanal",
+    days: {
+      monday: "Lunes",
+      tuesday: "Martes",
+      wednesday: "Miércoles",
+      thursday: "Jueves",
+      friday: "Viernes",
+      saturday: "Sábado",
+      sunday: "Domingo",
+    },
+    openLabel: "Abierto",
+    save: "Guardar horario",
+    savedAlert: "Horario guardado.",
+    saveErrorAlert: "No se pudo guardar el horario.",
+  },
+  availableSlots: {
+    heading: "Probador de horarios disponibles",
+    loadSlots: "Buscar horarios",
+    loading: "Cargando...",
+  },
+  services: {
+    heading: "Servicios y precios",
+    description:
+      "La IA receptionist cotiza precios y duraciones a partir de esta lista — mantenla actualizada en vez de depender del texto de las FAQ.",
+    namePlaceholder: "Nombre del servicio",
+    pricePlaceholder: "Precio (p. ej. 200)",
+    durationPlaceholder: "Duración (minutos)",
+    categoryPlaceholder: "Categoría (opcional)",
+    addService: "Añadir servicio",
+    empty: "Todavía no hay servicios.",
+    noPriceSet: "Sin precio/duración",
+    confirmDelete: "¿Eliminar este servicio?",
+    createError: "No se pudo crear el servicio.",
+    updateError: "No se pudo actualizar el servicio.",
+    deleteError: "No se pudo eliminar el servicio.",
+    bulkHeading: "Importación masiva",
+    bulkInstructions:
+      "Pega un servicio por línea: Nombre, Precio, Duración (minutos)[, Categoría]. Separado por coma o tabulación.",
+    preview: "Vista previa",
+    missingName: "falta el nombre",
+    rowsValid: (valid, total) =>
+      `${valid} de ${total} fila${total === 1 ? "" : "s"} parece${total === 1 ? "" : "n"} válida${total === 1 ? "" : "s"}.`,
+    importButton: (count) =>
+      `Importar ${count} servicio${count === 1 ? "" : "s"}`,
+    importing: "Importando...",
+    importError: "No se pudieron importar los servicios.",
+  },
+  faqs: {
+    heading: "Preguntas frecuentes",
+    questionPlaceholder: "Pregunta",
+    answerPlaceholder: "Respuesta",
+    addFaq: "Añadir pregunta",
+    empty: "Todavía no hay preguntas frecuentes.",
+    confirmDelete: "¿Eliminar esta pregunta?",
+    createError: "No se pudo crear la pregunta.",
+    updateError: "No se pudo actualizar la pregunta.",
+    deleteError: "No se pudo eliminar la pregunta.",
+  },
+  instagram: {
+    heading: "Instagram",
+    description:
+      "Conecta tu cuenta de Instagram Business para que la IA receptionist pueda responder los DMs de Instagram.",
+    connect: "Conectar Instagram",
+    connectedAs: (username) => `Conectado como @${username}`,
+    disconnect: "Desconectar",
+    disconnecting: "Desconectando...",
+    confirmDisconnect:
+      "¿Desconectar Instagram? La IA dejará de responder los DMs de Instagram hasta que vuelvas a conectarlo.",
+    disconnectError: "No se pudo desconectar Instagram.",
+    connectedSuccess: "Cuenta de Instagram conectada.",
+    errors: {
+      denied: "Se canceló la autorización de Instagram.",
+      invalidState:
+        "La solicitud de conexión de Instagram caducó o no es válida. Inténtalo de nuevo.",
+      config: "La conexión con Instagram todavía no está configurada.",
+      tokenExchange:
+        "No se pudo verificar la conexión con Instagram. Inténtalo de nuevo.",
+      profileFetch:
+        "Se conectó con Instagram, pero no se pudieron cargar los datos de la cuenta.",
+      saveFailed:
+        "No se pudo guardar la conexión con Instagram. Inténtalo de nuevo.",
+      unknown: "Algo salió mal al conectar Instagram.",
+    },
+  },
+  appointmentBooking: {
+    book: "Reservar",
+    checkAvailability: "Comprobar disponibilidad",
+    checking: "Comprobando...",
+    save: "Guardar",
+    saving: "Guardando...",
+    cancel: "Cancelar",
+    missingDateTime: "La fecha y la hora son obligatorias.",
+    bookError: "No se pudo reservar la cita.",
+  },
+  calendarSync: {
+    synced: "Sincronizada",
+    confirmFirst: "Confirma primero",
+    sync: "Sincronizar con Calendar",
+    syncing: "Sincronizando...",
+    cancelSync: "Cancelar",
+    cancellingSync: "Cancelando...",
+    confirmCancelSync:
+      "¿Cancelar esta cita y eliminarla de Google Calendar?",
+    cancelledWithCalendarWarning:
+      "Esta cita está sincronizada con Google Calendar. Usa el botón Cancelar para eliminarla del calendario y cancelarla.",
+  },
+};
+
+export const dictionaries: Record<Locale, Dictionary> = { en, es };
+
+export function getDictionary(locale: Locale): Dictionary {
+  return dictionaries[locale] || dictionaries.en;
+}

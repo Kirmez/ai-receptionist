@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { appointmentStatusBadgeClass } from "@/lib/appointmentStatusBadge";
+import { useDictionary } from "@/lib/i18n/LocaleContext";
 
 type AppointmentStatus =
   | "pending"
@@ -35,14 +36,13 @@ export default function AppointmentStatusSelect({
   variant = "table",
 }: AppointmentStatusSelectProps) {
   const router = useRouter();
+  const t = useDictionary();
   const [status, setStatus] = useState<AppointmentStatus>(currentStatus);
   const [loading, setLoading] = useState(false);
 
   async function handleChange(nextStatus: AppointmentStatus) {
     if (nextStatus === "cancelled" && googleCalendarEventId) {
-      alert(
-        "This appointment is synced with Google Calendar. Use the Cancel button to remove it from calendar and cancel it.",
-      );
+      alert(t.calendarSync.cancelledWithCalendarWarning);
       return;
     }
     setStatus(nextStatus);
@@ -69,7 +69,7 @@ export default function AppointmentStatusSelect({
       router.refresh();
     } catch (error) {
       console.error(error);
-      alert("Could not update appointment status.");
+      alert(t.appointments.updateStatusError);
       setStatus(currentStatus);
     } finally {
       setLoading(false);
@@ -91,9 +91,17 @@ export default function AppointmentStatusSelect({
       className={className}>
       {STATUSES.map((item) => (
         <option key={item} value={item}>
-          {item}
+          {appointmentStatusLabel(item, t)}
         </option>
       ))}
     </select>
   );
+}
+
+function appointmentStatusLabel(
+  status: AppointmentStatus,
+  t: ReturnType<typeof useDictionary>,
+): string {
+  if (status === "no_show") return t.appointmentStatus.noShow;
+  return t.appointmentStatus[status];
 }

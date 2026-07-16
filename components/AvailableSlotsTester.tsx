@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { useDictionary } from "@/lib/i18n/LocaleContext";
 
 export default function AvailableSlotsTester() {
+  const t = useDictionary();
   const [date, setDate] = useState("");
   const [durationMinutes, setDurationMinutes] = useState(60);
   const [slots, setSlots] = useState<string[]>([]);
@@ -46,7 +48,7 @@ export default function AvailableSlotsTester() {
 
   return (
     <section className="mt-8 max-w-3xl rounded-2xl border border-gray-200 bg-white p-6">
-      <h2 className="text-xl font-bold">Available slots tester</h2>
+      <h2 className="text-xl font-bold">{t.availableSlots.heading}</h2>
 
       <div className="mt-5 grid gap-3 md:grid-cols-[1fr_160px_160px]">
         <input
@@ -74,7 +76,7 @@ export default function AvailableSlotsTester() {
           disabled={loading || !date}
           className="rounded-xl bg-black px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-400"
         >
-          {loading ? "Loading..." : "Load slots"}
+          {loading ? t.availableSlots.loading : t.availableSlots.loadSlots}
         </button>
       </div>
 
