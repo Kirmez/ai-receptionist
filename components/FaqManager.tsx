@@ -210,13 +210,13 @@ export default function FaqManager({ businessId, faqs }: FaqManagerProps) {
                   </div>
                 </div>
               ) : (
-                <div className="flex items-start justify-between gap-4">
-                  <div>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
                     <p className="font-semibold">{faq.question}</p>
                     <p className="mt-2 text-sm text-gray-700">{faq.answer}</p>
                   </div>
 
-                  <div className="flex gap-2">
+                  <div className="flex shrink-0 gap-2">
                     <button
                       type="button"
                       onClick={() => startEdit(faq)}

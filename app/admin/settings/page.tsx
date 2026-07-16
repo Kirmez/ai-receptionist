@@ -6,6 +6,7 @@ import FaqManager from "@/components/FaqManager";
 import WorkingHoursManager from "@/components/WorkingHoursManager";
 import AvailableSlotsTester from "@/components/AvailableSlotsTester";
 import InstagramConnectionCard from "@/components/InstagramConnectionCard";
+import AdminLogoutButton from "@/components/AdminLogoutButton";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 
 export const dynamic = "force-dynamic";
@@ -90,6 +91,16 @@ export default async function AdminSettingsPage({
       title="Settings"
       description="Manage business profile used by the AI receptionist."
       activePage="settings">
+      {/* Desktop keeps Logout in the header; mobile's bottom tab bar has no
+          room for a 5th tab, so it lives here instead. */}
+      <div className="mb-6 flex items-center justify-between rounded-2xl border border-pine/10 bg-white p-4 md:hidden">
+        <div>
+          <p className="text-sm font-semibold">Account</p>
+          <p className="text-xs text-pine/60">Signed in to {businessRow.name}</p>
+        </div>
+        <AdminLogoutButton />
+      </div>
+
       <InstagramConnectionCard
         connected={Boolean(businessRow.instagram_account_id)}
         username={businessRow.instagram_username}

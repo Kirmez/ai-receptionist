@@ -18,6 +18,12 @@
   --color-violet: #6f6bb0;
   --color-violet-strong: #635fc9;
   --color-violet-soft: #e7e5f6;
+
+  /* Admin dashboard accents: deep pine-teal + warm coral. */
+  --color-pine: #1f4a43;
+  --color-pine-soft: #e6edec;
+  --color-coral: #ff6b5b;
+  --color-coral-soft: #ffe3df;
 }
 
 @theme inline {
@@ -35,6 +41,11 @@
   --color-violet: var(--color-violet);
   --color-violet-strong: var(--color-violet-strong);
   --color-violet-soft: var(--color-violet-soft);
+
+  --color-pine: var(--color-pine);
+  --color-pine-soft: var(--color-pine-soft);
+  --color-coral: var(--color-coral);
+  --color-coral-soft: var(--color-coral-soft);
 
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);

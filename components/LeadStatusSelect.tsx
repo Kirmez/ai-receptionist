@@ -2,12 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { leadStatusBadgeClass } from "@/lib/leadStatusBadge";
 
 type LeadStatus = "new" | "contacted" | "booked" | "cancelled" | "completed";
 
 type LeadStatusSelectProps = {
   leadId: string;
   currentStatus: LeadStatus;
+  /** "table" (default) matches the desktop rows; "pill" renders as a
+   * colored badge for the mobile card list, same control either way. */
+  variant?: "table" | "pill";
 };
 
 const STATUSES: LeadStatus[] = [
@@ -21,6 +25,7 @@ const STATUSES: LeadStatus[] = [
 export default function LeadStatusSelect({
   leadId,
   currentStatus,
+  variant = "table",
 }: LeadStatusSelectProps) {
   const router = useRouter();
 
@@ -59,12 +64,17 @@ export default function LeadStatusSelect({
     }
   }
 
+  const className =
+    variant === "pill"
+      ? `shrink-0 appearance-none rounded-full border-0 px-2.5 py-1 text-[11px] font-medium capitalize outline-none disabled:cursor-not-allowed disabled:opacity-50 ${leadStatusBadgeClass(status)}`
+      : "rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm text-black outline-none focus:border-black disabled:cursor-not-allowed disabled:bg-gray-100";
+
   return (
     <select
       value={status}
       disabled={loading}
       onChange={(event) => handleChange(event.target.value as LeadStatus)}
-      className="rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm text-black outline-none focus:border-black disabled:cursor-not-allowed disabled:bg-gray-100"
+      className={className}
     >
       {STATUSES.map((item) => (
         <option key={item} value={item}>

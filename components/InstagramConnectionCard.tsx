@@ -73,7 +73,7 @@ export default function InstagramConnectionCard({
 
       <div className="mt-4">
         {connected ? (
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <span className="rounded-xl bg-gray-100 px-3 py-2 text-sm">
               Connected as{" "}
               <span className="font-medium">

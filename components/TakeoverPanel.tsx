@@ -74,7 +74,7 @@ export default function TakeoverPanel({
   return (
     <div className="mb-6 space-y-3">
       <div
-        className={`flex items-center justify-between rounded-2xl border px-4 py-3 text-sm font-medium ${
+        className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-sm font-medium ${
           aiEnabled
             ? "border-green-200 bg-green-50 text-green-800"
             : "border-amber-200 bg-amber-50 text-amber-800"
