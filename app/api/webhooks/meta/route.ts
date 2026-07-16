@@ -103,7 +103,7 @@ async function handleTextMessage(
   const phone = normalizePhone(`+${fromWaId.replace(/^\+/, "")}`);
 
   // 1) Ensure a lead exists for this phone.
-  await supabaseAdmin
+  const { error: leadError } = await supabaseAdmin
     .from("leads")
     .upsert(
       {
@@ -114,6 +114,10 @@ async function handleTextMessage(
       },
       { onConflict: "business_id,phone" },
     );
+
+  if (leadError) {
+    console.error("[meta webhook] lead upsert error:", leadError);
+  }
 
   // 2) Ensure an open WhatsApp conversation for this sender.
   const { data: existing } = await supabaseAdmin
