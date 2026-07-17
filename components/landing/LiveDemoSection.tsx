@@ -28,7 +28,7 @@ export default function LiveDemoSection() {
                   <LivePulseDot />
                 </div>
 
-                <div className="min-h-[26rem] px-4 py-5">
+                <div className="h-[26rem] px-4 py-5">
                   <LiveConversationPlayer />
                 </div>
               </div>

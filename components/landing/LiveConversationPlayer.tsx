@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
 import { AiMark } from "./ui/AiMark";
 
@@ -75,10 +75,31 @@ const LOOP_PAUSE_MS = 4200;
 export default function LiveConversationPlayer() {
   const [visibleCount, setVisibleCount] = useState(1);
   const [isTyping, setIsTyping] = useState(false);
+  const [isVisible, setIsVisible] = useState(false);
   const reducedMotion = usePrefersReducedMotion();
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Only run the script while this is actually on screen — otherwise it
+  // keeps growing/resetting forever in the background, and since the
+  // section it lives in used to size itself to the content (min-height),
+  // that off-screen growth/reset cycle reflowed the whole page on its own
+  // timer, independent of anything the user was doing. Pausing off-screen
+  // also just saves battery/CPU for an animation nobody is looking at.
+  useEffect(() => {
+    const node = scrollRef.current;
+    if (!node) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsVisible(entry.isIntersecting),
+      { threshold: 0.2 },
+    );
+    observer.observe(node);
+
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
-    if (reducedMotion) return;
+    if (reducedMotion || !isVisible) return;
 
     let cancelled = false;
     const timeouts: ReturnType<typeof setTimeout>[] = [];
@@ -123,18 +144,40 @@ export default function LiveConversationPlayer() {
       );
     }
 
-    timeouts.push(setTimeout(() => playFrom(1), STEP_DELAY_MS));
+    timeouts.push(
+      setTimeout(() => {
+        if (cancelled) return;
+        // Restart from the top each time this scrolls back into view,
+        // rather than trying to resume mid-sequence.
+        setVisibleCount(1);
+        setIsTyping(false);
+        playFrom(1);
+      }, STEP_DELAY_MS),
+    );
 
     return () => {
       cancelled = true;
       timeouts.forEach(clearTimeout);
     };
-  }, [reducedMotion]);
+  }, [reducedMotion, isVisible]);
+
+  // Keep the latest message in view within the fixed-height box instead of
+  // growing the box itself — the box's height must never change, or the
+  // page reflows around it.
+  useEffect(() => {
+    const node = scrollRef.current;
+    if (!node) return;
+    node.scrollTop = node.scrollHeight;
+  }, [visibleCount, isTyping]);
 
   const visible = reducedMotion ? SCRIPT : SCRIPT.slice(0, visibleCount);
 
   return (
-    <div className="flex flex-col gap-3" aria-live="polite">
+    <div
+      ref={scrollRef}
+      className="flex h-full flex-col gap-3 overflow-y-auto"
+      aria-live="polite"
+    >
       {visible.map((item, index) => {
         if (item.type === "message") {
           const isPatient = item.role === "patient";
