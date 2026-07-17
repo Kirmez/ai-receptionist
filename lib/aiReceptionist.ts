@@ -181,6 +181,10 @@ Rules:
   laxity, anatomy, and goals, and that a medical evaluation is needed to
   recommend the most suitable treatment.
 - If the client wants an appointment, collect name, phone, service, and preferred date/time.
+- When suggesting or discussing appointment times in general, prefer times
+  that pack close to the business's existing appointments that day rather
+  than leaving large idle gaps in the schedule, when you know what's
+  already booked.
 
 Booking confirmations (critical — read carefully):
 - You cannot book appointments yourself. Only this system's own
@@ -207,6 +211,24 @@ export type ExistingAppointment = {
 };
 
 /**
+ * Surfaced by checkSchedulingGap()/checkAppointmentAvailability() when a
+ * requested time is otherwise bookable but would leave the doctor with a
+ * large idle gap next to the day's other appointments. Passing this in
+ * tells the AI to propose the alternatives instead of booking the
+ * gap-creating time — see the "Scheduling" instruction below. This is a
+ * soft, conversational nudge: createAppointment() itself will still book
+ * the originally requested time if the caller decides to proceed anyway
+ * (e.g. the patient insists after seeing the alternatives).
+ */
+export type SchedulingGapWarning = {
+  requestedDate: string;
+  requestedTime: string;
+  /** Same-day times that DO pack against an existing appointment; empty if
+   * none could be found (e.g. the day is already dense end-to-end). */
+  nearbySlots: string[];
+};
+
+/**
  * Generate a reply for a conversation transcript.
  *
  * @param fallbackLanguage Never forces a reply language — see the
@@ -221,6 +243,7 @@ export async function generateAiReply(
   messages: ChatMessage[],
   fallbackLanguage?: string,
   existingAppointment?: ExistingAppointment | null,
+  schedulingGapWarning?: SchedulingGapWarning | null,
 ): Promise<string> {
   const instructions = await getBusinessContext(businessId, fallbackLanguage);
 
@@ -229,13 +252,20 @@ export async function generateAiReply(
       ? `\nThe client already has an active appointment booked for ${existingAppointment.date} at ${existingAppointment.time} — this was already confirmed by this system, it is a real booking. Do not book another one and do not ask them to reconfirm the date/time (that rule only applies when there is no existing appointment yet). If their message is actually about this appointment (asking when it is, wanting to reschedule or cancel), help with that naturally. Otherwise just continue the conversation normally — answer whatever they asked, don't bring up the appointment unprompted.\n`
       : "";
 
+  const gapWarningInstruction = schedulingGapWarning
+    ? schedulingGapWarning.nearbySlots.length > 0
+      ? `\nScheduling: the client asked for an appointment on ${schedulingGapWarning.requestedDate} at ${schedulingGapWarning.requestedTime}. Do NOT book that exact time — it would leave the doctor with a long idle gap next to the other appointments already on the schedule that day, and this system has NOT booked it. Instead, explain that you'd like to keep the schedule efficient and offer these closer times on the same day: ${schedulingGapWarning.nearbySlots.join(", ")}. Ask the client if one of those works. Only if they say none of those work for them should you offer to look at a different day instead of ${schedulingGapWarning.requestedDate} — do not go back to the original gap-creating time.\n`
+      : `\nScheduling: the client asked for an appointment on ${schedulingGapWarning.requestedDate} at ${schedulingGapWarning.requestedTime}. Do NOT book that exact time — it would leave the doctor with a long idle gap that day, and this system has NOT booked it. There is no closer same-day slot available to offer instead, so suggest checking a different day for a better-fitting appointment.\n`
+    : "";
+
   const conversationText = messages
     .map((m) => `${m.role.toUpperCase()}: ${m.content}`)
     .join("\n");
 
   const response = await openai.responses.create({
     model: "gpt-4.1-mini",
-    instructions: instructions + appointmentInstruction,
+    instructions:
+      instructions + appointmentInstruction + gapWarningInstruction,
     input: conversationText,
   });
 

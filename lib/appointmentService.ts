@@ -1,6 +1,9 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { normalizePhone } from "@/lib/normalizePhone";
-import { checkAppointmentAvailability } from "@/lib/checkAppointmentAvailability";
+import {
+  checkAppointmentAvailability,
+  type AvailabilityResult,
+} from "@/lib/checkAppointmentAvailability";
 import { fromZonedTime } from "date-fns-tz";
 
 /**
@@ -37,6 +40,47 @@ function minutesToTime(total: number) {
   const h = Math.floor(total / 60);
   const m = total % 60;
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+/**
+ * Run this before createAppointment() to check the soft scheduling-gap
+ * rule (see checkAppointmentAvailability) for a specific date/time,
+ * without actually booking anything. Handles the same local-time ->
+ * business-timezone conversion createAppointment does internally.
+ */
+export async function checkSchedulingGap(
+  businessId: string,
+  params: {
+    appointment_date: string; // YYYY-MM-DD
+    appointment_time: string; // HH:mm
+    duration_minutes?: number;
+  },
+): Promise<AvailabilityResult> {
+  const { data: business, error: businessError } = await supabaseAdmin
+    .from("businesses")
+    .select("timezone")
+    .eq("id", businessId)
+    .single();
+
+  if (businessError || !business) {
+    return { available: false, error: "Could not load business timezone" };
+  }
+
+  const businessTimezone = business.timezone || "Europe/Madrid";
+  const dateTime = fromZonedTime(
+    `${params.appointment_date}T${params.appointment_time}:00`,
+    businessTimezone,
+  );
+
+  if (Number.isNaN(dateTime.getTime())) {
+    return { available: false, error: "Invalid appointment date or time" };
+  }
+
+  return checkAppointmentAvailability({
+    businessId,
+    startsAt: dateTime.toISOString(),
+    durationMinutes: params.duration_minutes || 60,
+  });
 }
 
 export async function createAppointment(

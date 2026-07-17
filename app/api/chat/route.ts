@@ -4,7 +4,11 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { extractDateFromText } from "@/lib/extractDateFromText";
 import { extractTimeFromText } from "@/lib/extractTimeFromText";
 import { extractLeadFromText } from "@/lib/extractLead";
-import { createAppointment, getAvailableSlots } from "@/lib/appointmentService";
+import {
+  createAppointment,
+  getAvailableSlots,
+  checkSchedulingGap,
+} from "@/lib/appointmentService";
 import { generateAiReply } from "@/lib/aiReceptionist";
 import { resolveRequestedBusinessId } from "@/lib/getBusinessId";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rateLimit";
@@ -142,6 +146,41 @@ export async function POST(req: NextRequest) {
       latestDateFromConversation &&
       latestTimeFromConversation
     ) {
+      // Soft scheduling-gap rule: this slot may otherwise be bookable, but
+      // if it would leave the doctor a long idle gap next to the day's
+      // other appointments, don't book it yet — offer closer times (or a
+      // different day) first, and let the patient decide.
+      const gapCheck = await checkSchedulingGap(businessId, {
+        appointment_date: latestDateFromConversation,
+        appointment_time: latestTimeFromConversation,
+        duration_minutes: 60,
+      });
+
+      if (gapCheck.available && gapCheck.gapRuleSatisfied === false) {
+        const nearbySlots = gapCheck.nearbySlots || [];
+
+        if (process.env.USE_MOCK_AI === "true") {
+          return NextResponse.json({
+            reply: nearbySlots.length
+              ? `That time would leave a big gap in the schedule on ${latestDateFromConversation}. Closer times that day: ${nearbySlots.join(", ")}. Would any of those work?`
+              : `That time would leave a big gap in the schedule on ${latestDateFromConversation}, and there's no closer slot that day. Would you like to try a different day?`,
+          });
+        }
+
+        const reply = await generateAiReply(
+          businessId,
+          messages,
+          parsed.data.language,
+          null,
+          {
+            requestedDate: latestDateFromConversation,
+            requestedTime: latestTimeFromConversation,
+            nearbySlots,
+          },
+        );
+        return NextResponse.json({ reply });
+      }
+
       const result = await createAppointment(businessId, {
         conversation_id: conversationId,
         client_name: extractedLead.name || "",

@@ -8,7 +8,7 @@ import {
 import { resolveBusinessIdByPhoneNumberId } from "@/lib/getBusinessId";
 import { normalizePhone } from "@/lib/normalizePhone";
 import { generateAiReply } from "@/lib/aiReceptionist";
-import { createAppointment } from "@/lib/appointmentService";
+import { createAppointment, checkSchedulingGap } from "@/lib/appointmentService";
 import { sendWhatsAppText } from "@/lib/notifications";
 import { extractDateFromText } from "@/lib/extractDateFromText";
 import { extractTimeFromText } from "@/lib/extractTimeFromText";
@@ -216,28 +216,46 @@ async function handleTextMessage(
       : null;
 
     if (date && time) {
-      const lead = extractLeadFromText(text);
-
-      const result = await createAppointment(businessId, {
-        conversation_id: conversationId,
-        client_name: lead.name || null,
-        client_phone: phone,
-        service: lead.service || null,
+      // Soft scheduling-gap rule: this slot may otherwise be bookable, but
+      // if it would leave the doctor a long idle gap next to the day's
+      // other appointments, don't book it yet — offer closer times (or a
+      // different day) first, and let the patient decide.
+      const gapCheck = await checkSchedulingGap(businessId, {
         appointment_date: date,
         appointment_time: time,
         duration_minutes: 60,
-        notes: "Created automatically from WhatsApp",
       });
 
-      if (result.ok) {
-        reply = `Perfect, your appointment is booked for ${date} at ${time}. We'll contact you to confirm.`;
-      } else if (result.status === 409) {
-        reply =
-          "You already have an active appointment. We'll contact you to confirm it.";
+      if (gapCheck.available && gapCheck.gapRuleSatisfied === false) {
+        reply = await generateAiReply(businessId, messages, undefined, null, {
+          requestedDate: date,
+          requestedTime: time,
+          nearbySlots: gapCheck.nearbySlots || [],
+        });
       } else {
-        reply =
-          result.error ||
-          "I couldn't book that slot. Could you choose another time?";
+        const lead = extractLeadFromText(text);
+
+        const result = await createAppointment(businessId, {
+          conversation_id: conversationId,
+          client_name: lead.name || null,
+          client_phone: phone,
+          service: lead.service || null,
+          appointment_date: date,
+          appointment_time: time,
+          duration_minutes: 60,
+          notes: "Created automatically from WhatsApp",
+        });
+
+        if (result.ok) {
+          reply = `Perfect, your appointment is booked for ${date} at ${time}. We'll contact you to confirm.`;
+        } else if (result.status === 409) {
+          reply =
+            "You already have an active appointment. We'll contact you to confirm it.";
+        } else {
+          reply =
+            result.error ||
+            "I couldn't book that slot. Could you choose another time?";
+        }
       }
     } else {
       reply = await generateAiReply(businessId, messages);
