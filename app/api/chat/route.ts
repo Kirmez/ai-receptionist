@@ -9,6 +9,7 @@ import {
   getAvailableSlots,
   checkSchedulingGap,
 } from "@/lib/appointmentService";
+import { matchServiceFromConversation } from "@/lib/matchService";
 import { generateAiReply } from "@/lib/aiReceptionist";
 import { resolveRequestedBusinessId } from "@/lib/getBusinessId";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rateLimit";
@@ -146,6 +147,37 @@ export async function POST(req: NextRequest) {
       latestDateFromConversation &&
       latestTimeFromConversation
     ) {
+      // Never auto-book a service that has multiple zone/variant pricing
+      // options until a specific one has actually been identified in the
+      // conversation — otherwise the deterministic extraction layer would
+      // have to guess, which is exactly what it must never do.
+      const conversationText = messages.map((m) => m.content).join("\n");
+      const serviceMatch = await matchServiceFromConversation(
+        businessId,
+        conversationText,
+      );
+
+      if (serviceMatch.needsVariantSelection) {
+        if (process.env.USE_MOCK_AI === "true") {
+          return NextResponse.json({
+            reply: `${serviceMatch.serviceAwaitingVariant} has a few options: ${serviceMatch.availableVariants.join(", ")}. Which one would you like?`,
+          });
+        }
+
+        const reply = await generateAiReply(
+          businessId,
+          messages,
+          parsed.data.language,
+          null,
+          null,
+          {
+            serviceName: serviceMatch.serviceAwaitingVariant!,
+            availableVariants: serviceMatch.availableVariants,
+          },
+        );
+        return NextResponse.json({ reply });
+      }
+
       // Soft scheduling-gap rule: this slot may otherwise be bookable, but
       // if it would leave the doctor a long idle gap next to the day's
       // other appointments, don't book it yet — offer closer times (or a
@@ -185,7 +217,11 @@ export async function POST(req: NextRequest) {
         conversation_id: conversationId,
         client_name: extractedLead.name || "",
         client_phone: extractedLead.phone,
-        service: extractedLead.service || latestServiceFromConversation || "",
+        service:
+          serviceMatch.resolvedService ||
+          extractedLead.service ||
+          latestServiceFromConversation ||
+          "",
         appointment_date: latestDateFromConversation,
         appointment_time: latestTimeFromConversation,
         duration_minutes: 60,

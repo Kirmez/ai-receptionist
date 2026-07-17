@@ -4,12 +4,20 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useDictionary } from "@/lib/i18n/LocaleContext";
 
+type Variant = {
+  id: string;
+  name: string;
+  price: number;
+  duration_minutes: number | null;
+};
+
 type Service = {
   id: string;
   name: string;
   price: number | null;
   duration_minutes: number | null;
   category: string | null;
+  service_variants: Variant[];
 };
 
 type ServicesManagerProps = {
@@ -79,6 +87,24 @@ export default function ServicesManager({
   const [bulkText, setBulkText] = useState("");
   const [parsedRows, setParsedRows] = useState<ParsedServiceRow[]>([]);
   const [bulkLoading, setBulkLoading] = useState(false);
+
+  // Only one variant add/edit form open at a time, across all services —
+  // matches the existing service edit-in-place convention above.
+  const [addingVariantForServiceId, setAddingVariantForServiceId] = useState<
+    string | null
+  >(null);
+  const [newVariantName, setNewVariantName] = useState("");
+  const [newVariantPrice, setNewVariantPrice] = useState("");
+  const [newVariantDuration, setNewVariantDuration] = useState("");
+  const [variantLoading, setVariantLoading] = useState(false);
+
+  const [editingVariantId, setEditingVariantId] = useState<string | null>(
+    null,
+  );
+  const [editVariantName, setEditVariantName] = useState("");
+  const [editVariantPrice, setEditVariantPrice] = useState("");
+  const [editVariantDuration, setEditVariantDuration] = useState("");
+  const [editVariantLoading, setEditVariantLoading] = useState(false);
 
   async function addService(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -240,6 +266,124 @@ export default function ServicesManager({
     }
   }
 
+  function startAddVariant(serviceId: string) {
+    setAddingVariantForServiceId(serviceId);
+    setNewVariantName("");
+    setNewVariantPrice("");
+    setNewVariantDuration("");
+  }
+
+  function cancelAddVariant() {
+    setAddingVariantForServiceId(null);
+  }
+
+  async function addVariant(serviceId: string) {
+    if (!newVariantName.trim() || !newVariantPrice.trim()) return;
+
+    setVariantLoading(true);
+
+    try {
+      const res = await fetch(`/api/services/${serviceId}/variants`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newVariantName.trim(),
+          price: Number(newVariantPrice),
+          duration_minutes: newVariantDuration.trim()
+            ? Number(newVariantDuration)
+            : null,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        console.error("Create variant failed:", data);
+        throw new Error(data.error || "Could not create variant");
+      }
+
+      setAddingVariantForServiceId(null);
+      router.refresh();
+    } catch (error) {
+      console.error(error);
+      alert(t.services.variantCreateError);
+    } finally {
+      setVariantLoading(false);
+    }
+  }
+
+  function startEditVariant(variant: Variant) {
+    setEditingVariantId(variant.id);
+    setEditVariantName(variant.name);
+    setEditVariantPrice(String(variant.price));
+    setEditVariantDuration(
+      variant.duration_minutes != null ? String(variant.duration_minutes) : "",
+    );
+  }
+
+  function cancelEditVariant() {
+    setEditingVariantId(null);
+  }
+
+  async function saveEditVariant(variantId: string) {
+    if (!editVariantName.trim() || !editVariantPrice.trim()) return;
+
+    setEditVariantLoading(true);
+
+    try {
+      const res = await fetch(`/api/services/variants/${variantId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: editVariantName.trim(),
+          price: Number(editVariantPrice),
+          duration_minutes: editVariantDuration.trim()
+            ? Number(editVariantDuration)
+            : null,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        console.error("Update variant failed:", data);
+        throw new Error(data.error || "Could not update variant");
+      }
+
+      setEditingVariantId(null);
+      router.refresh();
+    } catch (error) {
+      console.error(error);
+      alert(t.services.variantUpdateError);
+    } finally {
+      setEditVariantLoading(false);
+    }
+  }
+
+  async function deleteVariant(variantId: string) {
+    const confirmed = confirm(t.services.confirmDeleteVariant);
+
+    if (!confirmed) return;
+
+    try {
+      const res = await fetch(`/api/services/variants/${variantId}`, {
+        method: "DELETE",
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        console.error("Delete variant failed:", data);
+        throw new Error(data.error || "Could not delete variant");
+      }
+
+      router.refresh();
+    } catch (error) {
+      console.error(error);
+      alert(t.services.variantDeleteError);
+    }
+  }
+
   const validRowCount = parsedRows.filter((row) => row.valid).length;
 
   return (
@@ -294,6 +438,8 @@ export default function ServicesManager({
       <div className="mt-6 space-y-3">
         {services.map((service) => {
           const isEditing = editingServiceId === service.id;
+          const hasVariants = service.service_variants.length > 0;
+          const isAddingVariant = addingVariantForServiceId === service.id;
 
           return (
             <div
@@ -366,14 +512,16 @@ export default function ServicesManager({
                       )}
                     </p>
                     <p className="mt-1 text-sm text-gray-700">
-                      {[
-                        service.price != null ? `€${service.price}` : null,
-                        service.duration_minutes
-                          ? `${service.duration_minutes} min`
-                          : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ") || t.services.noPriceSet}
+                      {hasVariants
+                        ? t.services.priceVariesByZone
+                        : [
+                            service.price != null ? `€${service.price}` : null,
+                            service.duration_minutes
+                              ? `${service.duration_minutes} min`
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ") || t.services.noPriceSet}
                     </p>
                   </div>
 
@@ -394,6 +542,177 @@ export default function ServicesManager({
                       {t.common.delete}
                     </button>
                   </div>
+                </div>
+              )}
+
+              {!isEditing && (
+                <div className="mt-3 space-y-2 border-t border-gray-200 pt-3">
+                  {service.service_variants.map((variant) => {
+                    const isEditingVariant = editingVariantId === variant.id;
+
+                    if (isEditingVariant) {
+                      return (
+                        <div
+                          key={variant.id}
+                          className="grid gap-2 rounded-lg bg-white p-2 sm:grid-cols-3"
+                        >
+                          <input
+                            value={editVariantName}
+                            onChange={(event) =>
+                              setEditVariantName(event.target.value)
+                            }
+                            placeholder={t.services.variantNamePlaceholder}
+                            className="rounded-lg border border-gray-300 px-2 py-1 text-xs outline-none focus:border-black sm:col-span-3"
+                          />
+
+                          <input
+                            value={editVariantPrice}
+                            onChange={(event) =>
+                              setEditVariantPrice(event.target.value)
+                            }
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            placeholder={t.services.pricePlaceholder}
+                            className="rounded-lg border border-gray-300 px-2 py-1 text-xs outline-none focus:border-black"
+                          />
+
+                          <input
+                            value={editVariantDuration}
+                            onChange={(event) =>
+                              setEditVariantDuration(event.target.value)
+                            }
+                            type="number"
+                            min="0"
+                            step="5"
+                            placeholder={t.services.durationPlaceholder}
+                            className="rounded-lg border border-gray-300 px-2 py-1 text-xs outline-none focus:border-black"
+                          />
+
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => saveEditVariant(variant.id)}
+                              disabled={
+                                editVariantLoading || !editVariantName.trim()
+                              }
+                              className="rounded-lg bg-black px-2 py-1 text-xs font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-400"
+                            >
+                              {editVariantLoading
+                                ? t.common.saving
+                                : t.common.save}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={cancelEditVariant}
+                              className="rounded-lg border border-gray-300 bg-white px-2 py-1 text-xs font-medium hover:bg-gray-100"
+                            >
+                              {t.common.cancel}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div
+                        key={variant.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2"
+                      >
+                        <span className="text-sm">
+                          <span className="font-medium">{variant.name}</span>
+                          {": "}€{variant.price}
+                          {variant.duration_minutes
+                            ? ` (${variant.duration_minutes} min)`
+                            : ""}
+                        </span>
+
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => startEditVariant(variant)}
+                            className="rounded-lg border border-gray-300 bg-white px-2 py-1 text-xs font-medium hover:bg-gray-100"
+                          >
+                            {t.common.edit}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteVariant(variant.id)}
+                            className="rounded-lg border border-gray-300 bg-white px-2 py-1 text-xs font-medium hover:bg-gray-100"
+                          >
+                            {t.common.delete}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {isAddingVariant ? (
+                    <div className="grid gap-2 rounded-lg bg-white p-2 sm:grid-cols-3">
+                      <input
+                        value={newVariantName}
+                        onChange={(event) =>
+                          setNewVariantName(event.target.value)
+                        }
+                        placeholder={t.services.variantNamePlaceholder}
+                        className="rounded-lg border border-gray-300 px-2 py-1 text-xs outline-none focus:border-black sm:col-span-3"
+                      />
+
+                      <input
+                        value={newVariantPrice}
+                        onChange={(event) =>
+                          setNewVariantPrice(event.target.value)
+                        }
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder={t.services.pricePlaceholder}
+                        className="rounded-lg border border-gray-300 px-2 py-1 text-xs outline-none focus:border-black"
+                      />
+
+                      <input
+                        value={newVariantDuration}
+                        onChange={(event) =>
+                          setNewVariantDuration(event.target.value)
+                        }
+                        type="number"
+                        min="0"
+                        step="5"
+                        placeholder={t.services.durationPlaceholder}
+                        className="rounded-lg border border-gray-300 px-2 py-1 text-xs outline-none focus:border-black"
+                      />
+
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => addVariant(service.id)}
+                          disabled={
+                            variantLoading ||
+                            !newVariantName.trim() ||
+                            !newVariantPrice.trim()
+                          }
+                          className="rounded-lg bg-black px-2 py-1 text-xs font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-400"
+                        >
+                          {variantLoading ? t.common.adding : t.common.add}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={cancelAddVariant}
+                          className="rounded-lg border border-gray-300 bg-white px-2 py-1 text-xs font-medium hover:bg-gray-100"
+                        >
+                          {t.common.cancel}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => startAddVariant(service.id)}
+                      className="text-xs font-medium text-gray-600 hover:text-black"
+                    >
+                      {t.services.addVariant}
+                    </button>
+                  )}
                 </div>
               )}
             </div>

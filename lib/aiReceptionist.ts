@@ -9,14 +9,37 @@ import type { ChatMessage } from "@/types/chat";
  * and builds the system prompt, then calls OpenAI.
  */
 
+type ServiceVariantRow = {
+  name: string;
+  price: number;
+  duration_minutes: number | null;
+};
+
 type ServiceRow = {
   name: string;
   price: number | null;
   duration_minutes: number | null;
   category: string | null;
+  service_variants?: ServiceVariantRow[] | null;
 };
 
+function formatVariantLine(variant: ServiceVariantRow): string {
+  const detail = variant.duration_minutes
+    ? `€${variant.price} (${variant.duration_minutes} min)`
+    : `€${variant.price}`;
+
+  return `  - ${variant.name}: ${detail}`;
+}
+
 function formatServiceLine(service: ServiceRow): string {
+  if (service.service_variants && service.service_variants.length > 0) {
+    const variantLines = service.service_variants
+      .map(formatVariantLine)
+      .join("\n");
+
+    return `${service.name} — price varies by zone/option:\n${variantLines}`;
+  }
+
   const parts = [service.name];
 
   if (service.price !== null && service.price !== undefined) {
@@ -90,7 +113,9 @@ export async function getBusinessContext(
 
   const { data: services, error: servicesError } = await supabaseAdmin
     .from("services")
-    .select("name, price, duration_minutes, category")
+    .select(
+      "name, price, duration_minutes, category, service_variants(name, price, duration_minutes, created_at)",
+    )
     .eq("business_id", businessId)
     .eq("is_active", true)
     .order("category", { ascending: true })
@@ -100,7 +125,17 @@ export async function getBusinessContext(
     console.error("[aiReceptionist] services load error:", servicesError);
   }
 
-  const servicesText = formatServicesSection(services || []);
+  // Keep each service's variants in the order they were added (entry order
+  // is the most predictable "expected" order for an admin scanning the list).
+  const servicesWithSortedVariants = (services || []).map((service) => ({
+    ...service,
+    service_variants: [...(service.service_variants || [])].sort(
+      (a, b) =>
+        new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+    ),
+  }));
+
+  const servicesText = formatServicesSection(servicesWithSortedVariants);
 
   const { data: faqs, error: faqsError } = await supabaseAdmin
     .from("business_faqs")
@@ -174,6 +209,10 @@ Rules:
   the Services & pricing list above — never the FAQs, and never a number
   you're not certain is in that list.
 - Do not invent services, prices, or durations that aren't listed above.
+- For services with multiple zone/variant options (shown above as "price
+  varies by zone/option" with a list beneath), always ask the patient
+  which specific zone/variant they want BEFORE quoting a price or
+  attempting to book — never guess or average the price across variants.
 - Recommend consultation with a doctor for medical decisions.
 - If asked to compare treatments or which one is "better" or "best for me"
   (e.g. Botox vs filler, Ultherapy vs Potenza vs Exilis), do not pick a
@@ -229,6 +268,21 @@ export type SchedulingGapWarning = {
 };
 
 /**
+ * Surfaced by matchServiceFromConversation() (lib/matchService.ts) when the
+ * conversation mentions a service that has variants, but no specific
+ * variant could be identified in the text yet. Backs the "never guess or
+ * average the price" rule with an actual code-level block: callers that
+ * see this should NOT auto-book (even if a date/time was also given) and
+ * should call generateAiReply with this set instead, so the AI asks for
+ * the missing zone/variant rather than the deterministic extraction layer
+ * silently picking one.
+ */
+export type VariantSelectionNeeded = {
+  serviceName: string;
+  availableVariants: string[];
+};
+
+/**
  * Generate a reply for a conversation transcript.
  *
  * @param fallbackLanguage Never forces a reply language — see the
@@ -244,6 +298,7 @@ export async function generateAiReply(
   fallbackLanguage?: string,
   existingAppointment?: ExistingAppointment | null,
   schedulingGapWarning?: SchedulingGapWarning | null,
+  variantSelectionNeeded?: VariantSelectionNeeded | null,
 ): Promise<string> {
   const instructions = await getBusinessContext(businessId, fallbackLanguage);
 
@@ -258,6 +313,10 @@ export async function generateAiReply(
       : `\nScheduling: the client asked for an appointment on ${schedulingGapWarning.requestedDate} at ${schedulingGapWarning.requestedTime}. Do NOT book that exact time — it would leave the doctor with a long idle gap that day, and this system has NOT booked it. There is no closer same-day slot available to offer instead, so suggest checking a different day for a better-fitting appointment.\n`
     : "";
 
+  const variantInstruction = variantSelectionNeeded
+    ? `\nService variant: the client mentioned "${variantSelectionNeeded.serviceName}", which has multiple zone/variant options with different prices (${variantSelectionNeeded.availableVariants.join(", ")}). This system has NOT booked anything and will NOT until a specific variant is known. Do not quote a price and do not attempt to book. Ask the client which specific option they want, then once they answer, quote the correct price for that exact option and continue normally (they may need to repeat the date/time after answering).\n`
+    : "";
+
   const conversationText = messages
     .map((m) => `${m.role.toUpperCase()}: ${m.content}`)
     .join("\n");
@@ -265,7 +324,10 @@ export async function generateAiReply(
   const response = await openai.responses.create({
     model: "gpt-4.1-mini",
     instructions:
-      instructions + appointmentInstruction + gapWarningInstruction,
+      instructions +
+      appointmentInstruction +
+      gapWarningInstruction +
+      variantInstruction,
     input: conversationText,
   });
 

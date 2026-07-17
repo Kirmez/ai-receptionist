@@ -4,7 +4,11 @@
       "Bash(node -e ' *)",
       "Bash(curl -s -X POST http://localhost:3000/api/chat -H 'Content-Type: application/json' -d '{ *)",
       "Bash(node -e \"let d='';process.stdin.on\\('data',c=>d+=c\\);process.stdin.on\\('end',\\(\\)=>{const j=JSON.parse\\(d\\);console.log\\('REPLY:\\\\n'+j.reply\\)}\\)\")",
-      "Bash(node -e \"console.log\\(require\\('crypto'\\).randomUUID\\(\\)\\)\")"
+      "Bash(node -e \"console.log\\(require\\('crypto'\\).randomUUID\\(\\)\\)\")",
+      "Bash(mkdir -p \"c:/Users/KirMe/Downloads/ai-receptionist-v2/ai-receptionist-master/app/api/services/[id]/variants\" \"c:/Users/KirMe/Downloads/ai-receptionist-v2/ai-receptionist-master/app/api/services/variants/[id]\")"
+    ],
+    "additionalDirectories": [
+      "c:\\Users\\KirMe\\Downloads\\ai-receptionist-v2\\ai-receptionist-master\\app\\api\\services\\[id]"
     ]
   }
 }

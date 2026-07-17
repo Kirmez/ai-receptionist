@@ -48,10 +48,20 @@ export default async function AdminSettingsPage({
 
   const { data: services, error: servicesError } = await supabaseAdmin
     .from("services")
-    .select("id, name, price, duration_minutes, category")
+    .select(
+      "id, name, price, duration_minutes, category, service_variants(id, name, price, duration_minutes, created_at)",
+    )
     .eq("business_id", business.businessId)
     .order("category", { ascending: true })
     .order("name", { ascending: true });
+
+  const servicesWithSortedVariants = (services || []).map((service) => ({
+    ...service,
+    service_variants: [...(service.service_variants || [])].sort(
+      (a, b) =>
+        new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+    ),
+  }));
 
   const { data: workingHours, error: workingHoursError } = await supabaseAdmin
     .from("business_working_hours")
@@ -129,7 +139,10 @@ export default async function AdminSettingsPage({
 
       <AvailableSlotsTester />
 
-      <ServicesManager businessId={businessRow.id} services={services || []} />
+      <ServicesManager
+        businessId={businessRow.id}
+        services={servicesWithSortedVariants}
+      />
 
       <FaqManager businessId={businessRow.id} faqs={faqs || []} />
     </AdminLayout>

@@ -206,6 +206,13 @@ export type Dictionary = {
     importButton: (count: number) => string;
     importing: string;
     importError: string;
+    priceVariesByZone: string;
+    addVariant: string;
+    variantNamePlaceholder: string;
+    confirmDeleteVariant: string;
+    variantCreateError: string;
+    variantUpdateError: string;
+    variantDeleteError: string;
   };
   faqs: {
     heading: string;
@@ -460,6 +467,13 @@ const en: Dictionary = {
     importButton: (count) => `Import ${count} service${count === 1 ? "" : "s"}`,
     importing: "Importing...",
     importError: "Could not import services.",
+    priceVariesByZone: "Price varies by zone/option",
+    addVariant: "+ Add variant",
+    variantNamePlaceholder: "Zone/option name (e.g. Entrecejo)",
+    confirmDeleteVariant: "Delete this variant?",
+    variantCreateError: "Could not create variant.",
+    variantUpdateError: "Could not update variant.",
+    variantDeleteError: "Could not delete variant.",
   },
   faqs: {
     heading: "FAQs",
@@ -722,6 +736,13 @@ const es: Dictionary = {
       `Importar ${count} servicio${count === 1 ? "" : "s"}`,
     importing: "Importando...",
     importError: "No se pudieron importar los servicios.",
+    priceVariesByZone: "El precio varía según la zona/opción",
+    addVariant: "+ Añadir variante",
+    variantNamePlaceholder: "Nombre de la zona/opción (p. ej. Entrecejo)",
+    confirmDeleteVariant: "¿Eliminar esta variante?",
+    variantCreateError: "No se pudo crear la variante.",
+    variantUpdateError: "No se pudo actualizar la variante.",
+    variantDeleteError: "No se pudo eliminar la variante.",
   },
   faqs: {
     heading: "Preguntas frecuentes",
