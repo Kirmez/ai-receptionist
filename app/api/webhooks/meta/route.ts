@@ -8,7 +8,10 @@ import {
 import { resolveBusinessIdByPhoneNumberId } from "@/lib/getBusinessId";
 import { normalizePhone } from "@/lib/normalizePhone";
 import { generateAiReply } from "@/lib/aiReceptionist";
-import { createAppointment, checkSchedulingGap } from "@/lib/appointmentService";
+import {
+  createAppointment,
+  checkSchedulingGapForSlot,
+} from "@/lib/appointmentService";
 import { matchServiceFromConversation } from "@/lib/matchService";
 import { sendWhatsAppText } from "@/lib/notifications";
 import { extractDateFromText } from "@/lib/extractDateFromText";
@@ -190,94 +193,122 @@ async function handleTextMessage(
     .in("status", ["pending", "confirmed"])
     .maybeSingle();
 
+  // Only treat this as fresh booking intent if the latest inbound message
+  // itself mentions a date and/or time — not merely because one was
+  // mentioned earlier in the conversation history.
+  const latestDate = extractDateFromText(text);
+  const latestTime = extractTimeFromText(text);
+  const hasFreshBookingSignal = Boolean(latestDate || latestTime);
+
+  const date = hasFreshBookingSignal
+    ? latestDate ||
+      [...messages].reverse().map((m) => extractDateFromText(m.content)).find(Boolean) ||
+      null
+    : null;
+  const time = hasFreshBookingSignal
+    ? latestTime ||
+      [...messages].reverse().map((m) => extractTimeFromText(m.content)).find(Boolean) ||
+      null
+    : null;
+
+  // Whenever a specific day+time is mentioned, compute the real
+  // scheduling-gap signal up front — regardless of whether there's already
+  // an active appointment or whether we're about to auto-book. Previously
+  // this only ran deep inside the auto-book branch, so a message handled by
+  // any other path (e.g. the client already has an appointment but mentions
+  // a different time) fell through to generateAiReply() with no computed
+  // data, leaving the model to guess the gap math itself — which it did
+  // incorrectly (e.g. approving a 3-hour gap as "no conflict").
+  let schedulingGapWarning: {
+    requestedDate: string;
+    requestedTime: string;
+    nearbySlots: string[];
+  } | null = null;
+
+  if (date && time) {
+    const gapCheck = await checkSchedulingGapForSlot(businessId, {
+      date,
+      time,
+      durationMinutes: 60,
+    });
+
+    if (!gapCheck.ok) {
+      schedulingGapWarning = {
+        requestedDate: date,
+        requestedTime: time,
+        nearbySlots: gapCheck.nearbyAlternatives,
+      };
+    }
+  }
+
   let reply: string;
 
   if (existingAppointment) {
-    reply = await generateAiReply(businessId, messages, undefined, {
-      date: existingAppointment.appointment_date,
-      time: existingAppointment.appointment_time,
-    });
-  } else {
-    // Only treat this as fresh booking intent if the latest inbound message
-    // itself mentions a date and/or time — not merely because one was
-    // mentioned earlier in the conversation history.
-    const latestDate = extractDateFromText(text);
-    const latestTime = extractTimeFromText(text);
-    const hasFreshBookingSignal = Boolean(latestDate || latestTime);
+    reply = await generateAiReply(
+      businessId,
+      messages,
+      undefined,
+      {
+        date: existingAppointment.appointment_date,
+        time: existingAppointment.appointment_time,
+      },
+      schedulingGapWarning,
+    );
+  } else if (date && time) {
+    // Never auto-book a service that has multiple zone/variant pricing
+    // options until a specific one has actually been identified in the
+    // conversation — otherwise the deterministic extraction layer would
+    // have to guess, which is exactly what it must never do.
+    const conversationText = messages.map((m) => m.content).join("\n");
+    const serviceMatch = await matchServiceFromConversation(
+      businessId,
+      conversationText,
+    );
 
-    const date = hasFreshBookingSignal
-      ? latestDate ||
-        [...messages].reverse().map((m) => extractDateFromText(m.content)).find(Boolean) ||
-        null
-      : null;
-    const time = hasFreshBookingSignal
-      ? latestTime ||
-        [...messages].reverse().map((m) => extractTimeFromText(m.content)).find(Boolean) ||
-        null
-      : null;
-
-    if (date && time) {
-      // Never auto-book a service that has multiple zone/variant pricing
-      // options until a specific one has actually been identified in the
-      // conversation — otherwise the deterministic extraction layer would
-      // have to guess, which is exactly what it must never do.
-      const conversationText = messages.map((m) => m.content).join("\n");
-      const serviceMatch = await matchServiceFromConversation(
+    if (serviceMatch.needsVariantSelection) {
+      reply = await generateAiReply(businessId, messages, undefined, null, null, {
+        serviceName: serviceMatch.serviceAwaitingVariant!,
+        availableVariants: serviceMatch.availableVariants,
+      });
+    } else if (schedulingGapWarning) {
+      // Soft scheduling-gap rule: this slot may otherwise be bookable, but
+      // if it would leave the doctor a long idle gap next to the day's
+      // other appointments, don't book it yet — offer closer times (or a
+      // different day) first, and let the patient decide.
+      reply = await generateAiReply(
         businessId,
-        conversationText,
+        messages,
+        undefined,
+        null,
+        schedulingGapWarning,
       );
-
-      if (serviceMatch.needsVariantSelection) {
-        reply = await generateAiReply(businessId, messages, undefined, null, null, {
-          serviceName: serviceMatch.serviceAwaitingVariant!,
-          availableVariants: serviceMatch.availableVariants,
-        });
-      } else {
-        // Soft scheduling-gap rule: this slot may otherwise be bookable, but
-        // if it would leave the doctor a long idle gap next to the day's
-        // other appointments, don't book it yet — offer closer times (or a
-        // different day) first, and let the patient decide.
-        const gapCheck = await checkSchedulingGap(businessId, {
-          appointment_date: date,
-          appointment_time: time,
-          duration_minutes: 60,
-        });
-
-        if (gapCheck.available && gapCheck.gapRuleSatisfied === false) {
-          reply = await generateAiReply(businessId, messages, undefined, null, {
-            requestedDate: date,
-            requestedTime: time,
-            nearbySlots: gapCheck.nearbySlots || [],
-          });
-        } else {
-          const lead = extractLeadFromText(text);
-
-          const result = await createAppointment(businessId, {
-            conversation_id: conversationId,
-            client_name: lead.name || null,
-            client_phone: phone,
-            service: serviceMatch.resolvedService || lead.service || null,
-            appointment_date: date,
-            appointment_time: time,
-            duration_minutes: 60,
-            notes: "Created automatically from WhatsApp",
-          });
-
-          if (result.ok) {
-            reply = `Perfect, your appointment is booked for ${date} at ${time}. We'll contact you to confirm.`;
-          } else if (result.status === 409) {
-            reply =
-              "You already have an active appointment. We'll contact you to confirm it.";
-          } else {
-            reply =
-              result.error ||
-              "I couldn't book that slot. Could you choose another time?";
-          }
-        }
-      }
     } else {
-      reply = await generateAiReply(businessId, messages);
+      const lead = extractLeadFromText(text);
+
+      const result = await createAppointment(businessId, {
+        conversation_id: conversationId,
+        client_name: lead.name || null,
+        client_phone: phone,
+        service: serviceMatch.resolvedService || lead.service || null,
+        appointment_date: date,
+        appointment_time: time,
+        duration_minutes: 60,
+        notes: "Created automatically from WhatsApp",
+      });
+
+      if (result.ok) {
+        reply = `Perfect, your appointment is booked for ${date} at ${time}. We'll contact you to confirm.`;
+      } else if (result.status === 409) {
+        reply =
+          "You already have an active appointment. We'll contact you to confirm it.";
+      } else {
+        reply =
+          result.error ||
+          "I couldn't book that slot. Could you choose another time?";
+      }
     }
+  } else {
+    reply = await generateAiReply(businessId, messages);
   }
 
   // 6) Persist + send the assistant reply.

@@ -7,7 +7,7 @@ import { extractLeadFromText } from "@/lib/extractLead";
 import {
   createAppointment,
   getAvailableSlots,
-  checkSchedulingGap,
+  checkSchedulingGapForSlot,
 } from "@/lib/appointmentService";
 import { matchServiceFromConversation } from "@/lib/matchService";
 import { generateAiReply } from "@/lib/aiReceptionist";
@@ -139,6 +139,37 @@ export async function POST(req: NextRequest) {
     const latestServiceFromConversation = detectService(messages);
     const extractedLead = extractLeadFromText(lastUserMessage);
 
+    // Whenever a specific day+time is mentioned ANYWHERE in the
+    // conversation, compute the real scheduling-gap signal up front — not
+    // only once we're ready to auto-book. Previously this only ran inside
+    // the auto-book gate below, so a message that mentioned a time without
+    // also giving a phone number (or without a conversation_id yet) fell
+    // straight through to generateAiReply() with no computed data at all,
+    // leaving the model to guess the gap math itself — which it did
+    // incorrectly (e.g. approving a 3-hour gap as "no conflict"). Computing
+    // it here means every reply path below gets the real answer.
+    let schedulingGapWarning: {
+      requestedDate: string;
+      requestedTime: string;
+      nearbySlots: string[];
+    } | null = null;
+
+    if (latestDateFromConversation && latestTimeFromConversation) {
+      const gapCheck = await checkSchedulingGapForSlot(businessId, {
+        date: latestDateFromConversation,
+        time: latestTimeFromConversation,
+        durationMinutes: 60,
+      });
+
+      if (!gapCheck.ok) {
+        schedulingGapWarning = {
+          requestedDate: latestDateFromConversation,
+          requestedTime: latestTimeFromConversation,
+          nearbySlots: gapCheck.nearbyAlternatives,
+        };
+      }
+    }
+
     // Auto-book once we have conversation + phone + date + time.
     if (
       !existingAppointment &&
@@ -182,20 +213,12 @@ export async function POST(req: NextRequest) {
       // if it would leave the doctor a long idle gap next to the day's
       // other appointments, don't book it yet — offer closer times (or a
       // different day) first, and let the patient decide.
-      const gapCheck = await checkSchedulingGap(businessId, {
-        appointment_date: latestDateFromConversation,
-        appointment_time: latestTimeFromConversation,
-        duration_minutes: 60,
-      });
-
-      if (gapCheck.available && gapCheck.gapRuleSatisfied === false) {
-        const nearbySlots = gapCheck.nearbySlots || [];
-
+      if (schedulingGapWarning) {
         if (process.env.USE_MOCK_AI === "true") {
           return NextResponse.json({
-            reply: nearbySlots.length
-              ? `That time would leave a big gap in the schedule on ${latestDateFromConversation}. Closer times that day: ${nearbySlots.join(", ")}. Would any of those work?`
-              : `That time would leave a big gap in the schedule on ${latestDateFromConversation}, and there's no closer slot that day. Would you like to try a different day?`,
+            reply: schedulingGapWarning.nearbySlots.length
+              ? `That time would leave a big gap in the schedule on ${schedulingGapWarning.requestedDate}. Closer times that day: ${schedulingGapWarning.nearbySlots.join(", ")}. Would any of those work?`
+              : `That time would leave a big gap in the schedule on ${schedulingGapWarning.requestedDate}, and there's no closer slot that day. Would you like to try a different day?`,
           });
         }
 
@@ -204,11 +227,7 @@ export async function POST(req: NextRequest) {
           messages,
           parsed.data.language,
           null,
-          {
-            requestedDate: latestDateFromConversation,
-            requestedTime: latestTimeFromConversation,
-            nearbySlots,
-          },
+          schedulingGapWarning,
         );
         return NextResponse.json({ reply });
       }
@@ -250,6 +269,13 @@ export async function POST(req: NextRequest) {
 
     // Deterministic replies for local dev / demos without spending on OpenAI.
     if (process.env.USE_MOCK_AI === "true") {
+      if (schedulingGapWarning) {
+        return NextResponse.json({
+          reply: schedulingGapWarning.nearbySlots.length
+            ? `That time would leave a big gap in the schedule on ${schedulingGapWarning.requestedDate}. Closer times that day: ${schedulingGapWarning.nearbySlots.join(", ")}. Would any of those work?`
+            : `That time would leave a big gap in the schedule on ${schedulingGapWarning.requestedDate}, and there's no closer slot that day. Would you like to try a different day?`,
+        });
+      }
       if (requestedTime && latestDateFromConversation) {
         return NextResponse.json({
           reply: `Great. I have ${latestDateFromConversation} at ${requestedTime}. Please send your name and phone number so I can create the appointment.`,
@@ -289,6 +315,7 @@ export async function POST(req: NextRequest) {
             time: existingAppointment.appointment_time,
           }
         : null,
+      schedulingGapWarning,
     );
     return NextResponse.json({ reply });
   } catch (error) {

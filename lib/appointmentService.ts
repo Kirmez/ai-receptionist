@@ -83,6 +83,48 @@ export async function checkSchedulingGap(
   });
 }
 
+export type GapCheckResult =
+  | { ok: true }
+  | { ok: false; nearbyAlternatives: string[] };
+
+/**
+ * Deterministic gap check, callable on its own: given a requested
+ * day/time, finds the nearest existing same-day appointment (before or
+ * after) and reports whether booking here would leave a gap larger than
+ * MAX_GAP_MINUTES (90) next to it. This is the real computation backing
+ * the "avoid big gaps" rule — callers (chat route, WhatsApp webhook)
+ * must feed its result into generateAiReply() rather than let the model
+ * estimate the gap itself from the system prompt alone.
+ *
+ * A hard problem with the slot itself (outside working hours, already
+ * double-booked, business closed that day) is a different concern and is
+ * reported as `ok: true` here — that's not a "big gap," it's not
+ * bookable at all, and callers already handle that via createAppointment
+ * failing separately. This function only ever says `ok: false` when the
+ * slot IS genuinely free but sits more than 90 minutes from the nearest
+ * appointment that day.
+ */
+export async function checkSchedulingGapForSlot(
+  businessId: string,
+  params: {
+    date: string; // YYYY-MM-DD
+    time: string; // HH:mm
+    durationMinutes?: number;
+  },
+): Promise<GapCheckResult> {
+  const result = await checkSchedulingGap(businessId, {
+    appointment_date: params.date,
+    appointment_time: params.time,
+    duration_minutes: params.durationMinutes,
+  });
+
+  if (result.available && result.gapRuleSatisfied === false) {
+    return { ok: false, nearbyAlternatives: result.nearbySlots || [] };
+  }
+
+  return { ok: true };
+}
+
 export async function createAppointment(
   businessId: string,
   input: CreateAppointmentInput,
