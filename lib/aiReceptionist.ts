@@ -1,6 +1,7 @@
 import { openai } from "@/lib/openai";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { formatWorkingHoursSummary } from "@/lib/formatWorkingHours";
+import { establishConversationLanguage } from "@/lib/detectLanguage";
 import type { ChatMessage } from "@/types/chat";
 
 /**
@@ -78,6 +79,10 @@ const LANGUAGE_NAMES: Record<string, string> = {
   es: "Spanish",
   en: "English",
   ru: "Russian",
+  fr: "French",
+  de: "German",
+  it: "Italian",
+  pt: "Portuguese",
 };
 
 function languageName(code: string): string {
@@ -85,15 +90,19 @@ function languageName(code: string): string {
 }
 
 /**
- * @param fallbackLanguage Only used when the user's latest message doesn't
- * give the model enough to detect a language from (see the "Language" rule
- * below) — never forces a language over what the user is actually writing
- * in. Callers pass their best fallback signal: the widget's explicit
- * es/en toggle for website chat, or nothing for WhatsApp (business's own
- * default_language, loaded below, covers that case).
+ * @param messages Full conversation transcript — used to deterministically
+ * resolve the language to reply in (see establishConversationLanguage in
+ * lib/detectLanguage.ts) rather than leaving per-turn language detection to
+ * the model's own judgment.
+ * @param fallbackLanguage Only used when NO message anywhere in the
+ * conversation gives a confident language signal — i.e. genuinely the first
+ * message of a brand new conversation. Callers pass their best hint: the
+ * widget's explicit es/en toggle for website chat, or nothing for WhatsApp
+ * (business's own default_language, loaded below, covers that case).
  */
 export async function getBusinessContext(
   businessId: string,
+  messages: ChatMessage[],
   fallbackLanguage?: string,
 ): Promise<string> {
   const { data: business, error: businessError } = await supabaseAdmin
@@ -109,7 +118,11 @@ export async function getBusinessContext(
 
   const effectiveFallback =
     fallbackLanguage || business.default_language || "es";
-  const fallbackLanguageName = languageName(effectiveFallback);
+  const resolvedLanguage = establishConversationLanguage(
+    messages,
+    effectiveFallback,
+  );
+  const resolvedLanguageName = languageName(resolvedLanguage);
 
   const { data: services, error: servicesError } = await supabaseAdmin
     .from("services")
@@ -173,7 +186,6 @@ Business:
 - Email: ${business.email || "-"}
 - Website: ${business.website || "-"}
 - Opening hours: ${openingHoursSummary}
-- Default language: ${business.default_language || "es"}
 
 Services & pricing (this is the source of truth for cost/duration questions):
 ${servicesText}
@@ -181,20 +193,19 @@ ${servicesText}
 FAQs (hours, parking, policies, and other non-pricing questions):
 ${faqText || "No FAQs available."}
 
-Language (critical — read carefully):
-- Always reply in the same language the user's most recent message is
-  written in. Detect it directly from that message — any language it's
-  written in (Spanish, English, Russian, French, German, etc.), not just
-  the business's default language.
-- Switch languages immediately if the user switches — don't keep replying
-  in whatever language earlier messages were in once the user changes.
-- Only fall back to ${fallbackLanguageName} when you genuinely cannot
-  detect a language from the latest message — this is normally just the
-  very first message in a new conversation, or a message that's only a
-  greeting, a phone number, an emoji, or otherwise has no real language
-  content. If it happens later in an established conversation, stay in
-  whichever language you were already using rather than reverting to
-  ${fallbackLanguageName}.
+Language (already determined for you — do not re-detect it yourself):
+- Reply in ${resolvedLanguageName} for this entire message. This was
+  already resolved deterministically from the whole conversation so far
+  (including any explicit request to switch language, like "speak in
+  English" or "habla en inglés"), not just the latest message.
+- Use ${resolvedLanguageName} even if the client's latest message alone is
+  short, ambiguous, or has no language content of its own (e.g. just a
+  name, phone number, "yes", or an emoji) — that's expected and already
+  accounted for, it does not mean you should fall back to any other
+  language.
+- Do not switch languages on your own judgment based on the latest message.
+  If the client actually switches language, the system will detect it and
+  update this instruction on their next message.
 
 Rules:
 - Be friendly, professional, and concise.
@@ -300,7 +311,11 @@ export async function generateAiReply(
   schedulingGapWarning?: SchedulingGapWarning | null,
   variantSelectionNeeded?: VariantSelectionNeeded | null,
 ): Promise<string> {
-  const instructions = await getBusinessContext(businessId, fallbackLanguage);
+  const instructions = await getBusinessContext(
+    businessId,
+    messages,
+    fallbackLanguage,
+  );
 
   const appointmentInstruction =
     existingAppointment?.date && existingAppointment?.time
