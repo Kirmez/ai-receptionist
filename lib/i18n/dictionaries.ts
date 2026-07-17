@@ -225,6 +225,18 @@ export type Dictionary = {
     updateError: string;
     deleteError: string;
   };
+  closedDates: {
+    heading: string;
+    description: string;
+    reasonPlaceholder: string;
+    addClosedDate: string;
+    empty: string;
+    confirmDelete: string;
+    createError: string;
+    deleteError: string;
+    pastDateError: string;
+    duplicateError: string;
+  };
   instagram: {
     heading: string;
     description: string;
@@ -485,6 +497,19 @@ const en: Dictionary = {
     createError: "Could not create FAQ.",
     updateError: "Could not update FAQ.",
     deleteError: "Could not delete FAQ.",
+  },
+  closedDates: {
+    heading: "Closed dates",
+    description:
+      "Mark specific days as closed (holidays, vacation, etc.) on top of your regular weekly hours. The AI will never book an appointment on these days.",
+    reasonPlaceholder: "Reason (optional), e.g. Christmas",
+    addClosedDate: "Add closed date",
+    empty: "No upcoming closed dates.",
+    confirmDelete: "Remove this closed date?",
+    createError: "Could not add closed date.",
+    deleteError: "Could not remove closed date.",
+    pastDateError: "Please choose a date in the future.",
+    duplicateError: "This date is already marked as closed.",
   },
   instagram: {
     heading: "Instagram",
@@ -754,6 +779,19 @@ const es: Dictionary = {
     createError: "No se pudo crear la pregunta.",
     updateError: "No se pudo actualizar la pregunta.",
     deleteError: "No se pudo eliminar la pregunta.",
+  },
+  closedDates: {
+    heading: "Días cerrados",
+    description:
+      "Marca días concretos como cerrados (festivos, vacaciones, etc.) además de tu horario semanal habitual. La IA nunca reservará una cita en estos días.",
+    reasonPlaceholder: "Motivo (opcional), ej. Navidad",
+    addClosedDate: "Añadir día cerrado",
+    empty: "No hay próximos días cerrados.",
+    confirmDelete: "¿Eliminar este día cerrado?",
+    createError: "No se pudo añadir el día cerrado.",
+    deleteError: "No se pudo eliminar el día cerrado.",
+    pastDateError: "Por favor elige una fecha futura.",
+    duplicateError: "Esta fecha ya está marcada como cerrada.",
   },
   instagram: {
     heading: "Instagram",

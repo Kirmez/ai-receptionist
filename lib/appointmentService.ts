@@ -83,6 +83,87 @@ export async function checkSchedulingGap(
   });
 }
 
+export type ClosedDateInfo = {
+  closed: boolean;
+  reason: string | null;
+};
+
+/**
+ * Standalone check for whether a given calendar date is marked as an
+ * exceptional closed date (business_closed_dates) — independent of the
+ * regular weekly schedule. checkAppointmentAvailability() also checks this
+ * internally (so createAppointment() always blocks it defense-in-depth),
+ * but callers need this on its own to react BEFORE attempting a booking:
+ * a closed day should get a "we're closed, here's another date" reply
+ * rather than falling through to a generic booking failure.
+ */
+export async function checkClosedDate(
+  businessId: string,
+  date: string, // YYYY-MM-DD
+): Promise<ClosedDateInfo> {
+  const { data, error } = await supabaseAdmin
+    .from("business_closed_dates")
+    .select("reason")
+    .eq("business_id", businessId)
+    .eq("closed_date", date)
+    .maybeSingle();
+
+  if (error) {
+    console.error("[appointmentService] closed date lookup error:", error);
+    return { closed: false, reason: null };
+  }
+
+  return { closed: Boolean(data), reason: data?.reason ?? null };
+}
+
+/**
+ * Finds the next open calendar date after `fromDate` — open by the
+ * regular weekly schedule (business_working_hours.is_open) AND not itself
+ * marked as an exceptional closed date. Used to proactively suggest an
+ * alternative day when the requested one is closed, instead of just
+ * telling the client "not available." Pure calendar-date arithmetic
+ * anchored at UTC midnight throughout, so it's not affected by the
+ * server's own local timezone.
+ */
+export async function findNextAvailableDate(
+  businessId: string,
+  fromDate: string, // YYYY-MM-DD
+  maxDaysAhead = 14,
+): Promise<string | null> {
+  const [workingHoursResult, closedDatesResult] = await Promise.all([
+    supabaseAdmin
+      .from("business_working_hours")
+      .select("weekday, is_open")
+      .eq("business_id", businessId),
+    supabaseAdmin
+      .from("business_closed_dates")
+      .select("closed_date")
+      .eq("business_id", businessId),
+  ]);
+
+  const openWeekdays = new Set(
+    (workingHoursResult.data || [])
+      .filter((row) => row.is_open)
+      .map((row) => row.weekday),
+  );
+  const closedDates = new Set(
+    (closedDatesResult.data || []).map((row) => row.closed_date),
+  );
+
+  const cursor = new Date(`${fromDate}T00:00:00Z`);
+
+  for (let i = 1; i <= maxDaysAhead; i++) {
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+    const candidateDate = cursor.toISOString().slice(0, 10);
+
+    if (openWeekdays.has(cursor.getUTCDay()) && !closedDates.has(candidateDate)) {
+      return candidateDate;
+    }
+  }
+
+  return null;
+}
+
 export type GapCheckResult =
   | { ok: true }
   | { ok: false; nearbyAlternatives: string[] };

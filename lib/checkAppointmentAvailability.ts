@@ -11,6 +11,16 @@ export type AvailabilityResult = {
   available: boolean;
   error: string | null;
   /**
+   * True when `available: false` was caused by an exceptional closed date
+   * (business_closed_dates), as opposed to being outside working hours or
+   * conflicting with another appointment. Lets callers tell those apart —
+   * a closed date warrants a "we're closed that day, here's another date"
+   * reply rather than a generic "not available" one.
+   */
+  closedDate?: boolean;
+  /** The reason given for the closed date, if any (e.g. "Christmas"). */
+  closedReason?: string | null;
+  /**
    * Soft scheduling-gap signal — only meaningful when `available` is true.
    * True if this would be the day's first appointment (nothing to pack
    * against yet) or if the slot sits within MAX_GAP_MINUTES of an existing
@@ -86,6 +96,37 @@ export async function checkAppointmentAvailability({
   const businessTimezone = business.timezone || "Europe/Madrid";
   const zonedStartDate = toZonedTime(startDate, businessTimezone);
   const appointmentWeekday = zonedStartDate.getDay();
+  const requestedDateKey = dateKey(zonedStartDate);
+
+  // Exceptional closed dates (holidays, vacation, etc.) override the
+  // regular weekly schedule entirely — check this before anything else,
+  // the whole day is unavailable regardless of working hours or gaps.
+  const { data: closedDateRow, error: closedDateError } = await supabaseAdmin
+    .from("business_closed_dates")
+    .select("reason")
+    .eq("business_id", businessId)
+    .eq("closed_date", requestedDateKey)
+    .maybeSingle();
+
+  if (closedDateError) {
+    console.error("Closed date lookup error:", closedDateError);
+
+    return {
+      available: false,
+      error: "Could not check closed dates",
+    };
+  }
+
+  if (closedDateRow) {
+    return {
+      available: false,
+      error: closedDateRow.reason
+        ? `Business is closed on this day (${closedDateRow.reason})`
+        : "Business is closed on this day",
+      closedDate: true,
+      closedReason: closedDateRow.reason,
+    };
+  }
 
   const { data: workingHours, error: workingHoursError } = await supabaseAdmin
     .from("business_working_hours")
@@ -174,8 +215,6 @@ export async function checkAppointmentAvailability({
   }
 
   // --- Scheduling-gap rule (soft — see MAX_GAP_MINUTES doc above) --------
-  const requestedDateKey = dateKey(zonedStartDate);
-
   const dayAppointments = (appointments || [])
     .map((appointment) => {
       const zonedExistingStart = toZonedTime(

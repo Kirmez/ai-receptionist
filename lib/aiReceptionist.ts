@@ -279,6 +279,21 @@ export type SchedulingGapWarning = {
 };
 
 /**
+ * Surfaced by checkClosedDate() (lib/appointmentService.ts) when the
+ * requested date is marked as an exceptional closed date (holiday,
+ * vacation, etc.) — independent of the regular weekly schedule. The whole
+ * day is unavailable, not just a specific time. Passing this in tells the
+ * AI to explain the closure (with reason, if any) and proactively offer
+ * suggestedDate instead of just saying "not available."
+ */
+export type ClosedDateWarning = {
+  requestedDate: string;
+  reason: string | null;
+  /** Next open calendar date found by findNextAvailableDate(), if any. */
+  suggestedDate: string | null;
+};
+
+/**
  * Surfaced by matchServiceFromConversation() (lib/matchService.ts) when the
  * conversation mentions a service that has variants, but no specific
  * variant could be identified in the text yet. Backs the "never guess or
@@ -310,6 +325,7 @@ export async function generateAiReply(
   existingAppointment?: ExistingAppointment | null,
   schedulingGapWarning?: SchedulingGapWarning | null,
   variantSelectionNeeded?: VariantSelectionNeeded | null,
+  closedDateWarning?: ClosedDateWarning | null,
 ): Promise<string> {
   const instructions = await getBusinessContext(
     businessId,
@@ -332,6 +348,10 @@ export async function generateAiReply(
     ? `\nService variant: the client mentioned "${variantSelectionNeeded.serviceName}", which has multiple zone/variant options with different prices (${variantSelectionNeeded.availableVariants.join(", ")}). This system has NOT booked anything and will NOT until a specific variant is known. Do not quote a price and do not attempt to book. Ask the client which specific option they want, then once they answer, quote the correct price for that exact option and continue normally (they may need to repeat the date/time after answering).\n`
     : "";
 
+  const closedDateInstruction = closedDateWarning
+    ? `\nClosed date: the client asked about ${closedDateWarning.requestedDate}, but the business is closed that entire day${closedDateWarning.reason ? ` (${closedDateWarning.reason})` : ""} — this is an exceptional closed date, separate from the regular weekly schedule. This system has NOT booked anything for that date and cannot; it is not available at any time that day. Clearly tell the client the business is closed that day${closedDateWarning.reason ? `, mentioning the reason (${closedDateWarning.reason})` : ""}, then proactively suggest ${closedDateWarning.suggestedDate ? `the next available day instead: ${closedDateWarning.suggestedDate}` : "that they pick a different day, since no nearby open day could be found automatically"}. Ask if that works for them instead of just saying it's unavailable.\n`
+    : "";
+
   const conversationText = messages
     .map((m) => `${m.role.toUpperCase()}: ${m.content}`)
     .join("\n");
@@ -341,6 +361,7 @@ export async function generateAiReply(
     instructions:
       instructions +
       appointmentInstruction +
+      closedDateInstruction +
       gapWarningInstruction +
       variantInstruction,
     input: conversationText,

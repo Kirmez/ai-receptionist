@@ -5,6 +5,7 @@ import BusinessSettingsForm from "@/components/BusinessSettingsForm";
 import FaqManager from "@/components/FaqManager";
 import ServicesManager from "@/components/ServicesManager";
 import WorkingHoursManager from "@/components/WorkingHoursManager";
+import ClosedDatesManager from "@/components/ClosedDatesManager";
 import AvailableSlotsTester from "@/components/AvailableSlotsTester";
 import InstagramConnectionCard from "@/components/InstagramConnectionCard";
 import AdminLogoutButton from "@/components/AdminLogoutButton";
@@ -69,12 +70,21 @@ export default async function AdminSettingsPage({
     .eq("business_id", business.businessId)
     .order("weekday", { ascending: true });
 
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const { data: closedDates, error: closedDatesError } = await supabaseAdmin
+    .from("business_closed_dates")
+    .select("id, closed_date, reason")
+    .eq("business_id", business.businessId)
+    .gte("closed_date", todayIso)
+    .order("closed_date", { ascending: true });
+
   if (
     businessError ||
     !businessRow ||
     faqsError ||
     servicesError ||
-    workingHoursError
+    workingHoursError ||
+    closedDatesError
   ) {
     return (
       <AdminLayout
@@ -135,6 +145,11 @@ export default async function AdminSettingsPage({
       <WorkingHoursManager
         businessId={businessRow.id}
         workingHours={workingHours || []}
+      />
+
+      <ClosedDatesManager
+        businessId={businessRow.id}
+        closedDates={closedDates || []}
       />
 
       <AvailableSlotsTester />

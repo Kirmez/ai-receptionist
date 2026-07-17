@@ -11,6 +11,8 @@ import { generateAiReply } from "@/lib/aiReceptionist";
 import {
   createAppointment,
   checkSchedulingGapForSlot,
+  checkClosedDate,
+  findNextAvailableDate,
 } from "@/lib/appointmentService";
 import { matchServiceFromConversation } from "@/lib/matchService";
 import { sendWhatsAppText } from "@/lib/notifications";
@@ -225,7 +227,31 @@ async function handleTextMessage(
     nearbySlots: string[];
   } | null = null;
 
-  if (date && time) {
+  // Exceptional closed dates (holidays, vacation, etc.) override the
+  // regular weekly schedule entirely — check this whenever a date is
+  // mentioned, regardless of whether a time was also given, since the
+  // whole day is unavailable either way.
+  let closedDateWarning: {
+    requestedDate: string;
+    reason: string | null;
+    suggestedDate: string | null;
+  } | null = null;
+
+  if (date) {
+    const closedCheck = await checkClosedDate(businessId, date);
+
+    if (closedCheck.closed) {
+      const suggestedDate = await findNextAvailableDate(businessId, date);
+
+      closedDateWarning = {
+        requestedDate: date,
+        reason: closedCheck.reason,
+        suggestedDate,
+      };
+    }
+  }
+
+  if (!closedDateWarning && date && time) {
     const gapCheck = await checkSchedulingGapForSlot(businessId, {
       date,
       time,
@@ -253,6 +279,18 @@ async function handleTextMessage(
         time: existingAppointment.appointment_time,
       },
       schedulingGapWarning,
+      null,
+      closedDateWarning,
+    );
+  } else if (closedDateWarning) {
+    reply = await generateAiReply(
+      businessId,
+      messages,
+      undefined,
+      null,
+      null,
+      null,
+      closedDateWarning,
     );
   } else if (date && time) {
     // Never auto-book a service that has multiple zone/variant pricing
@@ -308,7 +346,15 @@ async function handleTextMessage(
       }
     }
   } else {
-    reply = await generateAiReply(businessId, messages);
+    reply = await generateAiReply(
+      businessId,
+      messages,
+      undefined,
+      null,
+      null,
+      null,
+      closedDateWarning,
+    );
   }
 
   // 6) Persist + send the assistant reply.

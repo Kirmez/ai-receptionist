@@ -8,6 +8,8 @@ import {
   createAppointment,
   getAvailableSlots,
   checkSchedulingGapForSlot,
+  checkClosedDate,
+  findNextAvailableDate,
 } from "@/lib/appointmentService";
 import { matchServiceFromConversation } from "@/lib/matchService";
 import { generateAiReply } from "@/lib/aiReceptionist";
@@ -154,7 +156,41 @@ export async function POST(req: NextRequest) {
       nearbySlots: string[];
     } | null = null;
 
-    if (latestDateFromConversation && latestTimeFromConversation) {
+    // Exceptional closed dates (holidays, vacation, etc.) override the
+    // regular weekly schedule entirely — check this whenever a date is
+    // mentioned, regardless of whether a time was also given, since the
+    // whole day is unavailable either way.
+    let closedDateWarning: {
+      requestedDate: string;
+      reason: string | null;
+      suggestedDate: string | null;
+    } | null = null;
+
+    if (latestDateFromConversation) {
+      const closedCheck = await checkClosedDate(
+        businessId,
+        latestDateFromConversation,
+      );
+
+      if (closedCheck.closed) {
+        const suggestedDate = await findNextAvailableDate(
+          businessId,
+          latestDateFromConversation,
+        );
+
+        closedDateWarning = {
+          requestedDate: latestDateFromConversation,
+          reason: closedCheck.reason,
+          suggestedDate,
+        };
+      }
+    }
+
+    if (
+      !closedDateWarning &&
+      latestDateFromConversation &&
+      latestTimeFromConversation
+    ) {
       const gapCheck = await checkSchedulingGapForSlot(businessId, {
         date: latestDateFromConversation,
         time: latestTimeFromConversation,
@@ -178,6 +214,30 @@ export async function POST(req: NextRequest) {
       latestDateFromConversation &&
       latestTimeFromConversation
     ) {
+      // Closed date takes priority over everything else below — if the
+      // whole day is unavailable, there's no point checking variants or
+      // gap math for a slot that can never be booked.
+      if (closedDateWarning) {
+        if (process.env.USE_MOCK_AI === "true") {
+          return NextResponse.json({
+            reply: closedDateWarning.reason
+              ? `We're closed on ${closedDateWarning.requestedDate} (${closedDateWarning.reason}).${closedDateWarning.suggestedDate ? ` Would ${closedDateWarning.suggestedDate} work instead?` : " Could you choose another day?"}`
+              : `We're closed on ${closedDateWarning.requestedDate}.${closedDateWarning.suggestedDate ? ` Would ${closedDateWarning.suggestedDate} work instead?` : " Could you choose another day?"}`,
+          });
+        }
+
+        const reply = await generateAiReply(
+          businessId,
+          messages,
+          parsed.data.language,
+          null,
+          null,
+          null,
+          closedDateWarning,
+        );
+        return NextResponse.json({ reply });
+      }
+
       // Never auto-book a service that has multiple zone/variant pricing
       // options until a specific one has actually been identified in the
       // conversation — otherwise the deterministic extraction layer would
@@ -269,6 +329,13 @@ export async function POST(req: NextRequest) {
 
     // Deterministic replies for local dev / demos without spending on OpenAI.
     if (process.env.USE_MOCK_AI === "true") {
+      if (closedDateWarning) {
+        return NextResponse.json({
+          reply: closedDateWarning.reason
+            ? `We're closed on ${closedDateWarning.requestedDate} (${closedDateWarning.reason}).${closedDateWarning.suggestedDate ? ` Would ${closedDateWarning.suggestedDate} work instead?` : " Could you choose another day?"}`
+            : `We're closed on ${closedDateWarning.requestedDate}.${closedDateWarning.suggestedDate ? ` Would ${closedDateWarning.suggestedDate} work instead?` : " Could you choose another day?"}`,
+        });
+      }
       if (schedulingGapWarning) {
         return NextResponse.json({
           reply: schedulingGapWarning.nearbySlots.length
@@ -316,6 +383,8 @@ export async function POST(req: NextRequest) {
           }
         : null,
       schedulingGapWarning,
+      null,
+      closedDateWarning,
     );
     return NextResponse.json({ reply });
   } catch (error) {
