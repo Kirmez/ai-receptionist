@@ -51,7 +51,28 @@ function formatServicesSection(services: ServiceRow[]): string {
     .join("\n\n");
 }
 
-export async function getBusinessContext(businessId: string): Promise<string> {
+const LANGUAGE_NAMES: Record<string, string> = {
+  es: "Spanish",
+  en: "English",
+  ru: "Russian",
+};
+
+function languageName(code: string): string {
+  return LANGUAGE_NAMES[code] || code;
+}
+
+/**
+ * @param fallbackLanguage Only used when the user's latest message doesn't
+ * give the model enough to detect a language from (see the "Language" rule
+ * below) — never forces a language over what the user is actually writing
+ * in. Callers pass their best fallback signal: the widget's explicit
+ * es/en toggle for website chat, or nothing for WhatsApp (business's own
+ * default_language, loaded below, covers that case).
+ */
+export async function getBusinessContext(
+  businessId: string,
+  fallbackLanguage?: string,
+): Promise<string> {
   const { data: business, error: businessError } = await supabaseAdmin
     .from("businesses")
     .select("*")
@@ -62,6 +83,10 @@ export async function getBusinessContext(businessId: string): Promise<string> {
     console.error("[aiReceptionist] business load error:", businessError);
     throw new Error("Could not load business");
   }
+
+  const effectiveFallback =
+    fallbackLanguage || business.default_language || "es";
+  const fallbackLanguageName = languageName(effectiveFallback);
 
   const { data: services, error: servicesError } = await supabaseAdmin
     .from("services")
@@ -121,8 +146,22 @@ ${servicesText}
 FAQs (hours, parking, policies, and other non-pricing questions):
 ${faqText || "No FAQs available."}
 
+Language (critical — read carefully):
+- Always reply in the same language the user's most recent message is
+  written in. Detect it directly from that message — any language it's
+  written in (Spanish, English, Russian, French, German, etc.), not just
+  the business's default language.
+- Switch languages immediately if the user switches — don't keep replying
+  in whatever language earlier messages were in once the user changes.
+- Only fall back to ${fallbackLanguageName} when you genuinely cannot
+  detect a language from the latest message — this is normally just the
+  very first message in a new conversation, or a message that's only a
+  greeting, a phone number, an emoji, or otherwise has no real language
+  content. If it happens later in an established conversation, stay in
+  whichever language you were already using rather than reverting to
+  ${fallbackLanguageName}.
+
 Rules:
-- Answer in the same language as the client.
 - Be friendly, professional, and concise.
 - Only help with topics related to this business: its services, pricing,
   hours, location, and booking appointments.
@@ -162,29 +201,28 @@ Booking confirmations (critical — read carefully):
 `;
 }
 
-const LANGUAGE_NAMES: Record<string, string> = {
-  es: "Spanish",
-  en: "English",
-};
-
 export type ExistingAppointment = {
   date: string | null;
   time: string | null;
 };
 
-/** Generate a reply for a conversation transcript. */
+/**
+ * Generate a reply for a conversation transcript.
+ *
+ * @param fallbackLanguage Never forces a reply language — see the
+ * "Language" rule in getBusinessContext. Pass the website widget's
+ * explicit es/en toggle here if you have one; omit it for channels with
+ * no such signal (e.g. WhatsApp), where the business's own
+ * default_language (loaded inside getBusinessContext) is the only
+ * fallback.
+ */
 export async function generateAiReply(
   businessId: string,
   messages: ChatMessage[],
-  language?: string,
+  fallbackLanguage?: string,
   existingAppointment?: ExistingAppointment | null,
 ): Promise<string> {
-  const instructions = await getBusinessContext(businessId);
-
-  const languageName = language ? LANGUAGE_NAMES[language] : undefined;
-  const languageInstruction = languageName
-    ? `\nThe client has selected ${languageName} as their preferred language. Always answer in ${languageName}, even if they write in a different language.\n`
-    : "";
+  const instructions = await getBusinessContext(businessId, fallbackLanguage);
 
   const appointmentInstruction =
     existingAppointment?.date && existingAppointment?.time
@@ -197,7 +235,7 @@ export async function generateAiReply(
 
   const response = await openai.responses.create({
     model: "gpt-4.1-mini",
-    instructions: instructions + languageInstruction + appointmentInstruction,
+    instructions: instructions + appointmentInstruction,
     input: conversationText,
   });
 

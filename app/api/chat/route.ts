@@ -21,7 +21,10 @@ const ChatRequestSchema = z.object({
   ),
   conversation_id: z.string().uuid().optional(),
   business_id: z.string().uuid().optional(),
-  language: z.enum(["es", "en"]).optional(),
+  // A fallback hint only (e.g. the widget's language toggle) — never forces
+  // a reply language, see generateAiReply/getBusinessContext. Not limited to
+  // es/en: any short language-code-ish string is accepted.
+  language: z.string().min(2).max(10).optional(),
 });
 
 function detectService(messages: ChatMessage[]): string {

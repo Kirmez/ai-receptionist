@@ -171,12 +171,10 @@ async function handleTextMessage(
 
   const messages = (history || []) as ChatMessage[];
 
-  const { data: business } = await supabaseAdmin
-    .from("businesses")
-    .select("default_language")
-    .eq("id", businessId)
-    .maybeSingle();
-  const language = business?.default_language ?? undefined;
+  // No per-message language signal on WhatsApp (unlike the website widget's
+  // toggle) — generateAiReply/getBusinessContext already fall back to the
+  // business's own default_language when it can't detect one, so nothing
+  // needs to be fetched or passed here.
 
   // 5) Never re-attempt booking once this conversation already has an active
   // appointment — otherwise every later message (even "Hi") re-triggers a
@@ -194,7 +192,7 @@ async function handleTextMessage(
   let reply: string;
 
   if (existingAppointment) {
-    reply = await generateAiReply(businessId, messages, language, {
+    reply = await generateAiReply(businessId, messages, undefined, {
       date: existingAppointment.appointment_date,
       time: existingAppointment.appointment_time,
     });
@@ -242,7 +240,7 @@ async function handleTextMessage(
           "I couldn't book that slot. Could you choose another time?";
       }
     } else {
-      reply = await generateAiReply(businessId, messages, language);
+      reply = await generateAiReply(businessId, messages);
     }
   }
 
