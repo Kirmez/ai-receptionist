@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import AdminLayout from "@/components/AdminLayout";
+import SettingsAccordionSection from "@/components/SettingsAccordionSection";
 import BusinessSettingsForm from "@/components/BusinessSettingsForm";
 import FaqManager from "@/components/FaqManager";
 import ServicesManager from "@/components/ServicesManager";
@@ -12,6 +13,7 @@ import AdminLogoutButton from "@/components/AdminLogoutButton";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 import { getDictionary, type Dictionary } from "@/lib/i18n/dictionaries";
+import { formatWorkingHoursSummary } from "@/lib/formatWorkingHours";
 
 export const dynamic = "force-dynamic";
 
@@ -134,32 +136,77 @@ export default async function AdminSettingsPage({
         </div>
       </div>
 
-      <InstagramConnectionCard
-        connected={Boolean(businessRow.instagram_account_id)}
-        username={businessRow.instagram_username}
-        statusMessage={instagramStatus}
-      />
+      <SettingsAccordionSection
+        title={t.businessForm.heading}
+        subtitle={
+          businessRow.location
+            ? `${businessRow.name} — ${businessRow.location}`
+            : businessRow.name
+        }
+        defaultOpen>
+        <BusinessSettingsForm business={businessRow} />
+      </SettingsAccordionSection>
 
-      <BusinessSettingsForm business={businessRow} />
+      <SettingsAccordionSection
+        title={t.workingHours.heading}
+        subtitle={formatWorkingHoursSummary(workingHours || [])}>
+        <WorkingHoursManager
+          businessId={businessRow.id}
+          workingHours={workingHours || []}
+        />
+      </SettingsAccordionSection>
 
-      <WorkingHoursManager
-        businessId={businessRow.id}
-        workingHours={workingHours || []}
-      />
+      <SettingsAccordionSection
+        title={t.closedDates.heading}
+        subtitle={
+          closedDates?.length
+            ? t.closedDates.upcomingCount(closedDates.length)
+            : null
+        }>
+        <ClosedDatesManager
+          businessId={businessRow.id}
+          closedDates={closedDates || []}
+        />
+      </SettingsAccordionSection>
 
-      <ClosedDatesManager
-        businessId={businessRow.id}
-        closedDates={closedDates || []}
-      />
+      <SettingsAccordionSection title={t.availableSlots.heading}>
+        <AvailableSlotsTester />
+      </SettingsAccordionSection>
 
-      <AvailableSlotsTester />
+      <SettingsAccordionSection
+        title={t.services.heading}
+        subtitle={
+          servicesWithSortedVariants.length
+            ? t.services.count(servicesWithSortedVariants.length)
+            : null
+        }>
+        <ServicesManager
+          businessId={businessRow.id}
+          services={servicesWithSortedVariants}
+        />
+      </SettingsAccordionSection>
 
-      <ServicesManager
-        businessId={businessRow.id}
-        services={servicesWithSortedVariants}
-      />
+      <SettingsAccordionSection
+        title={t.faqs.heading}
+        subtitle={faqs?.length ? t.faqs.count(faqs.length) : null}>
+        <FaqManager businessId={businessRow.id} faqs={faqs || []} />
+      </SettingsAccordionSection>
 
-      <FaqManager businessId={businessRow.id} faqs={faqs || []} />
+      <SettingsAccordionSection
+        title={t.instagram.heading}
+        subtitle={
+          businessRow.instagram_account_id
+            ? t.instagram.connectedAs(
+                businessRow.instagram_username || "instagram_account",
+              )
+            : null
+        }>
+        <InstagramConnectionCard
+          connected={Boolean(businessRow.instagram_account_id)}
+          username={businessRow.instagram_username}
+          statusMessage={instagramStatus}
+        />
+      </SettingsAccordionSection>
     </AdminLayout>
   );
 }

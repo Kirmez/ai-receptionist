@@ -47,10 +47,8 @@ export default function AvailableSlotsTester() {
   }
 
   return (
-    <section className="mt-8 max-w-3xl rounded-2xl border border-gray-200 bg-white p-6">
-      <h2 className="text-xl font-bold">{t.availableSlots.heading}</h2>
-
-      <div className="mt-5 grid gap-3 md:grid-cols-[1fr_160px_160px]">
+    <div>
+      <div className="grid gap-3 md:grid-cols-[1fr_160px_160px]">
         <input
           type="date"
           value={date}
@@ -94,6 +92,6 @@ export default function AvailableSlotsTester() {
           ))}
         </div>
       )}
-    </section>
+    </div>
   );
 }

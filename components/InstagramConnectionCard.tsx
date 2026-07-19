@@ -51,9 +51,8 @@ export default function InstagramConnectionCard({
   }
 
   return (
-    <div className="max-w-2xl rounded-2xl border border-gray-200 bg-white p-6">
-      <h2 className="text-lg font-semibold">{t.instagram.heading}</h2>
-      <p className="mt-1 text-sm text-gray-600">{t.instagram.description}</p>
+    <div>
+      <p className="text-sm text-gray-600">{t.instagram.description}</p>
 
       {statusMessage && (
         <p

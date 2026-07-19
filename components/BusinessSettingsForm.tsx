@@ -87,9 +87,7 @@ export default function BusinessSettingsForm({
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="max-w-2xl rounded-2xl border border-gray-200 bg-white p-6">
+    <form onSubmit={handleSubmit}>
       <div className="grid gap-4">
         <input
           value={name}

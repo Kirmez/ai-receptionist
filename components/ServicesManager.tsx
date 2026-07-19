@@ -387,11 +387,10 @@ export default function ServicesManager({
   const validRowCount = parsedRows.filter((row) => row.valid).length;
 
   return (
-    <section className="mt-8 max-w-3xl rounded-2xl border border-gray-200 bg-white p-6">
-      <h2 className="text-xl font-bold">{t.services.heading}</h2>
-      <p className="mt-1 text-sm text-gray-500">{t.services.description}</p>
+    <div>
+      <p className="text-sm text-gray-500">{t.services.description}</p>
 
-      <form onSubmit={addService} className="mt-5 grid gap-3 sm:grid-cols-2">
+      <form onSubmit={addService} className="mt-4 grid gap-3 sm:grid-cols-2">
         <input
           value={name}
           onChange={(event) => setName(event.target.value)}
@@ -813,6 +812,6 @@ export default function ServicesManager({
           </div>
         )}
       </div>
-    </section>
+    </div>
   );
 }

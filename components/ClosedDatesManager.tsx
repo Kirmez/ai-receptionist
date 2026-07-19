@@ -112,13 +112,12 @@ export default function ClosedDatesManager({
   }
 
   return (
-    <section className="mt-8 max-w-3xl rounded-2xl border border-gray-200 bg-white p-6">
-      <h2 className="text-xl font-bold">{t.closedDates.heading}</h2>
-      <p className="mt-1 text-sm text-gray-600">{t.closedDates.description}</p>
+    <div>
+      <p className="text-sm text-gray-600">{t.closedDates.description}</p>
 
       <form
         onSubmit={addClosedDate}
-        className="mt-5 grid gap-3 sm:grid-cols-[160px_1fr_auto]"
+        className="mt-4 grid gap-3 sm:grid-cols-[160px_1fr_auto]"
       >
         <input
           type="date"
@@ -171,6 +170,6 @@ export default function ClosedDatesManager({
           <p className="text-sm text-gray-500">{t.closedDates.empty}</p>
         )}
       </div>
-    </section>
+    </div>
   );
 }

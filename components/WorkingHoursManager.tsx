@@ -102,10 +102,8 @@ export default function WorkingHoursManager({
   }
 
   return (
-    <section className="mt-8 max-w-3xl rounded-2xl border border-gray-200 bg-white p-6">
-      <h2 className="text-xl font-bold">{t.workingHours.heading}</h2>
-
-      <div className="mt-5 space-y-3">
+    <div>
+      <div className="space-y-3">
         {rows.map((row) => {
           const day = DAY_ORDER.find((item) => item.value === row.weekday);
 
@@ -161,6 +159,6 @@ export default function WorkingHoursManager({
       >
         {loading ? t.common.saving : t.workingHours.save}
       </button>
-    </section>
+    </div>
   );
 }

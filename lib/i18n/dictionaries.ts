@@ -145,6 +145,7 @@ export type Dictionary = {
     dashboardLanguage: string;
   };
   businessForm: {
+    heading: string;
     namePlaceholder: string;
     locationPlaceholder: string;
     phonePlaceholder: string;
@@ -187,6 +188,7 @@ export type Dictionary = {
   services: {
     heading: string;
     description: string;
+    count: (count: number) => string;
     namePlaceholder: string;
     pricePlaceholder: string;
     durationPlaceholder: string;
@@ -216,6 +218,7 @@ export type Dictionary = {
   };
   faqs: {
     heading: string;
+    count: (count: number) => string;
     questionPlaceholder: string;
     answerPlaceholder: string;
     addFaq: string;
@@ -228,6 +231,7 @@ export type Dictionary = {
   closedDates: {
     heading: string;
     description: string;
+    upcomingCount: (count: number) => string;
     reasonPlaceholder: string;
     addClosedDate: string;
     empty: string;
@@ -413,6 +417,7 @@ const en: Dictionary = {
     dashboardLanguage: "Dashboard language",
   },
   businessForm: {
+    heading: "Business info",
     namePlaceholder: "Business name",
     locationPlaceholder: "Location",
     phonePlaceholder: "Phone",
@@ -458,6 +463,7 @@ const en: Dictionary = {
     heading: "Services & pricing",
     description:
       "The AI receptionist quotes prices and durations from this list — keep it up to date instead of relying on FAQ text.",
+    count: (count) => `${count} service${count === 1 ? "" : "s"}`,
     namePlaceholder: "Service name",
     pricePlaceholder: "Price (e.g. 200)",
     durationPlaceholder: "Duration (minutes)",
@@ -489,6 +495,7 @@ const en: Dictionary = {
   },
   faqs: {
     heading: "FAQs",
+    count: (count) => `${count} FAQ${count === 1 ? "" : "s"}`,
     questionPlaceholder: "Question",
     answerPlaceholder: "Answer",
     addFaq: "Add FAQ",
@@ -502,6 +509,7 @@ const en: Dictionary = {
     heading: "Closed dates",
     description:
       "Mark specific days as closed (holidays, vacation, etc.) on top of your regular weekly hours. The AI will never book an appointment on these days.",
+    upcomingCount: (count) => `${count} upcoming`,
     reasonPlaceholder: "Reason (optional), e.g. Christmas",
     addClosedDate: "Add closed date",
     empty: "No upcoming closed dates.",
@@ -694,6 +702,7 @@ const es: Dictionary = {
     dashboardLanguage: "Idioma del panel",
   },
   businessForm: {
+    heading: "Información del negocio",
     namePlaceholder: "Nombre del negocio",
     locationPlaceholder: "Ubicación",
     phonePlaceholder: "Teléfono",
@@ -739,6 +748,7 @@ const es: Dictionary = {
     heading: "Servicios y precios",
     description:
       "La IA receptionist cotiza precios y duraciones a partir de esta lista — mantenla actualizada en vez de depender del texto de las FAQ.",
+    count: (count) => `${count} servicio${count === 1 ? "" : "s"}`,
     namePlaceholder: "Nombre del servicio",
     pricePlaceholder: "Precio (p. ej. 200)",
     durationPlaceholder: "Duración (minutos)",
@@ -771,6 +781,7 @@ const es: Dictionary = {
   },
   faqs: {
     heading: "Preguntas frecuentes",
+    count: (count) => `${count} pregunta${count === 1 ? "" : "s"}`,
     questionPlaceholder: "Pregunta",
     answerPlaceholder: "Respuesta",
     addFaq: "Añadir pregunta",
@@ -784,6 +795,7 @@ const es: Dictionary = {
     heading: "Días cerrados",
     description:
       "Marca días concretos como cerrados (festivos, vacaciones, etc.) además de tu horario semanal habitual. La IA nunca reservará una cita en estos días.",
+    upcomingCount: (count) => `${count} próximos`,
     reasonPlaceholder: "Motivo (opcional), ej. Navidad",
     addClosedDate: "Añadir día cerrado",
     empty: "No hay próximos días cerrados.",

@@ -136,10 +136,8 @@ export default function FaqManager({ businessId, faqs }: FaqManagerProps) {
   }
 
   return (
-    <section className="mt-8 max-w-3xl rounded-2xl border border-gray-200 bg-white p-6">
-      <h2 className="text-xl font-bold">{t.faqs.heading}</h2>
-
-      <form onSubmit={addFaq} className="mt-5 grid gap-3">
+    <div>
+      <form onSubmit={addFaq} className="grid gap-3">
         <input
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
@@ -243,6 +241,6 @@ export default function FaqManager({ businessId, faqs }: FaqManagerProps) {
 
         {!faqs.length && <p className="text-sm text-gray-500">{t.faqs.empty}</p>}
       </div>
-    </section>
+    </div>
   );
 }
