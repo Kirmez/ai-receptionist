@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 const LEGAL_FIELDS = [
-  { label: "Titular", value: "Vadim Ziablov" },
+  { label: "Titular", value: "Ziablov Vadim" },
   { label: "NIF/DNI", value: "Z2810522L" },
   {
     label: "Domicilio",
