@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rateLimit";
 
 const MessageSchema = z.object({
   role: z.enum(["user", "assistant"]),
-  content: z.string().min(1),
+  content: z.string().min(1).max(4000),
   visitor_id: z.string().uuid(),
 });
 
@@ -76,6 +77,13 @@ export async function GET(req: NextRequest, context: RouteContext) {
 export async function POST(req: NextRequest, context: RouteContext) {
   try {
     const { id } = await context.params;
+
+    const rl = await checkRateLimit(
+      `conversation-messages:${id}:${getClientIp(req)}`,
+      30,
+      60,
+    );
+    if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
 
     const body = await req.json();
     const parsed = MessageSchema.safeParse(body);

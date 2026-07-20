@@ -19,13 +19,29 @@ import { z } from "zod";
 
 export const runtime = "nodejs";
 
+// Recent context is all that matters for booking/FAQ replies — capping
+// what's actually processed (not just what's accepted, see
+// ChatRequestSchema below) bounds per-request memory and OpenAI prompt size
+// regardless of how long the client's accumulated history has grown.
+const MAX_HISTORY_MESSAGES = 60;
+
 const ChatRequestSchema = z.object({
-  messages: z.array(
-    z.object({
-      role: z.enum(["user", "assistant"]),
-      content: z.string().min(1),
-    }),
-  ),
+  // Bounded defensively: the widget resends the whole accumulated history on
+  // every request, and this is a public, unauthenticated endpoint — without
+  // a cap here a single request can force an arbitrarily large payload into
+  // memory and into the OpenAI prompt. 500 is a sanity ceiling that rejects
+  // only clearly-abusive payloads (real conversations never get remotely
+  // this long); MAX_HISTORY_MESSAGES below then trims to just the recent
+  // context for actual processing, so a long-but-genuine conversation still
+  // works rather than erroring out once it crosses some smaller limit.
+  messages: z
+    .array(
+      z.object({
+        role: z.enum(["user", "assistant"]),
+        content: z.string().min(1).max(4000),
+      }),
+    )
+    .max(500),
   conversation_id: z.string().uuid().optional(),
   business_id: z.string().uuid().optional(),
   // A fallback hint only (e.g. the widget's language toggle) — never forces
@@ -72,7 +88,13 @@ export async function POST(req: NextRequest) {
       60,
     );
     if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
-    const messages = parsed.data.messages as ChatMessage[];
+
+    // Only the recent context actually matters for booking/FAQ replies —
+    // trimming here (rather than only rejecting oversized payloads above)
+    // keeps a long-but-genuine conversation working instead of erroring out.
+    const messages = (parsed.data.messages as ChatMessage[]).slice(
+      -MAX_HISTORY_MESSAGES,
+    );
     const conversationId = parsed.data.conversation_id;
 
     if (conversationId) {

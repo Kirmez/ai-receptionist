@@ -9,12 +9,12 @@ export const runtime = "nodejs";
 
 const LeadSchema = z.object({
   business_id: z.string().uuid().optional(),
-  name: z.string().optional(),
-  phone: z.string().min(1),
-  email: z.string().email().optional().or(z.literal("")),
-  service: z.string().optional(),
-  preferred_date: z.string().optional(),
-  message: z.string().optional(),
+  name: z.string().max(200).optional(),
+  phone: z.string().min(1).max(40),
+  email: z.string().max(200).email().optional().or(z.literal("")),
+  service: z.string().max(200).optional(),
+  preferred_date: z.string().max(200).optional(),
+  message: z.string().max(4000).optional(),
 });
 
 export async function POST(req: NextRequest) {

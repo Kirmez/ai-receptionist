@@ -8,7 +8,11 @@ export const runtime = "nodejs";
 
 const ConversationSchema = z.object({
   business_id: z.string().uuid().optional(),
-  visitor_id: z.string().min(1),
+  // The widget always generates a real UUID (crypto.randomUUID()) — using
+  // .uuid() here (matching the sibling messages route) also caps the size
+  // of what this public, rate-limited endpoint accepts, instead of just
+  // requiring non-empty.
+  visitor_id: z.string().uuid(),
   channel: z.enum(["website", "whatsapp", "instagram"]).default("website"),
 });
 

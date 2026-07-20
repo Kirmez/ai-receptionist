@@ -7,12 +7,12 @@ import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rateLimit";
 export const runtime = "nodejs";
 
 const DemoRequestSchema = z.object({
-  name: z.string().trim().min(1),
-  clinic: z.string().trim().min(1),
-  email: z.string().trim().email(),
-  phone: z.string().trim().min(1),
-  objective: z.string().trim().optional(),
-  contactMethod: z.string().trim().min(1),
+  name: z.string().trim().min(1).max(200),
+  clinic: z.string().trim().min(1).max(200),
+  email: z.string().trim().max(200).email(),
+  phone: z.string().trim().min(1).max(40),
+  objective: z.string().trim().max(2000).optional(),
+  contactMethod: z.string().trim().min(1).max(200),
 });
 
 export async function POST(req: NextRequest) {

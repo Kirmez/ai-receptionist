@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { extractLeadFromText } from "@/lib/extractLead";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rateLimit";
+
+const MAX_TEXT_LENGTH = 4000;
 
 export async function POST(req: NextRequest) {
   try {
+    const rl = await checkRateLimit(`extract-lead:${getClientIp(req)}`, 20, 60);
+    if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
+
     const body = await req.json();
-    const text = String(body.text || "");
+    const text = String(body.text || "").slice(0, MAX_TEXT_LENGTH);
 
     if (!text.trim()) {
       return NextResponse.json(

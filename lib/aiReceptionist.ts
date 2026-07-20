@@ -365,6 +365,10 @@ export async function generateAiReply(
       gapWarningInstruction +
       variantInstruction,
     input: conversationText,
+    // A receptionist reply is always short prose — capping output bounds
+    // both OpenAI cost and the size of the response held in memory/returned
+    // to the client if a request ever manages to provoke a runaway reply.
+    max_output_tokens: 600,
   });
 
   return response.output_text;
