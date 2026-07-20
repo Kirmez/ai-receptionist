@@ -20,12 +20,54 @@ type Bucket = { count: number; resetAt: number };
 
 const store = new Map<string, Bucket>();
 
-// Opportunistic cleanup so the Map doesn't grow unbounded.
-function sweep(now: number) {
-  if (store.size < 5000) return;
+// A hard, unconditional ceiling on the in-memory store. Cleanup below only
+// ever removes EXPIRED entries — a burst of many distinct identifiers that
+// are all still within their window (many unique IPs hitting a public
+// endpoint at once) has no natural expiry to sweep yet, so without this the
+// map has no real upper bound. If cleanup can't keep up, evict the oldest
+// entries outright (Maps preserve insertion order) rather than let memory
+// grow further — worst case a few callers get an extra request or two
+// before their window "resets" early, which is far better than unbounded
+// growth.
+const HARD_CAP = 20_000;
+
+function sweepExpired(now: number) {
   for (const [key, bucket] of store) {
     if (bucket.resetAt <= now) store.delete(key);
   }
+}
+
+function enforceHardCap() {
+  if (store.size <= HARD_CAP) return;
+
+  const excess = store.size - HARD_CAP;
+  const keys = store.keys();
+
+  for (let i = 0; i < excess; i++) {
+    const next = keys.next();
+    if (next.done) break;
+    store.delete(next.value);
+  }
+}
+
+// Periodic sweep, independent of traffic volume or store size. This is the
+// primary cleanup mechanism: a slow trickle of one-time visitors (each
+// creating exactly one Map entry that's never touched again) would
+// otherwise accumulate indefinitely, since nothing else would ever trigger
+// a cleanup pass below the (much larger) HARD_CAP. Safe on a persistent
+// Node server (Render); on serverless it's a harmless no-op if the process
+// suspends between ticks, since the opportunistic sweep below and the hard
+// cap still apply on every call regardless.
+const SWEEP_INTERVAL_MS = 60_000;
+
+if (typeof setInterval !== "undefined") {
+  const timer = setInterval(() => sweepExpired(Date.now()), SWEEP_INTERVAL_MS);
+  timer.unref?.();
+}
+
+/** Exposed only for tests/diagnostics — not used by any rate-limit logic. */
+export function getInMemoryRateLimitStoreSize(): number {
+  return store.size;
 }
 
 export type RateLimitResult = {
@@ -40,12 +82,16 @@ function checkRateLimitInMemory(
   windowSeconds: number,
 ): RateLimitResult {
   const now = Date.now();
-  sweep(now);
+
+  // Cheap opportunistic backstop for bursts between interval ticks — only
+  // does the full scan once there's actually something worth sweeping for.
+  if (store.size >= 5000) sweepExpired(now);
 
   const bucket = store.get(identifier);
 
   if (!bucket || bucket.resetAt <= now) {
     store.set(identifier, { count: 1, resetAt: now + windowSeconds * 1000 });
+    enforceHardCap();
     return { ok: true, remaining: limit - 1, retryAfterSeconds: 0 };
   }
 

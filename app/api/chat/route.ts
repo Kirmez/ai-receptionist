@@ -98,10 +98,14 @@ export async function POST(req: NextRequest) {
     const conversationId = parsed.data.conversation_id;
 
     if (conversationId) {
+      // Scoped by business_id too, not just id — conversation_id is
+      // client-supplied, and without this a request could reference
+      // another business's conversation and read its ai_enabled flag.
       const { data: conversation } = await supabaseAdmin
         .from("conversations")
         .select("ai_enabled")
         .eq("id", conversationId)
+        .eq("business_id", businessId)
         .maybeSingle();
 
       if (conversation && conversation.ai_enabled === false) {
@@ -127,10 +131,14 @@ export async function POST(req: NextRequest) {
     } | null = null;
 
     if (conversationId) {
+      // Same reasoning as the ai_enabled lookup above — conversation_id is
+      // client-supplied, so this must also be scoped by business_id or a
+      // request could read another business's appointment date/time.
       const { data } = await supabaseAdmin
         .from("appointments")
         .select("appointment_date, appointment_time")
         .eq("conversation_id", conversationId)
+        .eq("business_id", businessId)
         .in("status", ["pending", "confirmed"])
         .maybeSingle();
 

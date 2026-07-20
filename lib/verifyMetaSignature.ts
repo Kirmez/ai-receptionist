@@ -44,10 +44,14 @@ export function verifyMetaWebhookChallenge(
   challenge: string | null,
   verifyToken = process.env.META_WEBHOOK_VERIFY_TOKEN,
 ): string | null {
-  if (mode === "subscribe" && token && verifyToken && token === verifyToken) {
-    return challenge;
-  }
-  return null;
+  if (mode !== "subscribe" || !token || !verifyToken) return null;
+
+  const tokenBuf = Buffer.from(token);
+  const verifyTokenBuf = Buffer.from(verifyToken);
+  if (tokenBuf.length !== verifyTokenBuf.length) return null;
+  if (!timingSafeEqual(tokenBuf, verifyTokenBuf)) return null;
+
+  return challenge;
 }
 
 /**

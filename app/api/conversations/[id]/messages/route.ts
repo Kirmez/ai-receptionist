@@ -28,10 +28,17 @@ export async function GET(req: NextRequest, context: RouteContext) {
       );
     }
 
+    // Scoped by visitor_id, not just id — id alone is a guessable-format
+    // UUID with no other ownership check on this public endpoint. Without
+    // this, anyone who obtained a conversation_id (e.g. from a referrer
+    // header, browser history, or a shared link) could read that
+    // conversation's full message transcript regardless of who it belongs
+    // to. The sibling POST handler below already enforces this correctly.
     const { data: conversation, error: conversationError } = await supabaseAdmin
       .from("conversations")
       .select("id")
       .eq("id", id)
+      .eq("visitor_id", visitorId)
       .maybeSingle();
 
     if (conversationError) {
@@ -53,7 +60,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
     const { data: messages, error } = await supabaseAdmin
       .from("conversation_messages")
       .select("id, role, content, created_at")
-      .eq("conversation_id", id)
+      .eq("conversation_id", conversation.id)
       .order("created_at", { ascending: true });
 
     if (error) {

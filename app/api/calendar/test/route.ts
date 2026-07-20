@@ -1,20 +1,23 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { calendar, getCalendarId } from "@/lib/googleCalendar";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { getDefaultBusinessId } from "@/lib/getBusinessId";
+import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   try {
-    const businessId =
-      req.nextUrl.searchParams.get("business_id") || getDefaultBusinessId();
+    const business = await getCurrentBusiness();
 
-    const { data: business, error: businessError } = await supabaseAdmin
+    if (!business) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { data: businessRow, error: businessError } = await supabaseAdmin
       .from("businesses")
       .select("google_calendar_id")
-      .eq("id", businessId)
+      .eq("id", business.businessId)
       .single();
 
-    if (businessError || !business) {
+    if (businessError || !businessRow) {
       return NextResponse.json(
         { success: false, error: "Business not found" },
         { status: 404 },
@@ -22,7 +25,7 @@ export async function GET(req: NextRequest) {
     }
 
     const response = await calendar.calendars.get({
-      calendarId: getCalendarId(business),
+      calendarId: getCalendarId(businessRow),
     });
 
     return NextResponse.json({

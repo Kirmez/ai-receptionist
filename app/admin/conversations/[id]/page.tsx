@@ -49,11 +49,17 @@ export default async function ConversationDetailPage({ params }: PageProps) {
     .eq("business_id", business.businessId)
     .single();
 
-  const { data: messages, error: messagesError } = await supabaseAdmin
-    .from("conversation_messages")
-    .select("id, role, content, created_at")
-    .eq("conversation_id", id)
-    .order("created_at", { ascending: true });
+  // Only fetch messages once ownership of the conversation is confirmed —
+  // `id` is a URL param, so querying by it alone (before knowing the
+  // conversation actually belongs to this business) would fetch another
+  // tenant's message content into memory even though it's discarded below.
+  const { data: messages, error: messagesError } = conversation
+    ? await supabaseAdmin
+        .from("conversation_messages")
+        .select("id, role, content, created_at")
+        .eq("conversation_id", conversation.id)
+        .order("created_at", { ascending: true })
+    : { data: null, error: null };
 
   if (conversationError || !conversation || messagesError) {
     return (

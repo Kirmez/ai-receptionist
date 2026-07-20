@@ -240,14 +240,40 @@ export async function createAppointment(
     }
   }
 
-  const { data: existingLead } = await supabaseAdmin
-    .from("leads")
-    .select("id")
-    .eq("business_id", businessId)
-    .eq("phone", normalizedPhone)
-    .maybeSingle();
+  // A caller-supplied lead_id must belong to this business — otherwise a
+  // request for business A could link an appointment to business B's lead
+  // (whose data — name, phone, message — would then be reachable through
+  // this appointment's own joins, e.g. app/admin/appointments/page.tsx's
+  // `leads (source)` select). conversation_id is already validated the
+  // same way above; lead_id previously wasn't.
+  let resolvedLeadId: string | null = null;
 
-  const resolvedLeadId = input.lead_id || existingLead?.id || null;
+  if (input.lead_id) {
+    const { data: leadRow, error: leadLookupError } = await supabaseAdmin
+      .from("leads")
+      .select("id")
+      .eq("id", input.lead_id)
+      .eq("business_id", businessId)
+      .maybeSingle();
+
+    if (leadLookupError) {
+      return { ok: false, status: 500, error: "Could not validate lead" };
+    }
+    if (!leadRow) {
+      return { ok: false, status: 400, error: "Invalid lead" };
+    }
+
+    resolvedLeadId = leadRow.id;
+  } else {
+    const { data: existingLead } = await supabaseAdmin
+      .from("leads")
+      .select("id")
+      .eq("business_id", businessId)
+      .eq("phone", normalizedPhone)
+      .maybeSingle();
+
+    resolvedLeadId = existingLead?.id ?? null;
+  }
 
   let resolvedConversationId = input.conversation_id ?? null;
 

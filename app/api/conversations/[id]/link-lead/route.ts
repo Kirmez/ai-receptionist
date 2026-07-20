@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rateLimit";
 
 const LinkLeadSchema = z.object({
   lead_id: z.string().uuid(),
@@ -16,6 +17,10 @@ type RouteContext = {
 export async function PATCH(req: NextRequest, context: RouteContext) {
   try {
     const { id } = await context.params;
+
+    const rl = await checkRateLimit(`link-lead:${id}:${getClientIp(req)}`, 20, 60);
+    if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
+
     const body = await req.json();
 
     const parsed = LinkLeadSchema.safeParse(body);
