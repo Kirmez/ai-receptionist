@@ -84,7 +84,10 @@ export default function Footer() {
             </p>
             <ul className="mt-3 flex flex-col gap-2 text-sm text-charcoal-soft">
               <li>
-                <a href="#" className="transition hover:text-charcoal">
+                <a
+                  href="/aviso-legal"
+                  className="transition hover:text-charcoal"
+                >
                   Aviso legal
                 </a>
               </li>
