@@ -49,6 +49,7 @@ export async function GET(req: NextRequest) {
 }
 
 type WhatsAppMessage = {
+  id: string;
   from: string;
   type: string;
   text?: { body: string };
@@ -94,7 +95,12 @@ async function handlePayload(payload: any) {
 
       for (const message of value.messages as WhatsAppMessage[]) {
         if (message.type !== "text" || !message.text?.body) continue;
-        await handleTextMessage(businessId, message.from, message.text.body);
+        await handleTextMessage(
+          businessId,
+          message.from,
+          message.text.body,
+          message.id,
+        );
       }
     }
   }
@@ -105,7 +111,29 @@ async function handleTextMessage(
   businessId: string,
   fromWaId: string,
   text: string,
+  waMessageId: string,
 ) {
+  // 0) Idempotency guard: Meta's webhook delivery is at-least-once, so the
+  // same inbound message can be POSTed more than once (slow response,
+  // transient network errors, retries). WhatsApp message ids are globally
+  // unique, so a prior row with this id means we already processed this
+  // exact message — stop here rather than send the patient a second AI
+  // reply or re-attempt a booking. A concurrent redelivery that slips past
+  // this check is still caught below by the unique index on insert.
+  const { data: alreadyProcessed } = await supabaseAdmin
+    .from("conversation_messages")
+    .select("id")
+    .eq("wa_message_id", waMessageId)
+    .maybeSingle();
+
+  if (alreadyProcessed) {
+    console.log(
+      "[meta webhook] duplicate delivery, skipping:",
+      waMessageId,
+    );
+    return;
+  }
+
   const phone = normalizePhone(`+${fromWaId.replace(/^\+/, "")}`);
 
   // 1) Ensure a lead exists for this phone.
@@ -158,12 +186,30 @@ async function handleTextMessage(
     aiEnabled = created.ai_enabled ?? true;
   }
 
-  // 3) Persist the inbound user message.
-  await supabaseAdmin.from("conversation_messages").insert({
-    conversation_id: conversationId,
-    role: "user",
-    content: text,
-  });
+  // 3) Persist the inbound user message. wa_message_id doubles as the
+  // idempotency key here — if a concurrent redelivery slipped past the
+  // check above, the unique index from migration 0012 rejects this insert
+  // with a 23505, which is treated the same as "already processed."
+  const { error: insertError } = await supabaseAdmin
+    .from("conversation_messages")
+    .insert({
+      conversation_id: conversationId,
+      role: "user",
+      content: text,
+      wa_message_id: waMessageId,
+    });
+
+  if (insertError) {
+    if (insertError.code === "23505") {
+      console.log(
+        "[meta webhook] duplicate delivery caught at insert, skipping:",
+        waMessageId,
+      );
+    } else {
+      console.error("[meta webhook] inbound message insert error:", insertError);
+    }
+    return;
+  }
 
   // A human has taken over this conversation — leave it for them to reply.
   if (!aiEnabled) return;

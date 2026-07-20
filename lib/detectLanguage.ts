@@ -13,8 +13,11 @@ import type { ChatMessage } from "@/types/chat";
  *
  * Instead: scan the conversation's USER messages from most recent to
  * oldest, and return the language of the first one that gives a confident
- * signal (either an explicit "speak in X" request, or content statistical
- * detection). Because we scan newest-first, this naturally implements
+ * signal — checked in this order: (1) an explicit "speak in X" request,
+ * (2) a distinctive question/content word ("Que es Botox?", "How much?" —
+ * short but linguistically unambiguous), (3) general statistical content
+ * detection for longer text. Because we scan newest-first, this naturally
+ * implements
  * "stay on the previously established language when the latest message is
  * ambiguous" — an ambiguous latest message is simply skipped and the scan
  * finds whatever language was last confidently established. fallbackLanguage
@@ -61,6 +64,90 @@ function detectStatisticalLanguage(text: string): string | null {
   if (runnerUp && top[1] - runnerUp[1] < MIN_CONFIDENCE_MARGIN) return null;
 
   return FRANC_TO_APP_CODE[top[0]] || null;
+}
+
+// Highly distinctive question/content words per language — grammatical
+// words (question words, common verbs, booking/pricing vocabulary) that
+// essentially never occur as real words in the OTHER candidate languages.
+// This catches exactly the class of message franc's statistics get wrong at
+// short lengths ("Que es Botox?", "How much?", "Combien ça coûte?") — a
+// short phrase can still carry a completely unambiguous linguistic signal.
+// Deliberately excludes greetings/affirmations/thanks ("hola", "yes", "sí",
+// "gracias", "ok") even though some are language-specific — those are
+// exactly the throwaway short replies that must NOT force a switch, per
+// establishConversationLanguage's "stay on the established language unless
+// genuinely confident" rule. Some words below (e.g. Spanish/Portuguese
+// "que"/"como") are deliberately shared across languages that use the same
+// word — detectFunctionWordLanguage below counts total distinctive matches
+// per language and only picks a winner when it's not a tie, so a lone
+// shared word stays ambiguous while a real sentence disambiguates normally.
+const FUNCTION_WORDS: Record<string, string[]> = {
+  en: [
+    "what", "how", "when", "where", "why", "which", "who",
+    "does", "is", "are", "do", "can", "could", "would", "should",
+    "much", "cost", "price", "want", "need", "book", "appointment",
+    "available", "today", "tomorrow",
+  ],
+  es: [
+    "qué", "que", "cómo", "como", "cuánto", "cuanto", "cuánta", "cuanta",
+    "dónde", "donde", "cuándo", "cuando", "porque",
+    "es", "está", "estás", "tienen", "tienes", "puede", "puedo", "quiero",
+    "necesito", "cuesta", "precio", "cita", "hoy", "mañana",
+  ],
+  ru: [
+    "что", "как", "когда", "где", "почему", "сколько", "кто",
+    "это", "можно", "нужно", "хочу", "цена", "стоит", "запись", "сегодня", "завтра",
+  ],
+  fr: [
+    "quoi", "comment", "quand", "pourquoi", "combien", "qui",
+    "est", "êtes", "peut", "peux", "veux", "voudrais",
+    "coûte", "prix", "rendez", "vous", "aujourd", "hui", "demain",
+  ],
+  de: [
+    "was", "wie", "wann", "wo", "warum", "wieviel", "wer",
+    "ist", "sind", "kann", "können", "möchte",
+    "kostet", "preis", "termin", "heute", "morgen",
+  ],
+  it: [
+    "cosa", "come", "quando", "dove", "perché", "quanto", "chi",
+    "è", "sono", "posso", "puoi", "vorrei",
+    "costa", "prezzo", "appuntamento", "oggi", "domani",
+  ],
+  pt: [
+    "que", "como", "quando", "onde", "porque", "quanto", "quem",
+    "é", "está", "posso", "pode", "quero",
+    "custa", "preço", "consulta", "hoje", "amanhã",
+  ],
+};
+
+/** Unicode-aware word split — JS's regex `\b` only recognizes ASCII word
+ * characters by default, which misfires around accented Latin letters
+ * (é, ñ, ü) and Cyrillic, so this uses `\p{L}`/`\p{N}` token matching
+ * instead of a `\b`-bounded regex per word. */
+function tokenize(text: string): string[] {
+  return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+}
+
+function detectFunctionWordLanguage(text: string): string | null {
+  const tokens = new Set(tokenize(text));
+  if (!tokens.size) return null;
+
+  const scores: Record<string, number> = {};
+
+  for (const [code, words] of Object.entries(FUNCTION_WORDS)) {
+    const count = words.filter((word) => tokens.has(word)).length;
+    if (count > 0) scores[code] = count;
+  }
+
+  const ranked = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+  if (!ranked.length) return null;
+
+  const [topCode, topCount] = ranked[0];
+  const runnerUpCount = ranked[1]?.[1] ?? 0;
+
+  // A tie (e.g. only a word shared across languages, like bare "que")
+  // is genuinely ambiguous — don't guess.
+  return topCount > runnerUpCount ? topCode : null;
 }
 
 // Explicit "speak in X" / "habla en X" / "по-русски" style requests are a
@@ -110,6 +197,9 @@ export function establishConversationLanguage(
 
     const explicit = detectExplicitLanguageRequest(text);
     if (explicit) return explicit;
+
+    const functionWordMatch = detectFunctionWordLanguage(text);
+    if (functionWordMatch) return functionWordMatch;
 
     const detected = detectStatisticalLanguage(text);
     if (detected) return detected;
