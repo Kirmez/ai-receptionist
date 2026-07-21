@@ -588,8 +588,8 @@ const es: Dictionary = {
     logout: "Cerrar sesión",
   },
   leads: {
-    title: "Leads",
-    description: "Leads guardados desde el chat de la web.",
+    title: "Contacts",
+    description: "Contactos guardados desde el chat de la web.",
     columns: {
       name: "Nombre",
       phone: "Teléfono",
