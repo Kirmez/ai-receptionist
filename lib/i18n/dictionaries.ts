@@ -304,7 +304,7 @@ const en: Dictionary = {
   },
   leads: {
     title: "Leads",
-    description: "Saved website chat leads from Supabase.",
+    description: "Saved website chat leads.",
     columns: {
       name: "Name",
       phone: "Phone",
@@ -348,7 +348,7 @@ const en: Dictionary = {
   },
   conversations: {
     title: "Conversations",
-    description: "Website and future WhatsApp or Instagram conversations.",
+    description: "Website, WhatsApp and Instagram conversations.",
     columns: {
       lead: "Lead",
       phone: "Phone",
@@ -588,8 +588,8 @@ const es: Dictionary = {
     logout: "Cerrar sesión",
   },
   leads: {
-    title: "Contactos",
-    description: "Contactos guardados desde el chat de la web (Supabase).",
+    title: "Leads",
+    description: "Leads guardados desde el chat de la web.",
     columns: {
       name: "Nombre",
       phone: "Teléfono",
@@ -633,7 +633,7 @@ const es: Dictionary = {
   },
   conversations: {
     title: "Conversaciones",
-    description: "Conversaciones de la web y, próximamente, WhatsApp o Instagram.",
+    description: "Conversaciones de la web, WhatsApp y Instagram.",
     columns: {
       lead: "Contacto",
       phone: "Teléfono",
