@@ -1,15 +1,19 @@
 /**
- * Outbound messaging via the WhatsApp Cloud API (Meta Graph).
+ * Outbound messaging via the WhatsApp Cloud API and Instagram Messaging API
+ * (both Meta Graph).
  *
- * All senders DEGRADE GRACEFULLY: if the required env vars are missing they
- * log a warning and return { ok:false, skipped:true } instead of throwing, so
- * the app (and the automation crons) keep working in dev / before Meta is set
- * up. Wire real credentials in .env to go live.
+ * All senders DEGRADE GRACEFULLY: if the required env vars/connection are
+ * missing they log a warning and return { ok:false, skipped:true } instead
+ * of throwing, so the app (and the automation crons) keep working in dev /
+ * before Meta is set up. Wire real credentials in .env to go live.
  */
+
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { decryptSecret } from "@/lib/crypto";
 
 const GRAPH_VERSION = "v21.0";
 
-type SendResult = {
+export type SendResult = {
   ok: boolean;
   skipped?: boolean;
   id?: string;
@@ -70,6 +74,87 @@ export async function sendWhatsAppText(
   } catch (error) {
     const message = error instanceof Error ? error.message : "Send error";
     console.error("[notifications] WhatsApp exception:", message);
+    return { ok: false, error: message };
+  }
+}
+
+/**
+ * Send a plain Instagram DM reply via the Instagram Messaging API, using the
+ * connected business's own stored (encrypted) access token — unlike
+ * WhatsApp above, Instagram credentials are per-business, not a single
+ * global env var, so this looks the business up by id. Uses
+ * graph.instagram.com (not graph.facebook.com) to match the direct
+ * "Instagram API with Instagram Login" OAuth flow this app uses (see
+ * app/api/instagram/callback/route.ts, which also calls graph.instagram.com).
+ */
+export async function sendInstagramText(
+  businessId: string,
+  recipientId: string,
+  body: string,
+): Promise<SendResult> {
+  console.log("[instagram send] attempting reply", { businessId, recipientId });
+
+  const { data: business, error: businessError } = await supabaseAdmin
+    .from("businesses")
+    .select("instagram_account_id, instagram_access_token")
+    .eq("id", businessId)
+    .maybeSingle();
+
+  if (
+    businessError ||
+    !business?.instagram_account_id ||
+    !business?.instagram_access_token
+  ) {
+    console.warn(
+      `[instagram send] business ${businessId} has no connected Instagram account; skipped message to ${recipientId}: ${body.slice(0, 80)}`,
+    );
+    return { ok: false, skipped: true };
+  }
+
+  let accessToken: string;
+  try {
+    accessToken = decryptSecret(business.instagram_access_token);
+  } catch (decryptError) {
+    console.error(
+      "[instagram send] error: failed to decrypt access token:",
+      decryptError,
+    );
+    return { ok: false, error: "Could not decrypt Instagram access token" };
+  }
+
+  try {
+    const res = await fetch(
+      `https://graph.instagram.com/${GRAPH_VERSION}/${business.instagram_account_id}/messages`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          recipient: { id: recipientId },
+          message: { text: body },
+        }),
+      },
+    );
+
+    const data = await res.json().catch(() => ({}));
+
+    if (!res.ok) {
+      const errorMessage =
+        data?.error?.message || `Instagram send failed (${res.status})`;
+      console.error("[instagram send] error:", errorMessage);
+      return { ok: false, error: errorMessage };
+    }
+
+    console.log("[instagram send] reply sent", {
+      recipientId,
+      messageId: data?.message_id,
+    });
+    return { ok: true, id: data?.message_id };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Send error";
+    console.error("[instagram send] error:", message);
     return { ok: false, error: message };
   }
 }

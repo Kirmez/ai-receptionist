@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
-import { sendWhatsAppText } from "@/lib/notifications";
+import {
+  sendWhatsAppText,
+  sendInstagramText,
+  type SendResult,
+} from "@/lib/notifications";
 
 const ReplySchema = z.object({
   content: z.string().trim().min(1),
@@ -63,19 +67,33 @@ export async function POST(req: NextRequest, context: RouteContext) {
       .update({ updated_at: new Date().toISOString() })
       .eq("id", id);
 
-    let whatsapp: { ok: boolean; error?: string } | null = null;
+    let whatsapp: SendResult | null = null;
+    let instagram: SendResult | null = null;
 
     if (conversation.channel === "whatsapp") {
       whatsapp = await sendWhatsAppText(
         conversation.visitor_id,
         parsed.data.content,
       );
+    } else if (conversation.channel === "instagram") {
+      console.log("[instagram send] attempting reply (manual takeover)", {
+        conversationId: id,
+      });
+      instagram = await sendInstagramText(
+        business.businessId,
+        conversation.visitor_id,
+        parsed.data.content,
+      );
+      if (!instagram.ok && !instagram.skipped) {
+        console.error("[instagram send] error:", instagram.error);
+      }
     }
 
     return NextResponse.json({
       success: true,
       message,
       whatsapp,
+      instagram,
     });
   } catch (error) {
     console.error("Manual reply error:", error);

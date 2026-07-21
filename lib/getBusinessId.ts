@@ -40,8 +40,8 @@ export async function resolveRequestedBusinessId(
 }
 
 /**
- * Resolve the business for a WhatsApp/Instagram webhook by the phone number id
- * Meta delivers in the payload. Falls back to the default business so a single
+ * Resolve the business for a WhatsApp webhook by the phone number id Meta
+ * delivers in the payload. Falls back to the default business so a single
  * connected number keeps working before you store per-tenant number ids.
  */
 export async function resolveBusinessIdByPhoneNumberId(
@@ -55,6 +55,28 @@ export async function resolveBusinessIdByPhoneNumberId(
     .from("businesses")
     .select("id")
     .eq("whatsapp_phone_number_id", phoneNumberId)
+    .maybeSingle();
+
+  return data?.id || getDefaultBusinessId();
+}
+
+/**
+ * Resolve the business for an Instagram Messaging webhook by the IG-scoped
+ * business account id Meta delivers as the top-level `entry.id` — the same
+ * id stored in businesses.instagram_account_id by the self-serve connect
+ * flow (app/api/instagram/callback/route.ts). Mirrors
+ * resolveBusinessIdByPhoneNumberId's fallback behavior.
+ */
+export async function resolveBusinessIdByInstagramAccountId(
+  instagramAccountId: string | null | undefined,
+): Promise<string> {
+  if (!instagramAccountId) return getDefaultBusinessId();
+
+  const { supabaseAdmin } = await import("@/lib/supabaseAdmin");
+  const { data } = await supabaseAdmin
+    .from("businesses")
+    .select("id")
+    .eq("instagram_account_id", instagramAccountId)
     .maybeSingle();
 
   return data?.id || getDefaultBusinessId();
