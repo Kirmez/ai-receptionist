@@ -92,9 +92,32 @@ export async function POST(req: NextRequest) {
   const raw = await req.text();
   const signature = req.headers.get("x-hub-signature-256");
 
-  if (!verifyMetaSignature(raw, signature)) {
+  // This one endpoint receives payloads from two different Meta apps: the
+  // main app (WhatsApp) and the separate "Ai Receptionist-IG" Instagram
+  // app — each signs its own payloads with its own secret, so a payload
+  // signed with INSTAGRAM_APP_SECRET will never verify against
+  // META_APP_SECRET alone (and vice versa). Try both; accept either.
+  const verifiedAs = verifyMetaSignature(raw, signature, process.env.META_APP_SECRET)
+    ? "META_APP_SECRET"
+    : verifyMetaSignature(raw, signature, process.env.INSTAGRAM_APP_SECRET)
+      ? "INSTAGRAM_APP_SECRET"
+      : null;
+
+  if (!verifiedAs) {
+    // Previously this rejected silently — if verification is failing, you
+    // need to know it happened at all, not just infer it from the absence
+    // of downstream logs.
+    console.error(
+      "[meta webhook] signature verification failed against both META_APP_SECRET and INSTAGRAM_APP_SECRET — rejecting with 403",
+      {
+        hasSignatureHeader: Boolean(signature),
+        signatureHeaderPrefix: signature?.slice(0, 15) ?? null,
+      },
+    );
     return new NextResponse("Forbidden", { status: 403 });
   }
+
+  console.log(`[meta webhook] signature verified using ${verifiedAs}`);
 
   let payload: unknown;
   try {
