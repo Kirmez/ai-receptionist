@@ -41,15 +41,39 @@ export const runtime = "nodejs";
 
 export async function GET(req: NextRequest) {
   const params = req.nextUrl.searchParams;
+  const mode = params.get("hub.mode");
+  const verifyTokenReceived = params.get("hub.verify_token");
+  const challengeParam = params.get("hub.challenge");
+
+  // TEMPORARY diagnostic logging — remove once the "Forbidden" handshake
+  // issue is resolved. Prints the exact literal values Meta sent alongside
+  // the exact literal value of META_WEBHOOK_VERIFY_TOKEN in this
+  // environment, so a mismatch (different value, trailing whitespace, wrong
+  // env var name in Render, etc.) is visible directly rather than guessed
+  // at. Not a secret — Meta itself transmits this value in cleartext as a
+  // URL query param, so logging it server-side adds no new exposure.
+  console.log("[meta webhook] GET verification handshake:", {
+    "hub.mode": mode,
+    "hub.verify_token received": JSON.stringify(verifyTokenReceived),
+    "META_WEBHOOK_VERIFY_TOKEN configured": JSON.stringify(
+      process.env.META_WEBHOOK_VERIFY_TOKEN,
+    ),
+  });
+
   const challenge = verifyMetaWebhookChallenge(
-    params.get("hub.mode"),
-    params.get("hub.verify_token"),
-    params.get("hub.challenge"),
+    mode,
+    verifyTokenReceived,
+    challengeParam,
   );
 
   if (challenge === null) {
+    console.error(
+      "[meta webhook] GET verification failed — returning Forbidden",
+    );
     return new NextResponse("Forbidden", { status: 403 });
   }
+
+  console.log("[meta webhook] GET verification succeeded");
   return new NextResponse(challenge, {
     status: 200,
     headers: { "Content-Type": "text/plain" },
