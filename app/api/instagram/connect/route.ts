@@ -31,6 +31,12 @@ export async function GET(req: NextRequest) {
 
   const state = randomBytes(24).toString("hex");
 
+  // TEMPORARY diagnostic logging — remove once the redirect_uri mismatch is
+  // resolved. Prints the exact literal string sent to Instagram's authorize
+  // endpoint, to compare byte-for-byte against what the callback's token
+  // exchange sends (see app/api/instagram/callback/route.ts).
+  console.log("[instagram oauth] authorize redirect_uri:", JSON.stringify(redirectUri));
+
   const authorizeUrl = new URL("https://www.instagram.com/oauth/authorize");
   authorizeUrl.searchParams.set("client_id", appId);
   authorizeUrl.searchParams.set("redirect_uri", redirectUri);
