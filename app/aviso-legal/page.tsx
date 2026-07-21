@@ -3,6 +3,7 @@ import Link from "next/link";
 import Nav from "@/components/landing/Nav";
 import Footer from "@/components/landing/Footer";
 import Container from "@/components/landing/ui/Container";
+import { LEGAL_ENTITY_NAME } from "@/constants/landing";
 
 export const metadata: Metadata = {
   title: "Aviso legal",
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
 };
 
 const LEGAL_FIELDS = [
-  { label: "Titular", value: "Ziablov Vadim" },
+  { label: "Titular", value: LEGAL_ENTITY_NAME },
   { label: "NIF/DNI", value: "Z2810522L" },
   {
     label: "Domicilio",

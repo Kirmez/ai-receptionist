@@ -5,6 +5,7 @@ import {
   BRAND_TAGLINE,
   CONTACT_EMAIL,
   CONTACT_LOCATION,
+  LEGAL_ENTITY_NAME,
   NAV_LINKS,
 } from "@/constants/landing";
 
@@ -110,8 +111,14 @@ export default function Footer() {
 
         <div className="mt-12 flex flex-col gap-2 border-t border-charcoal/10 pt-6 text-xs text-charcoal-soft sm:flex-row sm:items-center sm:justify-between">
           <p>
-            © {new Date().getFullYear()} {BRAND_NAME}. Todos los derechos
-            reservados.
+            © {new Date().getFullYear()} {LEGAL_ENTITY_NAME} — {BRAND_NAME}.
+            Todos los derechos reservados. ·{" "}
+            <a
+              href="/aviso-legal"
+              className="underline decoration-charcoal/30 underline-offset-2 transition hover:text-charcoal"
+            >
+              Aviso legal
+            </a>
           </p>
           <p>Madrid, España</p>
         </div>

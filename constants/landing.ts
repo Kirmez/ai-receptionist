@@ -1,6 +1,11 @@
 export const BRAND_NAME = "AIrila";
 export const BRAND_TAGLINE = "AI Reception Intelligence & Lead Assistant";
 
+/** Registered legal business name, matching the exact format used on
+ * official documents (NIF registration, aviso legal) — required in the
+ * site footer for LSSI-CE compliance and Meta business verification. */
+export const LEGAL_ENTITY_NAME = "ZIABLOV VADIM";
+
 /**
  * Root-relative so these resolve correctly from any route (not just "/"),
  * e.g. the footer and nav are also rendered on /privacidad.
