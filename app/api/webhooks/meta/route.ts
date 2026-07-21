@@ -152,19 +152,37 @@ async function handlePayload(payload: any) {
       const messageText = event?.message?.text as string | undefined;
       const senderId = event?.sender?.id as string | undefined;
       const messageId = event?.message?.mid as string | undefined;
+      // The Instagram Business account that RECEIVED the message — this is
+      // what must be matched against businesses.instagram_account_id, not
+      // entry.id (see resolveBusinessIdByInstagramAccountId's docstring for
+      // why those aren't reliably the same value for this integration).
+      const recipientId = event?.recipient?.id as string | undefined;
+      const entryId = entry?.id as string | undefined;
 
       if (event?.message?.is_echo || !messageText || !senderId || !messageId) {
         continue;
       }
 
+      // Logs both candidate ids so a future mismatch is visible directly
+      // instead of inferred — if recipientId and entryId ever differ, that
+      // confirms entry.id can't be trusted for this integration.
       console.log("[instagram webhook] received message", {
         senderId,
+        recipientId,
+        entryId,
         messageId,
       });
 
-      const instagramAccountId = entry?.id as string | undefined;
       const businessId =
-        await resolveBusinessIdByInstagramAccountId(instagramAccountId);
+        await resolveBusinessIdByInstagramAccountId(recipientId);
+
+      if (!businessId) {
+        console.error(
+          "[instagram webhook] no business matches this Instagram account — dropping message rather than guessing",
+          { recipientId, entryId },
+        );
+        continue;
+      }
 
       console.log("[instagram webhook] resolved business:", businessId);
 

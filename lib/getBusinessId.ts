@@ -62,15 +62,27 @@ export async function resolveBusinessIdByPhoneNumberId(
 
 /**
  * Resolve the business for an Instagram Messaging webhook by the IG-scoped
- * business account id Meta delivers as the top-level `entry.id` — the same
- * id stored in businesses.instagram_account_id by the self-serve connect
- * flow (app/api/instagram/callback/route.ts). Mirrors
- * resolveBusinessIdByPhoneNumberId's fallback behavior.
+ * business account id — this must come from each messaging event's
+ * `recipient.id` (confirmed by Meta's Instagram Platform webhook docs as
+ * "your Instagram professional account's Instagram-scoped ID"), NOT the
+ * top-level `entry.id`. For the classic Facebook-Page-linked Messenger
+ * product those two happen to be identical, but this app uses the
+ * Page-less "Instagram API with Instagram Login" flow, where entry.id does
+ * not reliably carry that meaning — using it caused messages to resolve to
+ * the wrong business. This is the same id stored in
+ * businesses.instagram_account_id by the self-serve connect flow
+ * (app/api/instagram/callback/route.ts).
+ *
+ * Deliberately does NOT fall back to a default business on no match
+ * (unlike resolveBusinessIdByPhoneNumberId) — silently attributing an
+ * unmatched Instagram account's message to some other business is a real
+ * cross-tenant data-correctness bug, not a safe default. Callers must
+ * handle `null` explicitly (log and drop the message).
  */
 export async function resolveBusinessIdByInstagramAccountId(
   instagramAccountId: string | null | undefined,
-): Promise<string> {
-  if (!instagramAccountId) return getDefaultBusinessId();
+): Promise<string | null> {
+  if (!instagramAccountId) return null;
 
   const { supabaseAdmin } = await import("@/lib/supabaseAdmin");
   const { data } = await supabaseAdmin
@@ -79,5 +91,5 @@ export async function resolveBusinessIdByInstagramAccountId(
     .eq("instagram_account_id", instagramAccountId)
     .maybeSingle();
 
-  return data?.id || getDefaultBusinessId();
+  return data?.id ?? null;
 }
