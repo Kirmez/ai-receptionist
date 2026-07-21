@@ -59,22 +59,22 @@ export async function GET(req: NextRequest) {
     return redirectToSettings(req, { instagram_error: "invalid_state" });
   }
 
-  const appId = process.env.META_APP_ID;
   // The "Ai Receptionist-IG" Instagram app (App ID 2126549121616681) is a
-  // separate Meta app from the main one META_APP_SECRET belongs to, with its
-  // own app secret. The authorization code this callback receives was issued
-  // to that Instagram-specific app, so it must be exchanged using its
-  // secret — using the main app's secret here (paired with the Instagram
-  // app's client_id) is exactly what caused the token exchange to fail with
-  // a generic OAuth error. META_APP_SECRET is unrelated to this flow and
-  // intentionally not read here anymore — it's still used as-is for
-  // WhatsApp webhook signature verification (lib/verifyMetaSignature.ts).
+  // separate Meta app from the main one META_APP_ID/META_APP_SECRET belong
+  // to. The authorization code this callback receives was issued to that
+  // Instagram-specific app, so both its id AND secret must come from it —
+  // using the main app's id/secret here is exactly what caused the token
+  // exchange to fail with a generic OAuth error. META_APP_ID/META_APP_SECRET
+  // are unrelated to this flow and intentionally not read here anymore —
+  // they're still used as-is for WhatsApp webhook signature verification
+  // (lib/verifyMetaSignature.ts).
+  const instagramAppId = process.env.INSTAGRAM_APP_ID;
   const instagramAppSecret = process.env.INSTAGRAM_APP_SECRET;
   const redirectUri = process.env.INSTAGRAM_REDIRECT_URI;
 
-  if (!appId || !instagramAppSecret || !redirectUri) {
+  if (!instagramAppId || !instagramAppSecret || !redirectUri) {
     console.error(
-      "Instagram OAuth misconfigured: missing META_APP_ID, INSTAGRAM_APP_SECRET, or INSTAGRAM_REDIRECT_URI",
+      "Instagram OAuth misconfigured: missing INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET, or INSTAGRAM_REDIRECT_URI",
     );
     return redirectToSettings(req, { instagram_error: "config" });
   }
@@ -93,7 +93,7 @@ export async function GET(req: NextRequest) {
 
     // Step 1: authorization code -> short-lived access token.
     const shortLivedForm = new URLSearchParams({
-      client_id: appId,
+      client_id: instagramAppId,
       client_secret: instagramAppSecret,
       grant_type: "authorization_code",
       redirect_uri: redirectUri,

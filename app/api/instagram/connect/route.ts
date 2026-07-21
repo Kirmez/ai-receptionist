@@ -17,12 +17,17 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(new URL("/admin/login", req.url));
   }
 
-  const appId = process.env.META_APP_ID;
+  // The Instagram OAuth connect flow authenticates as the separate
+  // "Ai Receptionist-IG" Instagram app (App ID 2126549121616681), not the
+  // main app META_APP_ID/META_APP_SECRET belong to — using the main app's
+  // id here would pair it with the Instagram app's authorize screen/secret,
+  // which is exactly the kind of mismatch that broke the token exchange.
+  const instagramAppId = process.env.INSTAGRAM_APP_ID;
   const redirectUri = process.env.INSTAGRAM_REDIRECT_URI;
 
-  if (!appId || !redirectUri) {
+  if (!instagramAppId || !redirectUri) {
     console.error(
-      "Instagram OAuth misconfigured: missing META_APP_ID or INSTAGRAM_REDIRECT_URI",
+      "Instagram OAuth misconfigured: missing INSTAGRAM_APP_ID or INSTAGRAM_REDIRECT_URI",
     );
     return NextResponse.redirect(
       new URL("/admin/settings?instagram_error=config", req.url),
@@ -38,7 +43,7 @@ export async function GET(req: NextRequest) {
   console.log("[instagram oauth] authorize redirect_uri:", JSON.stringify(redirectUri));
 
   const authorizeUrl = new URL("https://www.instagram.com/oauth/authorize");
-  authorizeUrl.searchParams.set("client_id", appId);
+  authorizeUrl.searchParams.set("client_id", instagramAppId);
   authorizeUrl.searchParams.set("redirect_uri", redirectUri);
   authorizeUrl.searchParams.set("response_type", "code");
   authorizeUrl.searchParams.set(
