@@ -34,6 +34,16 @@ export async function middleware(req: NextRequest) {
           );
         },
       },
+      // Must match lib/supabaseServer.ts and app/api/admin/login|logout —
+      // this middleware is what actually refreshes the session cookie on
+      // most requests (getUser() mints a new access token from the
+      // refresh token here), so a mismatch would quietly re-write the
+      // cookie without httpOnly on the very next page load.
+      cookieOptions: {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+      },
     },
   );
 

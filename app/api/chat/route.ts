@@ -165,7 +165,7 @@ export async function POST(req: NextRequest) {
     // so it survives across separate requests with no in-memory state.
     const pendingBooking =
       !existingAppointment && conversationId
-        ? await getPendingBooking(conversationId)
+        ? await getPendingBooking(businessId, conversationId)
         : null;
 
     // A bare yes/no with no new date/time in it — this can only be
@@ -194,7 +194,7 @@ export async function POST(req: NextRequest) {
         notes: "Created automatically from website chat",
       });
 
-      await clearPendingBooking(conversationId);
+      await clearPendingBooking(businessId, conversationId);
 
       if (result.ok) {
         if (process.env.USE_MOCK_AI === "true") {
@@ -264,7 +264,7 @@ export async function POST(req: NextRequest) {
       !hasFreshBookingSignal &&
       isNegativeConfirmation(lastUserMessage)
     ) {
-      await clearPendingBooking(conversationId);
+      await clearPendingBooking(businessId, conversationId);
 
       if (process.env.USE_MOCK_AI === "true") {
         return NextResponse.json({
@@ -505,7 +505,7 @@ export async function POST(req: NextRequest) {
         // "confirmationNeeded" case). createAppointment() only actually
         // runs once a later message clearly confirms this exact proposal
         // (handled by the pendingBooking branches above).
-        await setPendingBooking(conversationId, {
+        await setPendingBooking(businessId, conversationId, {
           date: latestDateFromConversation,
           time: latestTimeFromConversation,
           service: resolvedService,

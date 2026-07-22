@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { createBrowserSupabaseClient } from "@/lib/supabaseBrowser";
 import { useDictionary } from "@/lib/i18n/LocaleContext";
 
 export default function AdminLogoutButton() {
@@ -9,8 +8,11 @@ export default function AdminLogoutButton() {
   const t = useDictionary();
 
   async function handleLogout() {
-    const supabase = createBrowserSupabaseClient();
-    await supabase.auth.signOut();
+    // Once the session cookie is httpOnly, supabase.auth.signOut() called
+    // from the browser can no longer clear it at all — script can't
+    // overwrite an httpOnly cookie of the same name — so this also goes
+    // through a server route (app/api/admin/logout) that can.
+    await fetch("/api/admin/logout", { method: "POST" });
 
     router.push("/admin/login");
     router.refresh();

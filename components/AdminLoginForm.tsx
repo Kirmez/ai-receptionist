@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { createBrowserSupabaseClient } from "@/lib/supabaseBrowser";
 
 export default function AdminLoginForm() {
   const router = useRouter();
@@ -20,14 +19,25 @@ export default function AdminLoginForm() {
     setLoading(true);
 
     try {
-      const supabase = createBrowserSupabaseClient();
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
+      // Signs in via our own server route (app/api/admin/login), not
+      // supabase.auth.signInWithPassword() directly from the browser —
+      // that call can only ever write session cookies via document.cookie,
+      // which the browser refuses to mark httpOnly at all. Going through
+      // our server lets the response set a real httpOnly Set-Cookie, and
+      // lets this specific endpoint be rate-limited.
+      const res = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
       });
 
-      if (signInError) {
-        throw new Error(signInError.message);
+      if (res.status === 429) {
+        throw new Error("Too many attempts. Please wait a few minutes and try again.");
+      }
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Invalid credentials");
       }
 
       router.push("/admin/leads");

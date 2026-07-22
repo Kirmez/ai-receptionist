@@ -36,5 +36,15 @@ export async function createServerSupabaseClient() {
         }
       },
     },
+    // Must match middleware.ts and app/api/admin/login|logout/route.ts
+    // exactly — this is also where the session-refresh path (triggered by
+    // getUser() minting a new access token from the refresh token) writes
+    // the renewed cookie, so if this drifted from the others the cookie
+    // would silently lose httpOnly the next time it's refreshed.
+    cookieOptions: {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+    },
   });
 }

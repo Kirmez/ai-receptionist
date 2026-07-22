@@ -393,7 +393,7 @@ async function handleInboundMessage({
   // survives across separate webhook deliveries with no in-memory state.
   const pendingBooking = existingAppointment
     ? null
-    : await getPendingBooking(conversationId);
+    : await getPendingBooking(businessId, conversationId);
 
   // Only treat this as fresh booking intent if the latest inbound message
   // itself mentions a date and/or time — not merely because one was
@@ -507,7 +507,7 @@ async function handleInboundMessage({
       notes: `Created automatically from ${channel}`,
     });
 
-    await clearPendingBooking(conversationId);
+    await clearPendingBooking(businessId, conversationId);
 
     if (result.ok) {
       reply = await generateAiReply(businessId, messages, undefined, null, null, null, null, {
@@ -530,7 +530,7 @@ async function handleInboundMessage({
     !hasFreshBookingSignal &&
     isNegativeConfirmation(text)
   ) {
-    await clearPendingBooking(conversationId);
+    await clearPendingBooking(businessId, conversationId);
     reply = await generateAiReply(businessId, messages, undefined, null, null, null, null, {
       type: "declined",
     });
@@ -605,7 +605,7 @@ async function handleInboundMessage({
       // "confirmationNeeded" case). createAppointment() only actually runs
       // once a later message clearly confirms this exact proposal (handled
       // by the pendingBooking branches above).
-      await setPendingBooking(conversationId, {
+      await setPendingBooking(businessId, conversationId, {
         date,
         time,
         service: resolvedService,
