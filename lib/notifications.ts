@@ -104,64 +104,83 @@ export async function sendInstagramText(
     humanAgent: Boolean(options?.humanAgent),
   });
 
-  const { data: business, error: businessError } = await supabaseAdmin
-    .from("businesses")
-    .select("instagram_account_id, instagram_access_token")
-    .eq("id", businessId)
-    .maybeSingle();
-
-  if (
-    businessError ||
-    !business?.instagram_account_id ||
-    !business?.instagram_access_token
-  ) {
-    console.warn(
-      `[instagram send] business ${businessId} has no connected Instagram account; skipped message to ${recipientId}: ${body.slice(0, 80)}`,
-    );
-    return { ok: false, skipped: true };
-  }
-
-  let accessToken: string;
+  // Everything from here on is wrapped in one try/catch: the business
+  // lookup and the Graph API call both previously sat outside (or only
+  // partially inside) error handling, so a throw or a stalled network call
+  // in either one would leave this function neither resolving with an
+  // error result nor logging anything past "attempting reply" — exactly
+  // the silent-hang symptom this wraps closes off.
   try {
-    accessToken = decryptSecret(business.instagram_access_token);
-  } catch (decryptError) {
-    console.error(
-      "[instagram send] error: failed to decrypt access token:",
-      decryptError,
-    );
-    return { ok: false, error: "Could not decrypt Instagram access token" };
-  }
+    const { data: business, error: businessError } = await supabaseAdmin
+      .from("businesses")
+      .select("instagram_account_id, instagram_access_token")
+      .eq("id", businessId)
+      .maybeSingle();
 
-  // The HUMAN_AGENT tag lets a real person (not the bot) reply outside the
-  // standard 24-hour customer-service window, within Meta's 7-day human
-  // agent window — required specifically for the human-takeover manual
-  // reply flow. It must never be used for AI-generated replies (Meta's
-  // policy for this tag requires the message to actually come from a human
-  // agent), so this is opt-in via `options.humanAgent`, not the default.
-  // Meta must have approved the human_agent tag for this app in App Review
-  // or the send will be rejected.
-  const messagePayload: Record<string, unknown> = {
-    recipient: { id: recipientId },
-    message: { text: body },
-  };
+    if (
+      businessError ||
+      !business?.instagram_account_id ||
+      !business?.instagram_access_token
+    ) {
+      console.warn(
+        `[instagram send] business ${businessId} has no connected Instagram account; skipped message to ${recipientId}: ${body.slice(0, 80)}`,
+      );
+      return { ok: false, skipped: true };
+    }
 
-  if (options?.humanAgent) {
-    messagePayload.messaging_type = "MESSAGE_TAG";
-    messagePayload.tag = "HUMAN_AGENT";
-  }
+    let accessToken: string;
+    try {
+      accessToken = decryptSecret(business.instagram_access_token);
+    } catch (decryptError) {
+      console.error(
+        "[instagram send] error: failed to decrypt access token:",
+        decryptError,
+      );
+      return { ok: false, error: "Could not decrypt Instagram access token" };
+    }
 
-  try {
-    const res = await fetch(
-      `https://graph.instagram.com/${GRAPH_VERSION}/${business.instagram_account_id}/messages`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
+    // The HUMAN_AGENT tag lets a real person (not the bot) reply outside the
+    // standard 24-hour customer-service window, within Meta's 7-day human
+    // agent window — required specifically for the human-takeover manual
+    // reply flow. It must never be used for AI-generated replies (Meta's
+    // policy for this tag requires the message to actually come from a human
+    // agent), so this is opt-in via `options.humanAgent`, not the default.
+    // Meta must have approved the human_agent tag for this app in App Review
+    // or the send will be rejected.
+    const messagePayload: Record<string, unknown> = {
+      recipient: { id: recipientId },
+      message: { text: body },
+    };
+
+    if (options?.humanAgent) {
+      messagePayload.messaging_type = "MESSAGE_TAG";
+      messagePayload.tag = "HUMAN_AGENT";
+    }
+
+    // fetch() has no built-in timeout — a stalled connection to Graph would
+    // otherwise leave this await pending forever, with no log line and no
+    // rejected/resolved promise to trigger the catch below. Abort after 10s
+    // so that shows up as a loud, visible error instead.
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10_000);
+
+    let res: Response;
+    try {
+      res = await fetch(
+        `https://graph.instagram.com/${GRAPH_VERSION}/${business.instagram_account_id}/messages`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(messagePayload),
+          signal: controller.signal,
         },
-        body: JSON.stringify(messagePayload),
-      },
-    );
+      );
+    } finally {
+      clearTimeout(timeout);
+    }
 
     const data = await res.json().catch(() => ({}));
 
@@ -178,8 +197,15 @@ export async function sendInstagramText(
     });
     return { ok: true, id: data?.message_id };
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Send error";
-    console.error("[instagram send] error:", message);
+    const isAbort = error instanceof Error && error.name === "AbortError";
+    const message = isAbort
+      ? "Instagram send timed out after 10s"
+      : error instanceof Error
+        ? error.message
+        : "Send error";
+    console.error("[instagram send] error:", message, {
+      stack: error instanceof Error ? error.stack : undefined,
+    });
     return { ok: false, error: message };
   }
 }
