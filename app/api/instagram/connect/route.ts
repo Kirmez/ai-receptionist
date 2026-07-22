@@ -1,7 +1,10 @@
 import { randomBytes } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
-import { INSTAGRAM_OAUTH_STATE_COOKIE } from "@/lib/instagramOAuthState";
+import {
+  INSTAGRAM_OAUTH_STATE_COOKIE,
+  getSiteOrigin,
+} from "@/lib/instagramOAuthState";
 
 /**
  * Starts the self-serve Instagram connect flow: stamps a random state value
@@ -14,7 +17,7 @@ export async function GET(req: NextRequest) {
   const business = await getCurrentBusiness();
 
   if (!business) {
-    return NextResponse.redirect(new URL("/admin/login", req.url));
+    return NextResponse.redirect(new URL("/admin/login", getSiteOrigin(req)));
   }
 
   // The Instagram OAuth connect flow authenticates as the separate
@@ -30,7 +33,7 @@ export async function GET(req: NextRequest) {
       "Instagram OAuth misconfigured: missing INSTAGRAM_APP_ID or INSTAGRAM_REDIRECT_URI",
     );
     return NextResponse.redirect(
-      new URL("/admin/settings?instagram_error=config", req.url),
+      new URL("/admin/settings?instagram_error=config", getSiteOrigin(req)),
     );
   }
 
