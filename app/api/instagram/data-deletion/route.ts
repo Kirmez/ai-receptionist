@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { parseSignedRequest } from "@/lib/verifyMetaSignature";
 import { extractSignedRequest } from "@/lib/extractSignedRequest";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { getSiteOrigin } from "@/lib/instagramOAuthState";
 
 /**
  * Meta calls this when a user requests their data be deleted. Clears the
@@ -117,9 +118,13 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Same reasoning as lib/instagramOAuthState.ts's getSiteOrigin doc — this
+  // URL is returned to Meta and shown to the end user, so it must be built
+  // on a trusted public origin, not req.url (which can intermittently
+  // reflect an internal/proxy address behind Render).
   const statusUrl = new URL(
     "/api/instagram/data-deletion/status",
-    req.url,
+    getSiteOrigin(req),
   );
   statusUrl.searchParams.set("id", confirmationCode);
 
