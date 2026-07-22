@@ -2,13 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { encryptSecret } from "@/lib/crypto";
-import { INSTAGRAM_OAUTH_STATE_COOKIE } from "@/lib/instagramOAuthState";
+import {
+  INSTAGRAM_OAUTH_STATE_COOKIE,
+  getSiteOrigin,
+} from "@/lib/instagramOAuthState";
 
 function redirectToSettings(
   req: NextRequest,
   params: Record<string, string>,
 ) {
-  const url = new URL("/admin/settings", req.url);
+  const url = new URL("/admin/settings", getSiteOrigin(req));
 
   for (const [key, value] of Object.entries(params)) {
     url.searchParams.set(key, value);
@@ -50,7 +53,7 @@ export async function GET(req: NextRequest) {
   const business = await getCurrentBusiness();
 
   if (!business) {
-    return NextResponse.redirect(new URL("/admin/login", req.url));
+    return NextResponse.redirect(new URL("/admin/login", getSiteOrigin(req)));
   }
 
   const expectedState = req.cookies.get(INSTAGRAM_OAUTH_STATE_COOKIE)?.value;
