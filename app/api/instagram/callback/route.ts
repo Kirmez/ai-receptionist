@@ -6,6 +6,7 @@ import {
   INSTAGRAM_OAUTH_STATE_COOKIE,
   getSiteOrigin,
 } from "@/lib/instagramOAuthState";
+import { logAdminAction } from "@/lib/auditLog";
 
 function redirectToSettings(
   req: NextRequest,
@@ -35,16 +36,6 @@ export async function GET(req: NextRequest) {
   const code = searchParams.get("code");
   const state = searchParams.get("state");
   const oauthError = searchParams.get("error");
-
-  // TEMPORARY diagnostic logging — remove once the redirect_uri mismatch is
-  // resolved. Logs both the raw, untouched query string Instagram sent
-  // (req.nextUrl.search) and the decoded `code` value Next.js's
-  // searchParams.get() produced from it — if these imply different
-  // encodings (e.g. the raw string has %2F but the decoded value looks
-  // already-decoded twice, or vice versa), that's a double
-  // encode/decode bug, not a real redirect_uri problem.
-  console.log("[instagram oauth] raw query string:", req.nextUrl.search);
-  console.log("[instagram oauth] decoded code param:", JSON.stringify(code));
 
   if (oauthError) {
     return redirectToSettings(req, { instagram_error: "denied" });
@@ -83,17 +74,6 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    // TEMPORARY diagnostic logging — remove once the redirect_uri mismatch
-    // is resolved. Prints the exact literal string sent to the token
-    // exchange, to compare byte-for-byte against the authorize step's log
-    // (see app/api/instagram/connect/route.ts) and confirm both read
-    // process.env.INSTAGRAM_REDIRECT_URI the same way rather than one of
-    // them being derived some other way (e.g. from a request header).
-    console.log(
-      "[instagram oauth] token exchange redirect_uri:",
-      JSON.stringify(redirectUri),
-    );
-
     // Step 1: authorization code -> short-lived access token.
     const shortLivedForm = new URLSearchParams({
       client_id: instagramAppId,
@@ -189,6 +169,14 @@ export async function GET(req: NextRequest) {
       console.error("Failed to save Instagram connection:", error);
       return redirectToSettings(req, { instagram_error: "save_failed" });
     }
+
+    await logAdminAction({
+      businessId: business.businessId,
+      userId: business.userId,
+      action: "instagram.connected",
+      targetId: profileData.user_id,
+      details: { username: profileData.username ?? null },
+    });
 
     return redirectToSettings(req, { instagram_connected: "1" });
   } catch (error) {

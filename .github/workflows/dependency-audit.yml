@@ -1,0 +1,28 @@
+name: Dependency audit
+
+# Runs npm audit on every push and PR so a new high/critical vulnerability
+# in a dependency gets caught by CI instead of only surfacing on the next
+# manual check. --audit-level=high means this only fails the build for
+# high/critical findings — known/accepted moderate-or-lower issues (e.g.
+# ones pinned by a transitive dependency we don't control) don't block
+# merges.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: npm audit (fail on high/critical)
+        run: npm audit --audit-level=high

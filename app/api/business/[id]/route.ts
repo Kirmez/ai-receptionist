@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
+import { logAdminAction } from "@/lib/auditLog";
 
 const BusinessSchema = z.object({
   name: z.string().min(1),
@@ -88,6 +89,14 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
 
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
+
+    await logAdminAction({
+      businessId: business.businessId,
+      userId: business.userId,
+      action: "business.settings_updated",
+      targetId: id,
+      details: { fields: Object.keys(updatePayload) },
+    });
 
     return NextResponse.json({
       success: true,

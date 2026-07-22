@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
+import { logAdminAction } from "@/lib/auditLog";
 
 const StatusSchema = z.object({
   status: z.enum(["pending", "confirmed", "cancelled", "completed"]),
@@ -33,6 +34,13 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
       );
     }
 
+    const { data: previous } = await supabaseAdmin
+      .from("appointments")
+      .select("status")
+      .eq("id", id)
+      .eq("business_id", business.businessId)
+      .maybeSingle();
+
     const { error } = await supabaseAdmin
       .from("appointments")
       .update({
@@ -49,6 +57,14 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
         { status: 500 },
       );
     }
+
+    await logAdminAction({
+      businessId: business.businessId,
+      userId: business.userId,
+      action: "appointment.status_changed",
+      targetId: id,
+      details: { from: previous?.status ?? null, to: parsed.data.status },
+    });
 
     return NextResponse.json({
       success: true,
