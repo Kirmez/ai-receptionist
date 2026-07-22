@@ -309,6 +309,36 @@ export type VariantSelectionNeeded = {
 };
 
 /**
+ * Surfaced by the createAppointment() attempt just made (lib/appointmentService.ts)
+ * so the AI — not a hardcoded English string — reports the outcome, in the
+ * conversation's own language. `reason` on the `unavailable` case is
+ * createAppointment's own `error` message (outside working hours, closed
+ * day, slot conflict, etc.) — pass it through verbatim; do not paraphrase it
+ * yourself before calling this, let the model do that in-language. Never
+ * conflate `duplicate` with `unavailable`: they come from CreateAppointmentResult's
+ * `reason` discriminator specifically so these two very different situations
+ * don't collapse into the same "you already have an appointment" message.
+ */
+export type BookingOutcome =
+  | { type: "booked"; date: string; time: string }
+  | { type: "duplicate" }
+  | { type: "unavailable"; reason: string }
+  /**
+   * The client's message parses to a bookable date/time/service, but
+   * nothing has been booked yet — this system requires an explicit,
+   * separate confirmation first (see lib/pendingBooking.ts). State the
+   * details back clearly and ask for a plain yes/no; do not use booked
+   * language ("it's booked") here.
+   */
+  | { type: "confirmationNeeded"; date: string; time: string; service: string | null }
+  /**
+   * The client did not confirm a previously proposed appointment (either
+   * said no, or its confirmation window simply moved on) — it was NOT
+   * booked. Do not imply otherwise; ask what they'd like instead.
+   */
+  | { type: "declined" };
+
+/**
  * Generate a reply for a conversation transcript.
  *
  * @param fallbackLanguage Never forces a reply language — see the
@@ -326,6 +356,7 @@ export async function generateAiReply(
   schedulingGapWarning?: SchedulingGapWarning | null,
   variantSelectionNeeded?: VariantSelectionNeeded | null,
   closedDateWarning?: ClosedDateWarning | null,
+  bookingOutcome?: BookingOutcome | null,
 ): Promise<string> {
   const instructions = await getBusinessContext(
     businessId,
@@ -352,6 +383,19 @@ export async function generateAiReply(
     ? `\nClosed date: the client asked about ${closedDateWarning.requestedDate}, but the business is closed that entire day${closedDateWarning.reason ? ` (${closedDateWarning.reason})` : ""} — this is an exceptional closed date, separate from the regular weekly schedule. This system has NOT booked anything for that date and cannot; it is not available at any time that day. Clearly tell the client the business is closed that day${closedDateWarning.reason ? `, mentioning the reason (${closedDateWarning.reason})` : ""}, then proactively suggest ${closedDateWarning.suggestedDate ? `the next available day instead: ${closedDateWarning.suggestedDate}` : "that they pick a different day, since no nearby open day could be found automatically"}. Ask if that works for them instead of just saying it's unavailable.\n`
     : "";
 
+  const bookingOutcomeInstruction =
+    bookingOutcome?.type === "booked"
+      ? `\nBooking confirmed: you just successfully booked an appointment for ${bookingOutcome.date} at ${bookingOutcome.time}. Tell the client it's booked and that the business will contact them to confirm.\n`
+      : bookingOutcome?.type === "duplicate"
+        ? `\nDuplicate booking attempt: the client already has an active appointment tied to this conversation, and this system did NOT create another one just now. Let them know they already have an appointment booked and the business will be in touch to confirm it — don't invent a new date/time.\n`
+        : bookingOutcome?.type === "unavailable"
+          ? `\nBooking rejected: the client's requested time could not be booked. This system did NOT book anything. Reason: ${bookingOutcome.reason}. Explain this to the client in your own words (translated/phrased naturally in the conversation's language, not a literal translation of the reason text) and ask them to suggest another time.\n`
+          : bookingOutcome?.type === "confirmationNeeded"
+            ? `\nConfirmation required: the client's message could be requesting an appointment for ${bookingOutcome.date} at ${bookingOutcome.time}${bookingOutcome.service ? ` (${bookingOutcome.service})` : ""} — but this system has NOT booked anything yet, and will not until the client clearly confirms. State back the exact date, time${bookingOutcome.service ? ", and service" : ""} plainly, and explicitly ask them to confirm with a clear yes before anything is booked. If their message actually reads as hypothetical, a third-person question, or otherwise not a real request from them personally, just answer it conversationally instead of proposing a booking at all.\n`
+            : bookingOutcome?.type === "declined"
+              ? `\nThe client did not confirm the appointment you had just proposed — it was NOT booked. Acknowledge that naturally, without assuming they still want to book, and ask what they'd like to do instead (a different time, or something else entirely).\n`
+              : "";
+
   const conversationText = messages
     .map((m) => `${m.role.toUpperCase()}: ${m.content}`)
     .join("\n");
@@ -363,7 +407,8 @@ export async function generateAiReply(
       appointmentInstruction +
       closedDateInstruction +
       gapWarningInstruction +
-      variantInstruction,
+      variantInstruction +
+      bookingOutcomeInstruction,
     input: conversationText,
     // A receptionist reply is always short prose — capping output bounds
     // both OpenAI cost and the size of the response held in memory/returned

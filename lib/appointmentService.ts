@@ -29,6 +29,15 @@ export type CreateAppointmentResult = {
   status: number;
   appointment?: unknown;
   error?: string;
+  /**
+   * Discriminates *why* status 409 happened — callers must NOT treat every
+   * 409 as "the client already has an active appointment." Only
+   * `duplicate` genuinely means that (the unique-constraint branch below).
+   * `unavailable` means `error` holds a checkAppointmentAvailability()
+   * reason instead (outside working hours, closed day, slot conflict,
+   * etc.) — a completely different situation that needs its own message.
+   */
+  reason?: "unavailable" | "duplicate";
 };
 
 function timeToMinutes(time: string) {
@@ -316,6 +325,7 @@ export async function createAppointment(
       ok: false,
       status: 409,
       error: availability.error || "This time slot is not available",
+      reason: "unavailable",
     };
   }
 
@@ -344,6 +354,7 @@ export async function createAppointment(
         ok: false,
         status: 409,
         error: "An active appointment already exists for this conversation.",
+        reason: "duplicate",
       };
     }
     console.error("[appointmentService] create error:", error);

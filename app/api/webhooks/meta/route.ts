@@ -22,6 +22,16 @@ import { sendWhatsAppText, sendInstagramText } from "@/lib/notifications";
 import { extractDateFromText } from "@/lib/extractDateFromText";
 import { extractTimeFromText } from "@/lib/extractTimeFromText";
 import { extractLeadFromText } from "@/lib/extractLead";
+import { isHypotheticalFraming } from "@/lib/detectHypotheticalFraming";
+import {
+  isAffirmativeConfirmation,
+  isNegativeConfirmation,
+} from "@/lib/parseConfirmation";
+import {
+  getPendingBooking,
+  setPendingBooking,
+  clearPendingBooking,
+} from "@/lib/pendingBooking";
 
 export const runtime = "nodejs";
 
@@ -293,10 +303,10 @@ async function handleInboundMessage({
     .eq("status", "open")
     .maybeSingle();
 
-  let conversationId = existing?.id as string | undefined;
+  let conversationIdOrNull = existing?.id as string | undefined;
   let aiEnabled = existing?.ai_enabled ?? true;
 
-  if (!conversationId) {
+  if (!conversationIdOrNull) {
     const { data: created, error } = await supabaseAdmin
       .from("conversations")
       .insert({
@@ -312,9 +322,16 @@ async function handleInboundMessage({
       console.error(`${logTag} conversation create error:`, error);
       return;
     }
-    conversationId = created.id;
+    conversationIdOrNull = created.id as string;
     aiEnabled = created.ai_enabled ?? true;
   }
+
+  // Definitely set at this point (either found above or just created) —
+  // pulled into its own `const` so it stays a plain `string` for every
+  // later call site, rather than relying on control-flow narrowing to hold
+  // across the ~300 lines and several branches between here and its
+  // furthest use.
+  const conversationId: string = conversationIdOrNull;
 
   // 3) Persist the inbound user message. wa_message_id doubles as the
   // idempotency key here — if a concurrent redelivery slipped past the
@@ -370,6 +387,13 @@ async function handleInboundMessage({
     .eq("conversation_id", conversationId)
     .in("status", ["pending", "confirmed"])
     .maybeSingle();
+
+  // A previously proposed-but-unconfirmed booking (see the confirmation-step
+  // comment further below) persists on the conversation row itself, so it
+  // survives across separate webhook deliveries with no in-memory state.
+  const pendingBooking = existingAppointment
+    ? null
+    : await getPendingBooking(conversationId);
 
   // Only treat this as fresh booking intent if the latest inbound message
   // itself mentions a date and/or time — not merely because one was
@@ -445,6 +469,10 @@ async function handleInboundMessage({
 
   let reply: string;
 
+  // A bare yes/no with no new date/time in it — this can only be answering
+  // a pending proposal (extraction wouldn't find a fresh date/time in "sí"
+  // itself, so this branch has to come before the date/time gate below,
+  // which would otherwise never see it).
   if (existingAppointment) {
     reply = await generateAiReply(
       businessId,
@@ -458,6 +486,54 @@ async function handleInboundMessage({
       null,
       closedDateWarning,
     );
+  } else if (
+    pendingBooking &&
+    !hasFreshBookingSignal &&
+    isAffirmativeConfirmation(text)
+  ) {
+    // Nothing gets booked on the message that merely contains a parseable
+    // date/time/service (that was the actual bug: a hypothetical/
+    // third-person "what if" question with a parseable date+time still got
+    // auto-booked) — only now, on a separate, explicit confirmation of the
+    // exact stated-back proposal.
+    const result = await createAppointment(businessId, {
+      conversation_id: conversationId,
+      client_name: pendingBooking.name,
+      client_phone: pendingBooking.phone,
+      service: pendingBooking.service,
+      appointment_date: pendingBooking.date,
+      appointment_time: pendingBooking.time,
+      duration_minutes: 60,
+      notes: `Created automatically from ${channel}`,
+    });
+
+    await clearPendingBooking(conversationId);
+
+    if (result.ok) {
+      reply = await generateAiReply(businessId, messages, undefined, null, null, null, null, {
+        type: "booked",
+        date: pendingBooking.date,
+        time: pendingBooking.time,
+      });
+    } else if (result.reason === "duplicate") {
+      reply = await generateAiReply(businessId, messages, undefined, null, null, null, null, {
+        type: "duplicate",
+      });
+    } else {
+      reply = await generateAiReply(businessId, messages, undefined, null, null, null, null, {
+        type: "unavailable",
+        reason: result.error || "This time slot is not available",
+      });
+    }
+  } else if (
+    pendingBooking &&
+    !hasFreshBookingSignal &&
+    isNegativeConfirmation(text)
+  ) {
+    await clearPendingBooking(conversationId);
+    reply = await generateAiReply(businessId, messages, undefined, null, null, null, null, {
+      type: "declined",
+    });
   } else if (closedDateWarning) {
     reply = await generateAiReply(
       businessId,
@@ -496,35 +572,64 @@ async function handleInboundMessage({
         null,
         schedulingGapWarning,
       );
+    } else if (isHypotheticalFraming(text)) {
+      // A regex date/time extractor has no notion of intent — it fires on
+      // any parseable date+time regardless of framing, including a
+      // hypothetical or third-person question ("what if a client asked for
+      // 12:00?"). Never propose (let alone book) a real appointment from
+      // this; just answer normally. This heuristic is necessarily
+      // incomplete (it can't catch every phrasing) — the confirmation step
+      // below is the real backstop for whatever it misses.
+      reply = await generateAiReply(
+        businessId,
+        messages,
+        undefined,
+        null,
+        null,
+        null,
+        closedDateWarning,
+      );
     } else {
       const lead = extractLeadFromText(text);
 
-      const result = await createAppointment(businessId, {
-        conversation_id: conversationId,
-        client_name: lead.name || null,
-        // Prefer a real phone number the customer actually typed in the
-        // conversation (extractLeadFromText finds one anywhere in the
-        // text) over the identity-key `phone`, which is a non-contactable
-        // placeholder for Instagram (see the channel-aware `phone` above).
-        client_phone: lead.phone || phone,
-        service: serviceMatch.resolvedService || lead.service || null,
-        appointment_date: date,
-        appointment_time: time,
-        duration_minutes: 60,
-        notes: `Created automatically from ${channel}`,
+      // Prefer a real phone number the customer actually typed in the
+      // conversation (extractLeadFromText finds one anywhere in the text)
+      // over the identity-key `phone`, which is a non-contactable
+      // placeholder for Instagram (see the channel-aware `phone` above).
+      const clientPhone = lead.phone || phone;
+      const resolvedService = serviceMatch.resolvedService || lead.service || null;
+
+      // Never book on the first message that merely contains a parseable
+      // date/time/service — state the details back and require an explicit,
+      // separate confirmation first (see BookingOutcome's
+      // "confirmationNeeded" case). createAppointment() only actually runs
+      // once a later message clearly confirms this exact proposal (handled
+      // by the pendingBooking branches above).
+      await setPendingBooking(conversationId, {
+        date,
+        time,
+        service: resolvedService,
+        phone: clientPhone,
+        name: lead.name || null,
       });
 
-      if (result.ok) {
-        reply = `Perfect, your appointment is booked for ${date} at ${time}. We'll contact you to confirm.`;
-      } else if (result.status === 409) {
-        reply =
-          "You already have an active appointment. We'll contact you to confirm it.";
-      } else {
-        reply =
-          result.error ||
-          "I couldn't book that slot. Could you choose another time?";
-      }
+      reply = await generateAiReply(businessId, messages, undefined, null, null, null, null, {
+        type: "confirmationNeeded",
+        date,
+        time,
+        service: resolvedService,
+      });
     }
+  } else if (pendingBooking) {
+    // No fresh date/time this turn, and the message wasn't recognizable as
+    // a plain yes/no either — ask again plainly rather than silently
+    // dropping the pending proposal or guessing at intent.
+    reply = await generateAiReply(businessId, messages, undefined, null, null, null, null, {
+      type: "confirmationNeeded",
+      date: pendingBooking.date,
+      time: pendingBooking.time,
+      service: pendingBooking.service,
+    });
   } else {
     reply = await generateAiReply(
       businessId,

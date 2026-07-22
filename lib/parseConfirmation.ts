@@ -1,0 +1,49 @@
+/**
+ * Detects a bare "yes"/"no" reply confirming or declining a pending
+ * appointment proposal (see lib/pendingBooking.ts). Deliberately anchored
+ * to "the whole message is basically just this token" (plus trailing
+ * punctuation/emoji) rather than "contains this word anywhere" — a message
+ * like "no quiero cancelar mi cita anterior, mejor a las 13:00" contains
+ * "no" but is not a plain decline, it's a new request with its own
+ * date/time (handled by the normal fresh-booking-signal path instead).
+ * Missing a real confirmation here is safe (the caller just asks again);
+ * wrongly matching one is not — same "safe to miss, unsafe to guess"
+ * philosophy as lib/detectLanguage.ts's language-switching thresholds.
+ *
+ * Covers the languages lib/detectLanguage.ts can establish for a
+ * conversation (en, es, ru, fr, de, it, pt).
+ */
+const TRAILING = /[\s.!¡?¿,]*$/;
+
+function anchored(words: string): RegExp {
+  return new RegExp(`^\\s*(?:${words})${TRAILING.source}`, "iu");
+}
+
+const AFFIRMATIVE_WORDS =
+  "yes|yeah|yep|yup|sure|confirmed?|that'?s (?:correct|right)|correct|sounds good|ok(?:ay)?|" +
+  "s[ií]|vale|confirmo|correcto|exacto|perfecto|de acuerdo|claro que s[ií]|" +
+  "sim|perfeito|" +
+  "oui|d'accord|" +
+  "ja|passt|bestätigt|" +
+  "s[ìi]|confermo|corretto|" +
+  "да|подтверждаю|верно";
+
+const NEGATIVE_WORDS =
+  "no|nope|cancel|never ?mind|" +
+  "no|cancela(?:r)?|olv[íi]dalo|mejor no|" +
+  "n[ãa]o|cancelar|" +
+  "non|annuler|" +
+  "nein|abbrechen|" +
+  "no|annulla|" +
+  "нет|отмена";
+
+const AFFIRMATIVE_PATTERN = anchored(AFFIRMATIVE_WORDS);
+const NEGATIVE_PATTERN = anchored(NEGATIVE_WORDS);
+
+export function isAffirmativeConfirmation(text: string): boolean {
+  return AFFIRMATIVE_PATTERN.test(text.trim());
+}
+
+export function isNegativeConfirmation(text: string): boolean {
+  return NEGATIVE_PATTERN.test(text.trim());
+}

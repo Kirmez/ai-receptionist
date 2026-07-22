@@ -15,6 +15,16 @@ import { matchServiceFromConversation } from "@/lib/matchService";
 import { generateAiReply } from "@/lib/aiReceptionist";
 import { resolveRequestedBusinessId } from "@/lib/getBusinessId";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rateLimit";
+import { isHypotheticalFraming } from "@/lib/detectHypotheticalFraming";
+import {
+  isAffirmativeConfirmation,
+  isNegativeConfirmation,
+} from "@/lib/parseConfirmation";
+import {
+  getPendingBooking,
+  setPendingBooking,
+  clearPendingBooking,
+} from "@/lib/pendingBooking";
 import { z } from "zod";
 
 export const runtime = "nodejs";
@@ -149,6 +159,157 @@ export async function POST(req: NextRequest) {
     // message itself mentions a date and/or time — not merely because one
     // was mentioned earlier in the conversation history.
     const hasFreshBookingSignal = Boolean(requestedDate || requestedTime);
+
+    // A previously proposed-but-unconfirmed booking (see the confirmation-
+    // step comment further below) persists on the conversation row itself,
+    // so it survives across separate requests with no in-memory state.
+    const pendingBooking =
+      !existingAppointment && conversationId
+        ? await getPendingBooking(conversationId)
+        : null;
+
+    // A bare yes/no with no new date/time in it — this can only be
+    // answering a pending proposal (extraction wouldn't find a fresh
+    // date/time in "sí" itself, so this has to be handled before the
+    // auto-book gate below, which would otherwise never see it).
+    if (
+      pendingBooking &&
+      conversationId &&
+      !hasFreshBookingSignal &&
+      isAffirmativeConfirmation(lastUserMessage)
+    ) {
+      // Nothing gets booked on the message that merely contains a parseable
+      // date/time/service (that was the actual bug: a hypothetical/
+      // third-person "what if" question with a parseable date+time still
+      // got auto-booked) — only now, on a separate, explicit confirmation
+      // of the exact stated-back proposal.
+      const result = await createAppointment(businessId, {
+        conversation_id: conversationId,
+        client_name: pendingBooking.name || "",
+        client_phone: pendingBooking.phone,
+        service: pendingBooking.service || "",
+        appointment_date: pendingBooking.date,
+        appointment_time: pendingBooking.time,
+        duration_minutes: 60,
+        notes: "Created automatically from website chat",
+      });
+
+      await clearPendingBooking(conversationId);
+
+      if (result.ok) {
+        if (process.env.USE_MOCK_AI === "true") {
+          return NextResponse.json({
+            reply: `Perfect, your appointment has been created for ${pendingBooking.date} at ${pendingBooking.time}. The clinic will contact you to confirm.`,
+          });
+        }
+        const reply = await generateAiReply(
+          businessId,
+          messages,
+          parsed.data.language,
+          null,
+          null,
+          null,
+          null,
+          { type: "booked", date: pendingBooking.date, time: pendingBooking.time },
+        );
+        return NextResponse.json({ reply });
+      }
+
+      if (result.reason === "duplicate") {
+        if (process.env.USE_MOCK_AI === "true") {
+          return NextResponse.json({
+            reply:
+              "You already have an active appointment from this conversation. The clinic will contact you to confirm it.",
+          });
+        }
+        const reply = await generateAiReply(
+          businessId,
+          messages,
+          parsed.data.language,
+          null,
+          null,
+          null,
+          null,
+          { type: "duplicate" },
+        );
+        return NextResponse.json({ reply });
+      }
+
+      if (process.env.USE_MOCK_AI === "true") {
+        return NextResponse.json({
+          reply:
+            result.error ||
+            "I could not create the appointment. Please choose another time.",
+        });
+      }
+      const reply = await generateAiReply(
+        businessId,
+        messages,
+        parsed.data.language,
+        null,
+        null,
+        null,
+        null,
+        {
+          type: "unavailable",
+          reason: result.error || "This time slot is not available",
+        },
+      );
+      return NextResponse.json({ reply });
+    }
+
+    if (
+      pendingBooking &&
+      conversationId &&
+      !hasFreshBookingSignal &&
+      isNegativeConfirmation(lastUserMessage)
+    ) {
+      await clearPendingBooking(conversationId);
+
+      if (process.env.USE_MOCK_AI === "true") {
+        return NextResponse.json({
+          reply: "No problem, that appointment was not booked. What would you like to do instead?",
+        });
+      }
+      const reply = await generateAiReply(
+        businessId,
+        messages,
+        parsed.data.language,
+        null,
+        null,
+        null,
+        null,
+        { type: "declined" },
+      );
+      return NextResponse.json({ reply });
+    }
+
+    // No fresh date/time this turn, and the message wasn't recognizable as
+    // a plain yes/no either — ask again plainly rather than silently
+    // dropping the pending proposal or guessing at intent.
+    if (pendingBooking && !hasFreshBookingSignal) {
+      if (process.env.USE_MOCK_AI === "true") {
+        return NextResponse.json({
+          reply: `Just to confirm — would you like to book ${pendingBooking.date} at ${pendingBooking.time}? (yes/no)`,
+        });
+      }
+      const reply = await generateAiReply(
+        businessId,
+        messages,
+        parsed.data.language,
+        null,
+        null,
+        null,
+        null,
+        {
+          type: "confirmationNeeded",
+          date: pendingBooking.date,
+          time: pendingBooking.time,
+          service: pendingBooking.service,
+        },
+      );
+      return NextResponse.json({ reply });
+    }
 
     const latestDateFromConversation = hasFreshBookingSignal
       ? requestedDate ||
@@ -322,39 +483,62 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ reply });
       }
 
-      const result = await createAppointment(businessId, {
-        conversation_id: conversationId,
-        client_name: extractedLead.name || "",
-        client_phone: extractedLead.phone,
-        service:
+      // A regex date/time extractor has no notion of intent — it fires on
+      // any parseable date+time regardless of framing, including a
+      // hypothetical or third-person question ("what if a client asked for
+      // 12:00?"). Never propose (let alone book) a real appointment from
+      // this; skip straight through to the generic reply at the bottom of
+      // this handler, which just answers normally. This heuristic is
+      // necessarily incomplete (it can't catch every phrasing) — the
+      // confirmation step below is the real backstop for whatever it
+      // misses.
+      if (!isHypotheticalFraming(lastUserMessage)) {
+        const resolvedService =
           serviceMatch.resolvedService ||
           extractedLead.service ||
           latestServiceFromConversation ||
-          "",
-        appointment_date: latestDateFromConversation,
-        appointment_time: latestTimeFromConversation,
-        duration_minutes: 60,
-        notes: "Created automatically from website chat",
-      });
+          null;
 
-      if (result.status === 409) {
-        return NextResponse.json({
-          reply:
-            "You already have an active appointment from this conversation. The clinic will contact you to confirm it.",
+        // Never book on the first message that merely contains a parseable
+        // date/time/service — state the details back and require an
+        // explicit, separate confirmation first (see BookingOutcome's
+        // "confirmationNeeded" case). createAppointment() only actually
+        // runs once a later message clearly confirms this exact proposal
+        // (handled by the pendingBooking branches above).
+        await setPendingBooking(conversationId, {
+          date: latestDateFromConversation,
+          time: latestTimeFromConversation,
+          service: resolvedService,
+          phone: extractedLead.phone,
+          name: extractedLead.name || null,
         });
-      }
 
-      if (!result.ok) {
-        return NextResponse.json({
-          reply:
-            result.error ||
-            "I could not create the appointment. Please choose another time.",
-        });
-      }
+        if (process.env.USE_MOCK_AI === "true") {
+          return NextResponse.json({
+            reply: `Great, I have ${latestDateFromConversation} at ${latestTimeFromConversation}${resolvedService ? ` for ${resolvedService}` : ""} — shall I confirm this booking? (yes/no)`,
+          });
+        }
 
-      return NextResponse.json({
-        reply: `Perfect, your appointment has been created for ${latestDateFromConversation} at ${latestTimeFromConversation}. The clinic will contact you to confirm.`,
-      });
+        const reply = await generateAiReply(
+          businessId,
+          messages,
+          parsed.data.language,
+          null,
+          null,
+          null,
+          null,
+          {
+            type: "confirmationNeeded",
+            date: latestDateFromConversation,
+            time: latestTimeFromConversation,
+            service: resolvedService,
+          },
+        );
+        return NextResponse.json({ reply });
+      }
+      // Hypothetical framing detected — intentionally fall through with no
+      // return, reaching the generic reply path at the bottom of this
+      // handler instead of proposing or booking anything.
     }
 
     // Deterministic replies for local dev / demos without spending on OpenAI.
