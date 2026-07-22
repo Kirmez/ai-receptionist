@@ -150,15 +150,20 @@ export async function GET(req: NextRequest) {
     const accessToken: string = longLivedData.access_token;
     const expiresInSeconds: number | undefined = longLivedData.expires_in;
 
-    // Step 3: fetch the connected profile (id + username).
+    // Step 3: fetch the connected profile. `id` here is an APP-SCOPED id
+    // (scoped to whichever Meta app made the request) — it does NOT match
+    // the ID Meta sends as sender.id/recipient.id in messaging webhooks.
+    // `user_id` is the Instagram-scoped ID (IGSID), the one stable id used
+    // across the messaging surface (webhooks, Send API recipient.id) — that's
+    // the value business resolution needs, so it's what gets saved below.
     const profileUrl = new URL("https://graph.instagram.com/me");
-    profileUrl.searchParams.set("fields", "id,username");
+    profileUrl.searchParams.set("fields", "user_id,username");
     profileUrl.searchParams.set("access_token", accessToken);
 
     const profileRes = await fetch(profileUrl);
     const profileData = await profileRes.json();
 
-    if (!profileRes.ok || !profileData.id) {
+    if (!profileRes.ok || !profileData.user_id) {
       console.error("Instagram profile fetch failed:", profileData);
       return redirectToSettings(req, { instagram_error: "profile_fetch" });
     }
@@ -170,7 +175,7 @@ export async function GET(req: NextRequest) {
     const { error } = await supabaseAdmin
       .from("businesses")
       .update({
-        instagram_account_id: profileData.id,
+        instagram_account_id: profileData.user_id,
         instagram_username: profileData.username ?? null,
         instagram_access_token: encryptSecret(accessToken),
         instagram_token_expires_at: expiresAt,

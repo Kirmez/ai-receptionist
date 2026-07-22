@@ -86,13 +86,23 @@ export async function sendWhatsAppText(
  * graph.instagram.com (not graph.facebook.com) to match the direct
  * "Instagram API with Instagram Login" OAuth flow this app uses (see
  * app/api/instagram/callback/route.ts, which also calls graph.instagram.com).
+ *
+ * @param options.humanAgent Pass true only when a real person is sending
+ * this (the human-takeover manual reply flow) — tags the message
+ * HUMAN_AGENT so it can go out beyond the standard 24-hour window. Leave
+ * false/omitted for AI-generated replies.
  */
 export async function sendInstagramText(
   businessId: string,
   recipientId: string,
   body: string,
+  options?: { humanAgent?: boolean },
 ): Promise<SendResult> {
-  console.log("[instagram send] attempting reply", { businessId, recipientId });
+  console.log("[instagram send] attempting reply", {
+    businessId,
+    recipientId,
+    humanAgent: Boolean(options?.humanAgent),
+  });
 
   const { data: business, error: businessError } = await supabaseAdmin
     .from("businesses")
@@ -122,6 +132,24 @@ export async function sendInstagramText(
     return { ok: false, error: "Could not decrypt Instagram access token" };
   }
 
+  // The HUMAN_AGENT tag lets a real person (not the bot) reply outside the
+  // standard 24-hour customer-service window, within Meta's 7-day human
+  // agent window — required specifically for the human-takeover manual
+  // reply flow. It must never be used for AI-generated replies (Meta's
+  // policy for this tag requires the message to actually come from a human
+  // agent), so this is opt-in via `options.humanAgent`, not the default.
+  // Meta must have approved the human_agent tag for this app in App Review
+  // or the send will be rejected.
+  const messagePayload: Record<string, unknown> = {
+    recipient: { id: recipientId },
+    message: { text: body },
+  };
+
+  if (options?.humanAgent) {
+    messagePayload.messaging_type = "MESSAGE_TAG";
+    messagePayload.tag = "HUMAN_AGENT";
+  }
+
   try {
     const res = await fetch(
       `https://graph.instagram.com/${GRAPH_VERSION}/${business.instagram_account_id}/messages`,
@@ -131,10 +159,7 @@ export async function sendInstagramText(
           Authorization: `Bearer ${accessToken}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          recipient: { id: recipientId },
-          message: { text: body },
-        }),
+        body: JSON.stringify(messagePayload),
       },
     );
 

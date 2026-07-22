@@ -83,6 +83,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
         business.businessId,
         conversation.visitor_id,
         parsed.data.content,
+        { humanAgent: true },
       );
       if (!instagram.ok && !instagram.skipped) {
         console.error("[instagram send] error:", instagram.error);
