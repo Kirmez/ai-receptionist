@@ -411,9 +411,7 @@ export async function POST(req: NextRequest) {
       if (closedDateWarning) {
         if (process.env.USE_MOCK_AI === "true") {
           return NextResponse.json({
-            reply: closedDateWarning.reason
-              ? `We're closed on ${closedDateWarning.requestedDate} (${closedDateWarning.reason}).${closedDateWarning.suggestedDate ? ` Would ${closedDateWarning.suggestedDate} work instead?` : " Could you choose another day?"}`
-              : `We're closed on ${closedDateWarning.requestedDate}.${closedDateWarning.suggestedDate ? ` Would ${closedDateWarning.suggestedDate} work instead?` : " Could you choose another day?"}`,
+            reply: `We don't have any availability on ${closedDateWarning.requestedDate}.${closedDateWarning.suggestedDate ? ` Would ${closedDateWarning.suggestedDate} work instead?` : " Could you choose another day?"}`,
           });
         }
 
@@ -545,9 +543,7 @@ export async function POST(req: NextRequest) {
     if (process.env.USE_MOCK_AI === "true") {
       if (closedDateWarning) {
         return NextResponse.json({
-          reply: closedDateWarning.reason
-            ? `We're closed on ${closedDateWarning.requestedDate} (${closedDateWarning.reason}).${closedDateWarning.suggestedDate ? ` Would ${closedDateWarning.suggestedDate} work instead?` : " Could you choose another day?"}`
-            : `We're closed on ${closedDateWarning.requestedDate}.${closedDateWarning.suggestedDate ? ` Would ${closedDateWarning.suggestedDate} work instead?` : " Could you choose another day?"}`,
+          reply: `We don't have any availability on ${closedDateWarning.requestedDate}.${closedDateWarning.suggestedDate ? ` Would ${closedDateWarning.suggestedDate} work instead?` : " Could you choose another day?"}`,
         });
       }
       if (schedulingGapWarning) {

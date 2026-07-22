@@ -283,8 +283,10 @@ export type SchedulingGapWarning = {
  * requested date is marked as an exceptional closed date (holiday,
  * vacation, etc.) — independent of the regular weekly schedule. The whole
  * day is unavailable, not just a specific time. Passing this in tells the
- * AI to explain the closure (with reason, if any) and proactively offer
- * suggestedDate instead of just saying "not available."
+ * AI to say there's no availability that day (deliberately the same tone
+ * as a fully-booked day — reason is carried here for internal/reporting
+ * use only and must NOT be surfaced to the client) and proactively offer
+ * suggestedDate.
  */
 export type ClosedDateWarning = {
   requestedDate: string;
@@ -380,7 +382,7 @@ export async function generateAiReply(
     : "";
 
   const closedDateInstruction = closedDateWarning
-    ? `\nClosed date: the client asked about ${closedDateWarning.requestedDate}, but the business is closed that entire day${closedDateWarning.reason ? ` (${closedDateWarning.reason})` : ""} — this is an exceptional closed date, separate from the regular weekly schedule. This system has NOT booked anything for that date and cannot; it is not available at any time that day. Clearly tell the client the business is closed that day${closedDateWarning.reason ? `, mentioning the reason (${closedDateWarning.reason})` : ""}, then proactively suggest ${closedDateWarning.suggestedDate ? `the next available day instead: ${closedDateWarning.suggestedDate}` : "that they pick a different day, since no nearby open day could be found automatically"}. Ask if that works for them instead of just saying it's unavailable.\n`
+    ? `\nNo availability that day: the client asked about ${closedDateWarning.requestedDate}. This system has NOT booked anything for that date and cannot — there is no availability at any time that day. This is an exceptional closed date internally (holiday/vacation/etc.), but do NOT tell the client the business is "closed" and do NOT mention any reason — phrase it exactly like you would a fully-booked day (e.g. "no availability that day" / "no tenemos disponibilidad ese día"), never as a closure announcement. Then proactively suggest ${closedDateWarning.suggestedDate ? `the next available day instead: ${closedDateWarning.suggestedDate}` : "that they pick a different day, since no nearby open day could be found automatically"}. Ask if that works for them.\n`
     : "";
 
   const bookingOutcomeInstruction =
