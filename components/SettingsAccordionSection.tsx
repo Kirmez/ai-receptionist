@@ -10,6 +10,11 @@ type SettingsAccordionSectionProps = {
    * without opening it. Omit if there's nothing meaningful to preview. */
   subtitle?: string | null;
   defaultOpen?: boolean;
+  /** Stable DOM id so the Setup Checklist can jump straight to this
+   * section (find it, expand it, scroll it into view) — see
+   * components/SetupChecklistCard.tsx. Purely additive: sections without
+   * one behave exactly as before. */
+  id?: string;
   children: React.ReactNode;
 };
 
@@ -17,13 +22,17 @@ export default function SettingsAccordionSection({
   title,
   subtitle,
   defaultOpen = false,
+  id,
   children,
 }: SettingsAccordionSectionProps) {
   const [open, setOpen] = useState(defaultOpen);
   const contentId = useId();
 
   return (
-    <section className="mt-4 overflow-hidden rounded-2xl border border-pine/10 bg-white shadow-sm first:mt-0">
+    <section
+      id={id}
+      className="mt-4 overflow-hidden rounded-2xl border border-pine/10 bg-white shadow-sm first:mt-0 scroll-mt-4"
+    >
       <button
         type="button"
         onClick={() => setOpen((current) => !current)}

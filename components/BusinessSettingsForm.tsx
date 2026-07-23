@@ -17,7 +17,6 @@ type BusinessSettingsFormProps = {
     workday_end: string | null;
     slot_interval_minutes: number | null;
     open_weekdays: number[] | null;
-    google_calendar_id: string | null;
   };
 };
 
@@ -34,10 +33,6 @@ export default function BusinessSettingsForm({
   const [website, setWebsite] = useState(business.website || "");
   const [defaultLanguage, setDefaultLanguage] = useState(
     business.default_language || "es",
-  );
-
-  const [googleCalendarId, setGoogleCalendarId] = useState(
-    business.google_calendar_id || "",
   );
 
   const [slotIntervalMinutes, setSlotIntervalMinutes] = useState(
@@ -65,7 +60,6 @@ export default function BusinessSettingsForm({
           website,
           default_language: defaultLanguage,
           slot_interval_minutes: slotIntervalMinutes,
-          google_calendar_id: googleCalendarId,
         }),
       });
 
@@ -136,19 +130,6 @@ export default function BusinessSettingsForm({
             <option value="en">{t.businessForm.languageEnglish}</option>
             <option value="ru">{t.businessForm.languageRussian}</option>
           </select>
-        </label>
-
-        <label className="grid gap-1 text-sm">
-          <span className="font-medium">{t.businessForm.googleCalendarLabel}</span>
-          <input
-            value={googleCalendarId}
-            onChange={(event) => setGoogleCalendarId(event.target.value)}
-            placeholder={t.businessForm.googleCalendarPlaceholder}
-            className="rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-black"
-          />
-          <span className="text-xs text-gray-500">
-            {t.businessForm.googleCalendarHelp}
-          </span>
         </label>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">

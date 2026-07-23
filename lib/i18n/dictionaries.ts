@@ -156,9 +156,6 @@ export type Dictionary = {
     languageSpanish: string;
     languageEnglish: string;
     languageRussian: string;
-    googleCalendarLabel: string;
-    googleCalendarPlaceholder: string;
-    googleCalendarHelp: string;
     slotInterval: string;
     saveSettings: string;
     savedAlert: string;
@@ -259,6 +256,38 @@ export type Dictionary = {
       profileFetch: string;
       saveFailed: string;
       unknown: string;
+    };
+  };
+  whatsapp: {
+    heading: string;
+    connectedDescription: string;
+    notConnectedTitle: string;
+    notConnectedDescription: string;
+  };
+  googleCalendar: {
+    heading: string;
+    description: string;
+    connectedLabel: string;
+    label: string;
+    placeholder: string;
+    help: string;
+    save: string;
+    savedAlert: string;
+    saveErrorAlert: string;
+    remove: string;
+    confirmRemove: string;
+  };
+  setupChecklist: {
+    heading: string;
+    description: string;
+    allCompleteMessage: string;
+    dismiss: string;
+    items: {
+      servicesAdded: string;
+      workingHoursSet: string;
+      whatsappConnected: string;
+      instagramConnected: string;
+      calendarConnected: string;
     };
   };
   appointmentBooking: {
@@ -429,10 +458,6 @@ const en: Dictionary = {
     languageSpanish: "Spanish",
     languageEnglish: "English",
     languageRussian: "Russian",
-    googleCalendarLabel: "Google Calendar ID",
-    googleCalendarPlaceholder: "e.g. your-clinic@group.calendar.google.com",
-    googleCalendarHelp:
-      "Make sure the shared service account is invited to this calendar.",
     slotInterval: "Slot interval",
     saveSettings: "Save settings",
     savedAlert: "Business settings saved.",
@@ -542,6 +567,42 @@ const en: Dictionary = {
         "Connected to Instagram, but couldn't load the account details.",
       saveFailed: "Could not save the Instagram connection. Please try again.",
       unknown: "Something went wrong connecting Instagram.",
+    },
+  },
+  whatsapp: {
+    heading: "WhatsApp",
+    connectedDescription:
+      "Your AI receptionist is live on WhatsApp and replying to messages automatically.",
+    notConnectedTitle: "Not connected yet",
+    notConnectedDescription:
+      "WhatsApp is set up by the Airila team, not a self-serve connection — contact us to get your WhatsApp number wired up so the AI receptionist can reply there too.",
+  },
+  googleCalendar: {
+    heading: "Google Calendar",
+    description:
+      "Connect your Google Calendar so appointments booked by the AI receptionist sync automatically — no double-checking a separate booking list.",
+    connectedLabel: "Connected",
+    label: "Google Calendar ID",
+    placeholder: "e.g. your-clinic@group.calendar.google.com",
+    help: "Make sure the shared service account is invited to this calendar.",
+    save: "Save",
+    savedAlert: "Google Calendar connected.",
+    saveErrorAlert: "Could not save the Google Calendar ID.",
+    remove: "Remove",
+    confirmRemove:
+      "Remove this Google Calendar connection? Appointments will stop syncing until you reconnect.",
+  },
+  setupChecklist: {
+    heading: "Setup checklist",
+    description: "Get fully set up so your AI receptionist can do its job.",
+    allCompleteMessage: "✓ All set up!",
+    dismiss: "Dismiss",
+    items: {
+      servicesAdded: "Add your services or FAQs",
+      workingHoursSet: "Set your weekly working hours",
+      whatsappConnected: "Connect WhatsApp",
+      instagramConnected: "Connect Instagram",
+      calendarConnected: "Connect Google Calendar",
     },
   },
   appointmentBooking: {
@@ -714,10 +775,6 @@ const es: Dictionary = {
     languageSpanish: "Español",
     languageEnglish: "Inglés",
     languageRussian: "Ruso",
-    googleCalendarLabel: "ID de Google Calendar",
-    googleCalendarPlaceholder: "p. ej. tu-clinica@group.calendar.google.com",
-    googleCalendarHelp:
-      "Asegúrate de invitar a la cuenta de servicio compartida a este calendario.",
     slotInterval: "Intervalo de citas",
     saveSettings: "Guardar ajustes",
     savedAlert: "Configuración del negocio guardada.",
@@ -829,6 +886,42 @@ const es: Dictionary = {
       saveFailed:
         "No se pudo guardar la conexión con Instagram. Inténtalo de nuevo.",
       unknown: "Algo salió mal al conectar Instagram.",
+    },
+  },
+  whatsapp: {
+    heading: "WhatsApp",
+    connectedDescription:
+      "Tu recepcionista con IA ya está activa en WhatsApp y responde mensajes automáticamente.",
+    notConnectedTitle: "Todavía no conectado",
+    notConnectedDescription:
+      "WhatsApp lo configura el equipo de Airila, no es una conexión autoservicio — contáctanos para activar tu número de WhatsApp y que la IA también responda ahí.",
+  },
+  googleCalendar: {
+    heading: "Google Calendar",
+    description:
+      "Conecta tu Google Calendar para que las citas reservadas por la IA se sincronicen automáticamente — sin tener que revisar una lista aparte.",
+    connectedLabel: "Conectado",
+    label: "ID de Google Calendar",
+    placeholder: "p. ej. tu-clinica@group.calendar.google.com",
+    help: "Asegúrate de invitar a la cuenta de servicio compartida a este calendario.",
+    save: "Guardar",
+    savedAlert: "Google Calendar conectado.",
+    saveErrorAlert: "No se pudo guardar el ID de Google Calendar.",
+    remove: "Quitar",
+    confirmRemove:
+      "¿Quitar esta conexión de Google Calendar? Las citas dejarán de sincronizarse hasta que vuelvas a conectarlo.",
+  },
+  setupChecklist: {
+    heading: "Lista de configuración",
+    description: "Termina de configurar todo para que tu IA pueda hacer su trabajo.",
+    allCompleteMessage: "✓ ¡Todo configurado!",
+    dismiss: "Descartar",
+    items: {
+      servicesAdded: "Añade tus servicios o preguntas frecuentes",
+      workingHoursSet: "Configura tu horario semanal",
+      whatsappConnected: "Conecta WhatsApp",
+      instagramConnected: "Conecta Instagram",
+      calendarConnected: "Conecta Google Calendar",
     },
   },
   appointmentBooking: {
