@@ -56,6 +56,12 @@ flow; do this manually per clinic:
    agreed before the account went live. Leave it `null` only for accounts
    created before this column existed.
 
+**Internal onboarding tracker** (`/admin/onboarding`) — set
+`INTERNAL_ADMIN_USER_ID` to your own Supabase Auth user id (Dashboard →
+Authentication → Users, copy the UUID) so this page is visible to you and
+nobody else; anyone else's `business.userId` gets redirected away. Leaving
+it unset hides the page entirely.
+
 ## 4. Run
 
 ```bash
