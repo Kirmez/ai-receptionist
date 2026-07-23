@@ -44,6 +44,18 @@ supabase db push
 The demo business id (`c44ffb47-...`) matches `constants/demoBusiness.ts`, so
 the app works immediately after seeding.
 
+**Creating a new business's admin account** — there's no self-serve signup
+flow; do this manually per clinic:
+1. Create the Supabase Auth user (Dashboard → Authentication → Users, or
+   `supabase.auth.admin.createUser()`).
+2. Insert a `business_members` row linking that user to the business.
+3. After confirming the owner has actually accepted the Terms and
+   Conditions and Data Processing Agreement (Acuerdo de Encargado de
+   Tratamiento), set `business_members.terms_accepted_at` to the current
+   timestamp on that same row — this is the compliance record that they
+   agreed before the account went live. Leave it `null` only for accounts
+   created before this column existed.
+
 ## 4. Run
 
 ```bash

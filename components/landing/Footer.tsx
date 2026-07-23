@@ -105,6 +105,14 @@ export default function Footer() {
                   Política de cookies
                 </a>
               </li>
+              <li>
+                <a
+                  href="/acuerdo-encargado-tratamiento"
+                  className="transition hover:text-charcoal"
+                >
+                  Acuerdo de Encargado del Tratamiento
+                </a>
+              </li>
             </ul>
           </div>
         </div>
