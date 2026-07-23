@@ -41,8 +41,10 @@ function StatusDot({ done }: { done: boolean }) {
  */
 export default function OnboardingTable({
   rows: initialRows,
+  highlightId,
 }: {
   rows: OnboardingRow[];
+  highlightId?: string;
 }) {
   const [rows, setRows] = useState(initialRows);
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -92,7 +94,7 @@ export default function OnboardingTable({
 
   return (
     <div className="overflow-x-auto rounded-lg border border-gray-200">
-      <table className="w-full min-w-[900px] border-collapse text-left text-sm">
+      <table className="w-full min-w-225 border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-gray-200 bg-gray-50">
             <th className="px-3 py-2 font-medium">Business</th>
@@ -111,7 +113,12 @@ export default function OnboardingTable({
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.id} className="border-b border-gray-100 align-top">
+            <tr
+              key={row.id}
+              className={`border-b border-gray-100 align-top ${
+                row.id === highlightId ? "bg-yellow-50" : ""
+              }`}
+            >
               <td className="px-3 py-2 font-medium">{row.name}</td>
               <td className="px-3 py-2 whitespace-nowrap text-gray-500">
                 {row.createdAt

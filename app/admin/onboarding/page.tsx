@@ -7,7 +7,14 @@ import OnboardingTable, {
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminOnboardingPage() {
+type PageProps = {
+  searchParams: Promise<{ highlight?: string }>;
+};
+
+export default async function AdminOnboardingPage({
+  searchParams,
+}: PageProps) {
+  const { highlight } = await searchParams;
   const business = await getCurrentBusiness();
 
   if (!business) {
@@ -121,15 +128,23 @@ export default async function AdminOnboardingPage() {
               first.
             </p>
           </div>
-          <a
-            href="/admin/leads"
-            className="text-sm text-gray-600 underline hover:text-black"
-          >
-            ← Back to dashboard
-          </a>
+          <div className="flex items-center gap-4">
+            <a
+              href="/admin/onboarding/new"
+              className="rounded bg-black px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-800"
+            >
+              + Add new business
+            </a>
+            <a
+              href="/admin/leads"
+              className="text-sm text-gray-600 underline hover:text-black"
+            >
+              ← Back to dashboard
+            </a>
+          </div>
         </div>
 
-        <OnboardingTable rows={rows} />
+        <OnboardingTable rows={rows} highlightId={highlight} />
       </div>
     </main>
   );
