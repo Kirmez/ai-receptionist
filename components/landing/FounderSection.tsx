@@ -34,7 +34,7 @@ export default function FounderSection({
   return (
     <section className="py-20 sm:py-28">
       <Container>
-        <div className="grid gap-12 rounded-[32px] border border-charcoal/8 bg-white/70 p-10 lg:grid-cols-[0.4fr_0.6fr] lg:items-center lg:gap-16 lg:p-14">
+        <div className="grid gap-12 rounded-4xl border border-charcoal/8 bg-white/70 p-10 lg:grid-cols-[0.4fr_0.6fr] lg:items-center lg:gap-16 lg:p-14">
           <Reveal>
             <PlaceholderPhoto
               src="/images/founder.jpeg"
