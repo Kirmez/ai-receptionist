@@ -20,6 +20,14 @@ export default defineConfig({
       NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-anon-key",
       SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key",
       TOKEN_ENCRYPTION_KEY: "0".repeat(64),
+      // lib/googleCalendar.ts constructs a real googleapis JWT client at
+      // module load time and throws if these are missing — dummy values
+      // let any test file import it (or import a route that imports it)
+      // without crashing. The JWT constructor doesn't validate key format
+      // until actually used for signing, which no test here does; routes
+      // that touch `calendar.events.*` mock @/lib/googleCalendar entirely.
+      GOOGLE_CLIENT_EMAIL: "test@example.iam.gserviceaccount.com",
+      GOOGLE_PRIVATE_KEY: "-----BEGIN PRIVATE KEY-----\ntest\n-----END PRIVATE KEY-----\n",
     },
   },
 });

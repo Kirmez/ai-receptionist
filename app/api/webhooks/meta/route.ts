@@ -150,7 +150,12 @@ export async function POST(req: NextRequest) {
 type InboundChannel = "whatsapp" | "instagram";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-async function handlePayload(payload: any) {
+// Exported (only) so test/api/webhooks-meta.test.ts can drive the actual
+// message-handling logic directly with a constructed payload/args, instead
+// of going through the full POST handler's raw-body + HMAC signing dance
+// for every test — POST itself is still covered separately for the
+// signature-verification and payload-parsing behavior that's unique to it.
+export async function handlePayload(payload: any) {
   const entries = payload?.entry || [];
 
   for (const entry of entries) {
@@ -228,7 +233,7 @@ async function handlePayload(payload: any) {
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
-async function handleInboundMessage({
+export async function handleInboundMessage({
   businessId,
   channel,
   externalVisitorId,

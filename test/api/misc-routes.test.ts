@@ -1,0 +1,231 @@
+import { vi, describe, it, expect, beforeEach } from "vitest";
+import { NextRequest } from "next/server";
+import { createSupabaseAdminMock, ok } from "../mocks/supabaseAdmin";
+
+const mockState = vi.hoisted(() => ({
+  current: null as unknown as ReturnType<
+    typeof import("../mocks/supabaseAdmin").createSupabaseAdminMock
+  >,
+}));
+
+vi.mock("@/lib/supabaseAdmin", () => ({
+  supabaseAdmin: new Proxy(
+    {},
+    {
+      get(_target, prop) {
+        return (mockState.current as unknown as Record<string, unknown>)[
+          prop as string
+        ];
+      },
+    },
+  ),
+}));
+
+const getCurrentBusinessMock = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/getCurrentBusiness", () => ({
+  getCurrentBusiness: getCurrentBusinessMock,
+}));
+
+const sendEmailMock = vi.hoisted(() => vi.fn().mockResolvedValue({ ok: true }));
+vi.mock("@/lib/email", () => ({
+  sendEmail: sendEmailMock,
+}));
+
+const calendarGetMock = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/googleCalendar", () => ({
+  calendar: { calendars: { get: calendarGetMock } },
+  getCalendarId: (business: { google_calendar_id: string | null }) =>
+    business.google_calendar_id || "primary",
+}));
+
+const { PATCH: languagePATCH } = await import("@/app/api/account/language/route");
+const { POST: demoRequestPOST } = await import("@/app/api/demo-requests/route");
+const { POST: extractLeadPOST } = await import("@/app/api/extract-lead/route");
+const { GET: diagnosticsGET } = await import("@/app/api/diagnostics/route");
+const { GET: calendarTestGET } = await import("@/app/api/calendar/test/route");
+
+const BUSINESS_ID = "biz-1";
+
+function req(method: string, body?: unknown): NextRequest {
+  return new NextRequest("http://localhost/api/test", {
+    method,
+    headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  getCurrentBusinessMock.mockResolvedValue({
+    userId: "user-1",
+    businessId: BUSINESS_ID,
+    uiLanguage: "en",
+  });
+  mockState.current = createSupabaseAdminMock({});
+});
+
+describe("PATCH /api/account/language", () => {
+  it("requires auth", async () => {
+    getCurrentBusinessMock.mockResolvedValue(null);
+    const res = await languagePATCH(req("PATCH", { ui_language: "es" }));
+    expect(res.status).toBe(401);
+  });
+
+  it("rejects an unsupported language code", async () => {
+    const res = await languagePATCH(req("PATCH", { ui_language: "fr" }));
+    expect(res.status).toBe(400);
+  });
+
+  it("updates the caller's own dashboard language preference", async () => {
+    mockState.current = createSupabaseAdminMock({ business_members: ok(null) });
+
+    const res = await languagePATCH(req("PATCH", { ui_language: "es" }));
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.success).toBe(true);
+
+    const writes = mockState.current.writes("business_members");
+    expect(writes[0].payload).toEqual({ ui_language: "es" });
+  });
+});
+
+describe("POST /api/demo-requests", () => {
+  const VALID_BODY = {
+    name: "Laura",
+    clinic: "Beauty Clinic Madrid",
+    email: "laura@clinic.test",
+    phone: "+34612345678",
+    contactMethod: "email",
+  };
+
+  it("rejects an invalid email", async () => {
+    const res = await demoRequestPOST(
+      req("POST", { ...VALID_BODY, email: "not-an-email" }),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  it("sends the request as an email to the business contact address", async () => {
+    const res = await demoRequestPOST(req("POST", VALID_BODY));
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.success).toBe(true);
+    expect(sendEmailMock).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.stringContaining("Beauty Clinic Madrid"),
+      expect.stringContaining("laura@clinic.test"),
+    );
+  });
+
+  it("returns an error when the email genuinely fails to send", async () => {
+    sendEmailMock.mockResolvedValue({ ok: false, skipped: false, error: "smtp down" });
+
+    const res = await demoRequestPOST(req("POST", VALID_BODY));
+    expect(res.status).toBe(500);
+  });
+
+  it("still succeeds when email sending is simply not configured (skipped)", async () => {
+    sendEmailMock.mockResolvedValue({ ok: false, skipped: true });
+
+    const res = await demoRequestPOST(req("POST", VALID_BODY));
+    expect(res.status).toBe(200);
+  });
+});
+
+describe("POST /api/extract-lead", () => {
+  it("rejects empty text", async () => {
+    const res = await extractLeadPOST(req("POST", { text: "   " }));
+    expect(res.status).toBe(400);
+  });
+
+  it("extracts a lead from real text using the shared extraction logic", async () => {
+    const res = await extractLeadPOST(
+      req("POST", { text: "Mi teléfono es 612345678, quiero botox" }),
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.isLead).toBe(true);
+    expect(body.lead.phone).toBe("+34612345678");
+    expect(body.lead.service).toBe("botox");
+  });
+
+  it("reports isLead: false when no phone number is found", async () => {
+    const res = await extractLeadPOST(
+      req("POST", { text: "¿Cuáles son vuestros horarios?" }),
+    );
+    const body = await res.json();
+
+    expect(body.isLead).toBe(false);
+  });
+});
+
+describe("GET /api/diagnostics", () => {
+  it("requires auth", async () => {
+    getCurrentBusinessMock.mockResolvedValue(null);
+    const res = await diagnosticsGET();
+    expect(res.status).toBe(401);
+  });
+
+  it("reports memory and rate-limit stats for an authenticated admin", async () => {
+    const res = await diagnosticsGET();
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(typeof body.uptimeSeconds).toBe("number");
+    expect(typeof body.memoryMB.heapUsed).toBe("number");
+    expect(typeof body.rateLimitStoreSize).toBe("number");
+  });
+});
+
+describe("GET /api/calendar/test", () => {
+  it("requires auth", async () => {
+    getCurrentBusinessMock.mockResolvedValue(null);
+    const res = await calendarTestGET();
+    expect(res.status).toBe(401);
+  });
+
+  it("returns 404 when the business can't be loaded", async () => {
+    mockState.current = createSupabaseAdminMock({
+      businesses: { data: null, error: { message: "not found" } },
+    });
+
+    const res = await calendarTestGET();
+    expect(res.status).toBe(404);
+  });
+
+  it("returns the connected calendar's info on success", async () => {
+    mockState.current = createSupabaseAdminMock({
+      businesses: ok({ google_calendar_id: "clinic@group.calendar.google.com" }),
+    });
+    calendarGetMock.mockResolvedValue({
+      data: { id: "clinic@group.calendar.google.com", summary: "Clinic Calendar", timeZone: "Europe/Madrid" },
+    });
+
+    const res = await calendarTestGET();
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.success).toBe(true);
+    expect(body.calendar.summary).toBe("Clinic Calendar");
+    expect(calendarGetMock).toHaveBeenCalledWith({
+      calendarId: "clinic@group.calendar.google.com",
+    });
+  });
+
+  it("reports failure (not a throw) when the Google Calendar API call errors", async () => {
+    mockState.current = createSupabaseAdminMock({
+      businesses: ok({ google_calendar_id: null }),
+    });
+    calendarGetMock.mockRejectedValue(new Error("calendarNotFound"));
+
+    const res = await calendarTestGET();
+    const body = await res.json();
+
+    expect(res.status).toBe(500);
+    expect(body.success).toBe(false);
+    expect(body.error).toContain("calendarNotFound");
+  });
+});
