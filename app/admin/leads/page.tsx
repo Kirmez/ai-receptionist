@@ -19,6 +19,25 @@ function leadSecondaryLine(
   return parts.length ? parts.join(" · ") : null;
 }
 
+/**
+ * leads.phone holds an "instagram:<IGSID>" placeholder for Instagram-
+ * sourced leads (see app/api/webhooks/meta/route.ts) — that raw value is
+ * only meant for internal identity/dedupe matching, never for display.
+ * Shows the sender's real @username when we've managed to fetch one,
+ * falling back to a plain "Instagram" label (rather than the ugly
+ * placeholder) for the rare case it hasn't been resolved yet.
+ */
+function leadContactLabel(lead: {
+  source: string | null;
+  phone: string | null;
+  instagram_username: string | null;
+}): string | null {
+  if (lead.source === "instagram") {
+    return lead.instagram_username ? `@${lead.instagram_username}` : "Instagram";
+  }
+  return lead.phone;
+}
+
 export default async function AdminLeadsPage() {
   const business = await getCurrentBusiness();
 
@@ -98,7 +117,7 @@ export default async function AdminLeadsPage() {
                   {lead.name || "-"}
                 </td>
                 <td className="whitespace-nowrap border-b px-4 py-3">
-                  {lead.phone || "-"}
+                  {leadContactLabel(lead) || "-"}
                 </td>
                 <td className="whitespace-nowrap border-b px-4 py-3">
                   {lead.email || "-"}
@@ -139,7 +158,10 @@ export default async function AdminLeadsPage() {
       {/* Mobile: card list */}
       <div className="space-y-3 md:hidden">
         {leads?.map((lead) => {
-          const secondary = leadSecondaryLine(lead.service, lead.phone);
+          const secondary = leadSecondaryLine(
+            lead.service,
+            leadContactLabel(lead),
+          );
 
           return (
             <div

@@ -19,6 +19,7 @@ import {
 } from "@/lib/appointmentService";
 import { matchServiceFromConversation } from "@/lib/matchService";
 import { sendWhatsAppText, sendInstagramText } from "@/lib/notifications";
+import { fetchInstagramUsername } from "@/lib/instagramProfile";
 import { extractDateFromText } from "@/lib/extractDateFromText";
 import { extractTimeFromText } from "@/lib/extractTimeFromText";
 import { extractLeadFromText } from "@/lib/extractLead";
@@ -276,6 +277,28 @@ async function handleInboundMessage({
       ? normalizePhone(`+${externalVisitorId.replace(/^\+/, "")}`)
       : `instagram:${externalVisitorId}`;
 
+  // For Instagram, best-effort resolve the sender's @username so the admin
+  // Leads page can show something readable instead of the raw IGSID
+  // placeholder above. Only fetched once — if a lead already has one
+  // stored, skip the Graph API call entirely rather than doing it on every
+  // inbound message. Omitted from the upsert payload when unavailable, so
+  // it's never overwritten with null once set.
+  let instagramUsername: string | undefined;
+
+  if (channel === "instagram") {
+    const { data: existingLead } = await supabaseAdmin
+      .from("leads")
+      .select("instagram_username")
+      .eq("business_id", businessId)
+      .eq("phone", phone)
+      .maybeSingle();
+
+    instagramUsername =
+      existingLead?.instagram_username ??
+      (await fetchInstagramUsername(businessId, externalVisitorId)) ??
+      undefined;
+  }
+
   // 1) Ensure a lead exists for this phone (or Instagram placeholder).
   const { error: leadError } = await supabaseAdmin
     .from("leads")
@@ -285,6 +308,7 @@ async function handleInboundMessage({
         phone,
         source: channel,
         message: text,
+        ...(instagramUsername ? { instagram_username: instagramUsername } : {}),
       },
       { onConflict: "business_id,phone" },
     );
