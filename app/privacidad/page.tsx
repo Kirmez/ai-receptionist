@@ -11,6 +11,10 @@ export const metadata: Metadata = {
     "Cómo AIrila recopila, utiliza y protege los datos de clínicas y pacientes al usar la recepcionista con inteligencia artificial.",
   alternates: {
     canonical: "/privacidad",
+    languages: {
+      es: "/privacidad",
+      en: "/en/privacidad",
+    },
   },
 };
 
@@ -38,7 +42,7 @@ function Section({
 export default function PrivacyPage() {
   return (
     <main className="bg-ivory">
-      <Nav />
+      <Nav locale="es" />
 
       <article className="py-16 sm:py-24">
         <Container className="max-w-3xl">
@@ -305,7 +309,7 @@ export default function PrivacyPage() {
         </Container>
       </article>
 
-      <Footer />
+      <Footer locale="es" />
     </main>
   );
 }

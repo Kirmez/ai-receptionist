@@ -17,6 +17,10 @@ export const metadata: Metadata = {
     "Acuerdo de Encargado del Tratamiento (DPA) de Airila, en cumplimiento del artículo 28 del RGPD.",
   alternates: {
     canonical: "/acuerdo-encargado-tratamiento",
+    languages: {
+      es: "/acuerdo-encargado-tratamiento",
+      en: "/en/acuerdo-encargado-tratamiento",
+    },
   },
 };
 
@@ -146,7 +150,7 @@ function Section({
 export default function DpaPage() {
   return (
     <main className="bg-ivory">
-      <Nav />
+      <Nav locale="es" />
 
       <article className="py-16 sm:py-24">
         <Container className="max-w-3xl">
@@ -371,7 +375,7 @@ export default function DpaPage() {
         </Container>
       </article>
 
-      <Footer />
+      <Footer locale="es" />
     </main>
   );
 }

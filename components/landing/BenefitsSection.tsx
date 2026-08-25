@@ -2,17 +2,48 @@ import SectionHeading from "./ui/SectionHeading";
 import Reveal from "./ui/Reveal";
 import Container from "./ui/Container";
 import PlaceholderPhoto from "./ui/PlaceholderPhoto";
+import type { SiteLocale } from "@/lib/i18n/site";
 
-const benefits = [
-  { title: "Responde en segundos", description: "Sin esperas para el paciente, a cualquier hora." },
-  { title: "Disponible las 24 horas", description: "También fuera del horario de la clínica." },
-  { title: "Reduce el trabajo repetitivo", description: "Menos preguntas repetidas para el equipo de recepción." },
-  { title: "Convierte más visitas web en oportunidades", description: "Cada conversación queda registrada como lead." },
-  { title: "Mejor experiencia para el paciente", description: "Respuestas claras, en su idioma, sin esperar al teléfono." },
-  { title: "Gestión centralizada", description: "Leads y conversaciones en un único panel." },
-];
+const copy = {
+  es: {
+    eyebrow: "Para dueños y gerentes de clínica",
+    title: "Menos trabajo repetitivo, más citas reservadas",
+    description:
+      "Pensado para el resultado que le importa a la clínica: más pacientes atendidos y más citas en la agenda, sin sobrecargar al equipo.",
+    photoAlt: "Profesional de una clínica revisando citas y pacientes en una tablet",
+    benefits: [
+      { title: "Responde en segundos", description: "Sin esperas para el paciente, a cualquier hora." },
+      { title: "Disponible las 24 horas", description: "También fuera del horario de la clínica." },
+      { title: "Reduce el trabajo repetitivo", description: "Menos preguntas repetidas para el equipo de recepción." },
+      { title: "Convierte más visitas web en oportunidades", description: "Cada conversación queda registrada como lead." },
+      { title: "Mejor experiencia para el paciente", description: "Respuestas claras, en su idioma, sin esperar al teléfono." },
+      { title: "Gestión centralizada", description: "Leads y conversaciones en un único panel." },
+    ],
+  },
+  en: {
+    eyebrow: "For clinic owners and managers",
+    title: "Less repetitive work, more appointments booked",
+    description:
+      "Built for the outcome that actually matters to the clinic: more patients seen and more appointments on the calendar, without overloading the team.",
+    photoAlt: "Clinic staff member reviewing appointments and patients on a tablet",
+    benefits: [
+      { title: "Replies in seconds", description: "No waiting for the patient, at any hour." },
+      { title: "Available around the clock", description: "Even outside the clinic's business hours." },
+      { title: "Cuts down repetitive work", description: "Fewer repeated questions for the front-desk team." },
+      { title: "Turns more website visits into opportunities", description: "Every conversation is logged as a lead." },
+      { title: "A better patient experience", description: "Clear answers, in their own language, no waiting on the phone." },
+      { title: "Centralized management", description: "Leads and conversations in a single dashboard." },
+    ],
+  },
+};
 
-export default function BenefitsSection() {
+export default function BenefitsSection({
+  locale = "es",
+}: {
+  locale?: SiteLocale;
+}) {
+  const t = copy[locale];
+
   return (
     <section className="py-20 sm:py-28">
       <Container>
@@ -20,13 +51,13 @@ export default function BenefitsSection() {
           <div>
             <SectionHeading
               align="left"
-              eyebrow="Para dueños y gerentes de clínica"
-              title="Menos trabajo repetitivo, más citas reservadas"
-              description="Pensado para el resultado que le importa a la clínica: más pacientes atendidos y más citas en la agenda, sin sobrecargar al equipo."
+              eyebrow={t.eyebrow}
+              title={t.title}
+              description={t.description}
             />
 
             <ul className="mt-10 grid gap-5 sm:grid-cols-2">
-              {benefits.map((benefit, index) => (
+              {t.benefits.map((benefit, index) => (
                 <Reveal
                   as="li"
                   key={benefit.title}
@@ -64,7 +95,7 @@ export default function BenefitsSection() {
           <Reveal delayMs={120}>
             <PlaceholderPhoto
               src="/images/tablet.jpg"
-              alt="Profesional de una clínica revisando citas y pacientes en una tablet"
+              alt={t.photoAlt}
               className="aspect-[4/5] w-full"
             />
           </Reveal>

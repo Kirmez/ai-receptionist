@@ -2,8 +2,53 @@ import Button from "./ui/Button";
 import Reveal from "./ui/Reveal";
 import { LivePulseDot } from "./ui/AiMark";
 import HeroConversation from "./HeroConversation";
+import { localePrefix, type SiteLocale } from "@/lib/i18n/site";
 
-export default function Hero() {
+const copy = {
+  es: {
+    eyebrow: "Recepcionista con IA para clínicas estéticas",
+    titleLead: "Tu clínica responde, capta pacientes y reserva citas",
+    titleHighlight: "las 24 horas",
+    description:
+      "Una recepcionista con inteligencia artificial diseñada para clínicas estéticas. Atiende consultas, recoge datos de pacientes y reserva citas directamente en tu calendario.",
+    ctaPrimary: "Solicitar una demo",
+    ctaSecondary: "Ver cómo funciona",
+    note: "Configuración personalizada para cada clínica. Sin permanencia.",
+    cardHeading: "Recepcionista de la clínica",
+    cardStatus: "En línea ahora",
+    calendarSynced: "Sincronizado con Google Calendar",
+    apptConfirmed: "Cita confirmada",
+    apptTime: "Jueves · 17:00",
+    apptService: "Valoración medicina estética",
+    newLead: "Nuevo lead",
+    leadName: "María G. · Botox",
+    leadSaved: "Guardado en el panel",
+  },
+  en: {
+    eyebrow: "AI receptionist for aesthetic clinics",
+    titleLead: "Your clinic answers, captures patients and books appointments",
+    titleHighlight: "around the clock",
+    description:
+      "An AI-powered receptionist built for aesthetic clinics. Handles inquiries, collects patient details and books appointments directly on your calendar.",
+    ctaPrimary: "Request a demo",
+    ctaSecondary: "See how it works",
+    note: "Custom setup for every clinic. No long-term commitment.",
+    cardHeading: "Clinic receptionist",
+    cardStatus: "Online now",
+    calendarSynced: "Synced with Google Calendar",
+    apptConfirmed: "Appointment confirmed",
+    apptTime: "Thursday · 5:00 PM",
+    apptService: "Aesthetic medicine consultation",
+    newLead: "New lead",
+    leadName: "María G. · Botox",
+    leadSaved: "Saved to the dashboard",
+  },
+};
+
+export default function Hero({ locale = "es" }: { locale?: SiteLocale }) {
+  const t = copy[locale];
+  const prefix = localePrefix(locale);
+
   return (
     <section
       id="top"
@@ -35,26 +80,24 @@ export default function Hero() {
                 fill="currentColor"
               />
             </svg>
-            Recepcionista con IA para clínicas estéticas
+            {t.eyebrow}
           </p>
 
           <h1 className="font-display max-w-xl text-4xl leading-[1.08] tracking-tight text-charcoal sm:text-5xl lg:text-[3.4rem]">
-            Tu clínica responde, capta pacientes y reserva citas{" "}
-            <span className="ai-gradient-text">las 24 horas</span>
+            {t.titleLead}{" "}
+            <span className="ai-gradient-text">{t.titleHighlight}</span>
           </h1>
 
           <p className="mt-6 max-w-lg text-lg leading-relaxed text-charcoal-soft">
-            Una recepcionista con inteligencia artificial diseñada para
-            clínicas estéticas. Atiende consultas, recoge datos de pacientes y
-            reserva citas directamente en tu calendario.
+            {t.description}
           </p>
 
           <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Button href="#demo" size="lg">
-              Solicitar una demo
+            <Button href={`${prefix}/#demo`} size="lg">
+              {t.ctaPrimary}
             </Button>
-            <Button href="#como-funciona" variant="secondary" size="lg">
-              Ver cómo funciona
+            <Button href={`${prefix}/#como-funciona`} variant="secondary" size="lg">
+              {t.ctaSecondary}
             </Button>
           </div>
 
@@ -74,7 +117,7 @@ export default function Hero() {
                 strokeLinejoin="round"
               />
             </svg>
-            Configuración personalizada para cada clínica. Sin permanencia.
+            {t.note}
           </div>
         </Reveal>
 
@@ -84,16 +127,14 @@ export default function Hero() {
               <div className="overflow-hidden rounded-[24px] bg-ivory-soft">
                 <div className="flex items-center justify-between bg-charcoal px-5 py-3.5 text-ivory">
                   <div>
-                    <p className="text-sm font-semibold">
-                      Recepcionista de la clínica
-                    </p>
-                    <p className="text-[11px] text-ivory/60">En línea ahora</p>
+                    <p className="text-sm font-semibold">{t.cardHeading}</p>
+                    <p className="text-[11px] text-ivory/60">{t.cardStatus}</p>
                   </div>
                   <LivePulseDot />
                 </div>
 
                 <div className="h-72 px-4 py-4">
-                  <HeroConversation />
+                  <HeroConversation locale={locale} />
                 </div>
 
                 <div className="flex items-center justify-between border-t border-charcoal/10 bg-white/70 px-4 py-3 text-[11px] text-charcoal-soft">
@@ -120,7 +161,7 @@ export default function Hero() {
                         strokeLinecap="round"
                       />
                     </svg>
-                    Sincronizado con Google Calendar
+                    {t.calendarSynced}
                   </span>
                 </div>
               </div>
@@ -132,14 +173,12 @@ export default function Hero() {
             aria-hidden
           >
             <p className="text-[11px] font-semibold uppercase tracking-wide text-rose">
-              Cita confirmada
+              {t.apptConfirmed}
             </p>
             <p className="mt-1 text-sm font-medium text-charcoal">
-              Jueves · 17:00
+              {t.apptTime}
             </p>
-            <p className="text-xs text-charcoal-soft">
-              Valoración medicina estética
-            </p>
+            <p className="text-xs text-charcoal-soft">{t.apptService}</p>
           </div>
 
           <div
@@ -161,13 +200,13 @@ export default function Hero() {
                 </svg>
               </span>
               <p className="text-[11px] font-semibold uppercase tracking-wide text-violet-strong">
-                Nuevo lead
+                {t.newLead}
               </p>
             </div>
             <p className="mt-1.5 text-sm font-medium text-charcoal">
-              María G. · Botox
+              {t.leadName}
             </p>
-            <p className="text-xs text-charcoal-soft">Guardado en el panel</p>
+            <p className="text-xs text-charcoal-soft">{t.leadSaved}</p>
           </div>
         </Reveal>
       </div>

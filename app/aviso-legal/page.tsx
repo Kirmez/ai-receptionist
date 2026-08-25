@@ -11,6 +11,10 @@ export const metadata: Metadata = {
     "Datos identificativos del titular de airila.es en cumplimiento de la LSSI-CE.",
   alternates: {
     canonical: "/aviso-legal",
+    languages: {
+      es: "/aviso-legal",
+      en: "/en/aviso-legal",
+    },
   },
 };
 
@@ -33,7 +37,7 @@ const CONTACT_EMAIL = "kirill@airila.es";
 export default function AvisoLegalPage() {
   return (
     <main className="bg-ivory">
-      <Nav />
+      <Nav locale="es" />
 
       <article className="py-16 sm:py-24">
         <Container className="max-w-3xl">
@@ -109,7 +113,7 @@ export default function AvisoLegalPage() {
         </Container>
       </article>
 
-      <Footer />
+      <Footer locale="es" />
     </main>
   );
 }

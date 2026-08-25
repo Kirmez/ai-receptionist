@@ -1,29 +1,62 @@
 import SectionHeading from "./ui/SectionHeading";
 import Reveal from "./ui/Reveal";
 import Container from "./ui/Container";
+import type { SiteLocale } from "@/lib/i18n/site";
 
-const integrations = [
-  {
-    title: "Google Calendar",
-    description: "Cada cita reservada se sincroniza con el calendario real de la clínica.",
+const copy = {
+  es: {
+    eyebrow: "Integraciones",
+    title: "Encaja con las herramientas que ya usa tu clínica",
+    integrations: [
+      {
+        title: "Google Calendar",
+        description: "Cada cita reservada se sincroniza con el calendario real de la clínica.",
+      },
+      {
+        title: "Web de la clínica",
+        description: "Se integra directamente en tu página, sin cambiar tu web actual.",
+      },
+      {
+        title: "Notificaciones por email",
+        description: "Avisos automáticos ante nuevos leads y citas.",
+      },
+      {
+        title: "Flujo de reservas existente",
+        description: "Se adapta al proceso de reserva que ya usa tu clínica.",
+      },
+      {
+        title: "Próximas integraciones",
+        description: "Seguimos ampliando conexiones según las necesidades de las clínicas.",
+      },
+    ],
   },
-  {
-    title: "Web de la clínica",
-    description: "Se integra directamente en tu página, sin cambiar tu web actual.",
+  en: {
+    eyebrow: "Integrations",
+    title: "Fits right in with the tools your clinic already uses",
+    integrations: [
+      {
+        title: "Google Calendar",
+        description: "Every booked appointment syncs with the clinic's real calendar.",
+      },
+      {
+        title: "Clinic website",
+        description: "Integrates directly into your site, without changing your current website.",
+      },
+      {
+        title: "Email notifications",
+        description: "Automatic alerts for new leads and appointments.",
+      },
+      {
+        title: "Your existing booking flow",
+        description: "Adapts to the booking process your clinic already uses.",
+      },
+      {
+        title: "More integrations coming",
+        description: "We keep adding connections based on what clinics need.",
+      },
+    ],
   },
-  {
-    title: "Notificaciones por email",
-    description: "Avisos automáticos ante nuevos leads y citas.",
-  },
-  {
-    title: "Flujo de reservas existente",
-    description: "Se adapta al proceso de reserva que ya usa tu clínica.",
-  },
-  {
-    title: "Próximas integraciones",
-    description: "Seguimos ampliando conexiones según las necesidades de las clínicas.",
-  },
-];
+};
 
 function IntegrationIcon() {
   return (
@@ -36,17 +69,20 @@ function IntegrationIcon() {
   );
 }
 
-export default function IntegrationsSection() {
+export default function IntegrationsSection({
+  locale = "es",
+}: {
+  locale?: SiteLocale;
+}) {
+  const t = copy[locale];
+
   return (
     <section className="py-20 sm:py-28">
       <Container>
-        <SectionHeading
-          eyebrow="Integraciones"
-          title="Encaja con las herramientas que ya usa tu clínica"
-        />
+        <SectionHeading eyebrow={t.eyebrow} title={t.title} />
 
         <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
-          {integrations.map((integration, index) => (
+          {t.integrations.map((integration, index) => (
             <Reveal
               key={integration.title}
               delayMs={index * 50}

@@ -9,6 +9,11 @@ import WorkingHoursManager from "@/components/WorkingHoursManager";
 import ClosedDatesManager from "@/components/ClosedDatesManager";
 import AvailableSlotsTester from "@/components/AvailableSlotsTester";
 import InstagramConnectionCard from "@/components/InstagramConnectionCard";
+import WhatsAppStatusCard from "@/components/WhatsAppStatusCard";
+import GoogleCalendarConnectionCard from "@/components/GoogleCalendarConnectionCard";
+import SetupChecklistCard, {
+  type ChecklistItem,
+} from "@/components/SetupChecklistCard";
 import AdminLogoutButton from "@/components/AdminLogoutButton";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
@@ -38,7 +43,7 @@ export default async function AdminSettingsPage({
   const { data: businessRow, error: businessError } = await supabaseAdmin
     .from("businesses")
     .select(
-      "id, name, location, phone, email, website, default_language, workday_start, workday_end, slot_interval_minutes, open_weekdays, google_calendar_id, instagram_account_id, instagram_username",
+      "id, name, location, phone, email, website, default_language, workday_start, workday_end, slot_interval_minutes, open_weekdays, google_calendar_id, instagram_account_id, instagram_username, whatsapp_phone_number_id",
     )
     .eq("id", business.businessId)
     .single();
@@ -115,6 +120,39 @@ export default async function AdminSettingsPage({
     };
   }
 
+  const checklistItems: ChecklistItem[] = [
+    {
+      key: "whatsapp",
+      label: t.setupChecklist.items.whatsappConnected,
+      done: Boolean(businessRow.whatsapp_phone_number_id),
+      sectionId: "settings-whatsapp",
+    },
+    {
+      key: "instagram",
+      label: t.setupChecklist.items.instagramConnected,
+      done: Boolean(businessRow.instagram_account_id),
+      sectionId: "settings-instagram",
+    },
+    {
+      key: "calendar",
+      label: t.setupChecklist.items.calendarConnected,
+      done: Boolean(businessRow.google_calendar_id),
+      sectionId: "settings-calendar",
+    },
+    {
+      key: "services",
+      label: t.setupChecklist.items.servicesAdded,
+      done: servicesWithSortedVariants.length > 0 || (faqs?.length ?? 0) > 0,
+      sectionId: "settings-services",
+    },
+    {
+      key: "workingHours",
+      label: t.setupChecklist.items.workingHoursSet,
+      done: (workingHours?.length ?? 0) > 0,
+      sectionId: "settings-working-hours",
+    },
+  ];
+
   return (
     <AdminLayout
       title={t.settings.title}
@@ -136,18 +174,67 @@ export default async function AdminSettingsPage({
         </div>
       </div>
 
+      <SetupChecklistCard businessId={businessRow.id} items={checklistItems} />
+
+      {/* Connection steps first — a first-time user's most urgent task is
+          getting the channels wired up, not editing hours/services. */}
       <SettingsAccordionSection
+        id="settings-whatsapp"
+        title={t.whatsapp.heading}
+        subtitle={
+          businessRow.whatsapp_phone_number_id
+            ? t.whatsapp.connectedDescription
+            : null
+        }
+        defaultOpen={!businessRow.whatsapp_phone_number_id}>
+        <WhatsAppStatusCard
+          connected={Boolean(businessRow.whatsapp_phone_number_id)}
+        />
+      </SettingsAccordionSection>
+
+      <SettingsAccordionSection
+        id="settings-instagram"
+        title={t.instagram.heading}
+        subtitle={
+          businessRow.instagram_account_id
+            ? t.instagram.connectedAs(
+                businessRow.instagram_username || "instagram_account",
+              )
+            : null
+        }
+        defaultOpen={!businessRow.instagram_account_id}>
+        <InstagramConnectionCard
+          connected={Boolean(businessRow.instagram_account_id)}
+          username={businessRow.instagram_username}
+          statusMessage={instagramStatus}
+        />
+      </SettingsAccordionSection>
+
+      <SettingsAccordionSection
+        id="settings-calendar"
+        title={t.googleCalendar.heading}
+        subtitle={businessRow.google_calendar_id || null}
+        defaultOpen={!businessRow.google_calendar_id}>
+        <GoogleCalendarConnectionCard
+          businessId={businessRow.id}
+          businessName={businessRow.name}
+          googleCalendarId={businessRow.google_calendar_id}
+        />
+      </SettingsAccordionSection>
+
+      <SettingsAccordionSection
+        id="settings-business-info"
         title={t.businessForm.heading}
         subtitle={
           businessRow.location
             ? `${businessRow.name} — ${businessRow.location}`
             : businessRow.name
-        }
-        defaultOpen>
+        }>
         <BusinessSettingsForm business={businessRow} />
       </SettingsAccordionSection>
 
       <SettingsAccordionSection
+        id="settings-working-hours"
         title={t.workingHours.heading}
         subtitle={formatWorkingHoursSummary(workingHours || [])}>
         <WorkingHoursManager
@@ -157,6 +244,7 @@ export default async function AdminSettingsPage({
       </SettingsAccordionSection>
 
       <SettingsAccordionSection
+        id="settings-closed-dates"
         title={t.closedDates.heading}
         subtitle={
           closedDates?.length
@@ -169,11 +257,14 @@ export default async function AdminSettingsPage({
         />
       </SettingsAccordionSection>
 
-      <SettingsAccordionSection title={t.availableSlots.heading}>
+      <SettingsAccordionSection
+        id="settings-available-slots"
+        title={t.availableSlots.heading}>
         <AvailableSlotsTester />
       </SettingsAccordionSection>
 
       <SettingsAccordionSection
+        id="settings-services"
         title={t.services.heading}
         subtitle={
           servicesWithSortedVariants.length
@@ -187,25 +278,10 @@ export default async function AdminSettingsPage({
       </SettingsAccordionSection>
 
       <SettingsAccordionSection
+        id="settings-faqs"
         title={t.faqs.heading}
         subtitle={faqs?.length ? t.faqs.count(faqs.length) : null}>
         <FaqManager businessId={businessRow.id} faqs={faqs || []} />
-      </SettingsAccordionSection>
-
-      <SettingsAccordionSection
-        title={t.instagram.heading}
-        subtitle={
-          businessRow.instagram_account_id
-            ? t.instagram.connectedAs(
-                businessRow.instagram_username || "instagram_account",
-              )
-            : null
-        }>
-        <InstagramConnectionCard
-          connected={Boolean(businessRow.instagram_account_id)}
-          username={businessRow.instagram_username}
-          statusMessage={instagramStatus}
-        />
       </SettingsAccordionSection>
     </AdminLayout>
   );

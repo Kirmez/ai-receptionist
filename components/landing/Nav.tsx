@@ -1,14 +1,39 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import Button from "./ui/Button";
 import { NAV_LINKS } from "@/constants/landing";
+import { localePrefix, switchLocalePath, type SiteLocale } from "@/lib/i18n/site";
 
-export default function Nav() {
+const copy = {
+  es: {
+    navLabel: "Navegación principal",
+    login: "Iniciar sesión",
+    demo: "Solicitar demo",
+    openMenu: "Abrir menú",
+    closeMenu: "Cerrar menú",
+    existingClient: "¿Ya eres cliente? Iniciar sesión",
+  },
+  en: {
+    navLabel: "Main navigation",
+    login: "Sign in",
+    demo: "Request a demo",
+    openMenu: "Open menu",
+    closeMenu: "Close menu",
+    existingClient: "Already a client? Sign in",
+  },
+};
+
+export default function Nav({ locale = "es" }: { locale?: SiteLocale }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const pathname = usePathname();
+  const t = copy[locale];
+  const prefix = localePrefix(locale);
+  const otherLocale: SiteLocale = locale === "en" ? "es" : "en";
 
   useEffect(() => {
     function onScroll() {
@@ -38,10 +63,10 @@ export default function Nav() {
       }`}
     >
       <nav
-        aria-label="Navegación principal"
+        aria-label={t.navLabel}
         className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4 lg:px-8"
       >
-        <Link href="/" className="flex items-center">
+        <Link href={prefix || "/"} className="flex items-center">
           <Image
             src="/images/big-logo.png"
             alt="AIrila"
@@ -54,12 +79,12 @@ export default function Nav() {
 
         <ul className="hidden items-center gap-8 lg:flex">
           {NAV_LINKS.map((link) => (
-            <li key={link.href}>
+            <li key={link.anchor}>
               <a
-                href={link.href}
+                href={`${prefix}/#${link.anchor}`}
                 className="text-sm font-medium text-charcoal-soft transition hover:text-charcoal"
               >
-                {link.label}
+                {link.label[locale]}
               </a>
             </li>
           ))}
@@ -67,13 +92,19 @@ export default function Nav() {
 
         <div className="hidden items-center gap-5 lg:flex">
           <Link
+            href={switchLocalePath(pathname, otherLocale)}
+            className="text-sm font-medium text-charcoal-soft transition hover:text-charcoal"
+          >
+            {otherLocale === "en" ? "EN" : "ES"}
+          </Link>
+          <Link
             href="/admin/login"
             className="text-sm font-medium text-charcoal-soft transition hover:text-charcoal"
           >
-            Iniciar sesión
+            {t.login}
           </Link>
-          <Button href="/#demo" size="md">
-            Solicitar demo
+          <Button href={`${prefix}/#demo`} size="md">
+            {t.demo}
           </Button>
         </div>
 
@@ -82,7 +113,7 @@ export default function Nav() {
           className="flex h-10 w-10 items-center justify-center rounded-full border border-charcoal/15 text-charcoal lg:hidden"
           aria-expanded={isMenuOpen}
           aria-controls="mobile-menu"
-          aria-label={isMenuOpen ? "Cerrar menú" : "Abrir menú"}
+          aria-label={isMenuOpen ? t.closeMenu : t.openMenu}
           onClick={() => setIsMenuOpen((open) => !open)}
         >
           <svg
@@ -109,31 +140,40 @@ export default function Nav() {
         >
           <ul className="flex flex-col divide-y divide-charcoal/10">
             {NAV_LINKS.map((link) => (
-              <li key={link.href}>
+              <li key={link.anchor}>
                 <a
-                  href={link.href}
+                  href={`${prefix}/#${link.anchor}`}
                   onClick={() => setIsMenuOpen(false)}
                   className="block py-3.5 text-base font-medium text-charcoal"
                 >
-                  {link.label}
+                  {link.label[locale]}
                 </a>
               </li>
             ))}
+            <li>
+              <Link
+                href={switchLocalePath(pathname, otherLocale)}
+                onClick={() => setIsMenuOpen(false)}
+                className="block py-3.5 text-base font-medium text-charcoal"
+              >
+                {otherLocale === "en" ? "English" : "Español"}
+              </Link>
+            </li>
           </ul>
           <Button
-            href="/#demo"
+            href={`${prefix}/#demo`}
             size="lg"
             className="mt-5 w-full"
             onClick={() => setIsMenuOpen(false)}
           >
-            Solicitar demo
+            {t.demo}
           </Button>
           <Link
             href="/admin/login"
             onClick={() => setIsMenuOpen(false)}
             className="mt-4 block text-center text-sm font-medium text-charcoal-soft transition hover:text-charcoal"
           >
-            ¿Ya eres cliente? Iniciar sesión
+            {t.existingClient}
           </Link>
         </div>
       )}
