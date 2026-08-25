@@ -7,16 +7,21 @@ export const BRAND_TAGLINE = "AI Reception Intelligence & Lead Assistant";
 export const LEGAL_ENTITY_NAME = "ZIABLOV VADIM";
 
 /**
- * Root-relative so these resolve correctly from any route (not just "/"),
- * e.g. the footer and nav are also rendered on /privacidad.
+ * Anchor targets shared by both languages (the section `id`s in the
+ * landing components themselves are NOT translated — purely an internal
+ * detail, invisible to visitors). `label` carries both languages so
+ * Nav/Footer can pick the right one; the leading "/" is added by the
+ * caller together with the locale prefix so these resolve correctly from
+ * any route (not just "/"), e.g. the footer and nav are also rendered on
+ * /privacidad and its /en counterpart.
  */
 export const NAV_LINKS = [
-  { href: "/#producto", label: "Producto" },
-  { href: "/#como-funciona", label: "Cómo funciona" },
-  { href: "/#funciones", label: "Funciones" },
-  { href: "/#para-clinicas", label: "Para clínicas" },
-  { href: "/#precios", label: "Precios" },
-  { href: "/#faq", label: "FAQ" },
+  { anchor: "producto", label: { es: "Producto", en: "Product" } },
+  { anchor: "como-funciona", label: { es: "Cómo funciona", en: "How it works" } },
+  { anchor: "funciones", label: { es: "Funciones", en: "Features" } },
+  { anchor: "para-clinicas", label: { es: "Para clínicas", en: "For clinics" } },
+  { anchor: "precios", label: { es: "Precios", en: "Pricing" } },
+  { anchor: "faq", label: { es: "FAQ", en: "FAQ" } },
 ] as const;
 
 export const CONTACT_EMAIL = "hello@airila.es";

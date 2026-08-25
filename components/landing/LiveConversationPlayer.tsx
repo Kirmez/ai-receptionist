@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
 import { AiMark } from "./ui/AiMark";
+import type { SiteLocale } from "@/lib/i18n/site";
 
 type ScriptItem =
   | { type: "message"; role: "patient" | "assistant"; content: string }
@@ -13,66 +14,126 @@ type ScriptItem =
       detail: string;
     };
 
-const SCRIPT: ScriptItem[] = [
-  {
-    type: "message",
-    role: "patient",
-    content: "Hola, ¿cuánto cuesta una consulta de medicina estética?",
-  },
-  {
-    type: "message",
-    role: "assistant",
-    content:
-      "Hola. La valoración inicial cuesta 50 €, que se descuenta del tratamiento si decides realizarlo. ¿Quieres que compruebe las próximas citas disponibles?",
-  },
-  { type: "message", role: "patient", content: "Sí, el jueves por la tarde." },
-  {
-    type: "message",
-    role: "assistant",
-    content:
-      "El jueves tenemos disponibilidad a las 17:00 y a las 18:30. ¿Cuál prefieres?",
-  },
-  {
-    type: "message",
-    role: "patient",
-    content: "Las 17:00. Me llamo Laura, mi teléfono es 600 123 456.",
-  },
-  {
-    type: "event",
-    variant: "lead",
-    title: "Lead capturado",
-    detail: "Laura · 600 123 456 · Medicina estética facial",
-  },
-  {
-    type: "message",
-    role: "assistant",
-    content: "Perfecto Laura, te reservo la cita del jueves a las 17:00.",
-  },
-  {
-    type: "event",
-    variant: "booking",
-    title: "Cita reservada y sincronizada",
-    detail: "Jueves · 17:00 · Google Calendar",
-  },
-  {
-    type: "message",
-    role: "patient",
-    content: "Genial, ¿podría hablar con alguien sobre financiación?",
-  },
-  {
-    type: "event",
-    variant: "handoff",
-    title: "Escalado al equipo de la clínica",
-    detail: "Una persona del equipo continuará la conversación",
-  },
-];
+const SCRIPTS: Record<SiteLocale, ScriptItem[]> = {
+  es: [
+    {
+      type: "message",
+      role: "patient",
+      content: "Hola, ¿cuánto cuesta una consulta de medicina estética?",
+    },
+    {
+      type: "message",
+      role: "assistant",
+      content:
+        "Hola. La valoración inicial cuesta 50 €, que se descuenta del tratamiento si decides realizarlo. ¿Quieres que compruebe las próximas citas disponibles?",
+    },
+    { type: "message", role: "patient", content: "Sí, el jueves por la tarde." },
+    {
+      type: "message",
+      role: "assistant",
+      content:
+        "El jueves tenemos disponibilidad a las 17:00 y a las 18:30. ¿Cuál prefieres?",
+    },
+    {
+      type: "message",
+      role: "patient",
+      content: "Las 17:00. Me llamo Laura, mi teléfono es 600 123 456.",
+    },
+    {
+      type: "event",
+      variant: "lead",
+      title: "Lead capturado",
+      detail: "Laura · 600 123 456 · Medicina estética facial",
+    },
+    {
+      type: "message",
+      role: "assistant",
+      content: "Perfecto Laura, te reservo la cita del jueves a las 17:00.",
+    },
+    {
+      type: "event",
+      variant: "booking",
+      title: "Cita reservada y sincronizada",
+      detail: "Jueves · 17:00 · Google Calendar",
+    },
+    {
+      type: "message",
+      role: "patient",
+      content: "Genial, ¿podría hablar con alguien sobre financiación?",
+    },
+    {
+      type: "event",
+      variant: "handoff",
+      title: "Escalado al equipo de la clínica",
+      detail: "Una persona del equipo continuará la conversación",
+    },
+  ],
+  en: [
+    {
+      type: "message",
+      role: "patient",
+      content: "Hi, how much does an aesthetic medicine consultation cost?",
+    },
+    {
+      type: "message",
+      role: "assistant",
+      content:
+        "Hi there. The initial consultation costs €50, which is deducted from the treatment if you go ahead. Would you like me to check the next available appointments?",
+    },
+    { type: "message", role: "patient", content: "Yes, Thursday afternoon." },
+    {
+      type: "message",
+      role: "assistant",
+      content:
+        "On Thursday we have openings at 5:00 PM and 6:30 PM. Which would you prefer?",
+    },
+    {
+      type: "message",
+      role: "patient",
+      content: "5:00 PM works. I'm Laura, my number is 600 123 456.",
+    },
+    {
+      type: "event",
+      variant: "lead",
+      title: "Lead captured",
+      detail: "Laura · 600 123 456 · Facial aesthetic medicine",
+    },
+    {
+      type: "message",
+      role: "assistant",
+      content: "Perfect Laura, I've booked your appointment for Thursday at 5:00 PM.",
+    },
+    {
+      type: "event",
+      variant: "booking",
+      title: "Appointment booked and synced",
+      detail: "Thursday · 5:00 PM · Google Calendar",
+    },
+    {
+      type: "message",
+      role: "patient",
+      content: "Great, could I speak with someone about financing options?",
+    },
+    {
+      type: "event",
+      variant: "handoff",
+      title: "Escalated to the clinic team",
+      detail: "A team member will continue the conversation",
+    },
+  ],
+};
 
 const TYPING_DELAY_MS = 1000;
 const STEP_DELAY_MS = 1500;
 const EVENT_DELAY_MS = 1100;
 const LOOP_PAUSE_MS = 4200;
 
-export default function LiveConversationPlayer() {
+export default function LiveConversationPlayer({
+  locale = "es",
+}: {
+  locale?: SiteLocale;
+}) {
+  const SCRIPT = SCRIPTS[locale];
   const [visibleCount, setVisibleCount] = useState(1);
   const [isTyping, setIsTyping] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
@@ -159,7 +220,7 @@ export default function LiveConversationPlayer() {
       cancelled = true;
       timeouts.forEach(clearTimeout);
     };
-  }, [reducedMotion, isVisible]);
+  }, [reducedMotion, isVisible, SCRIPT]);
 
   // Keep the latest message in view within the fixed-height box instead of
   // growing the box itself — the box's height must never change, or the

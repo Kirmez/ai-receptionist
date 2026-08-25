@@ -7,12 +7,17 @@ import { createServerClient } from "@supabase/ssr";
  * defense-in-depth layer on top of the per-page/per-API getCurrentBusiness()
  * checks, and also refreshes the session cookie on each request.
  *
- * The login page itself is excluded so users can reach it.
+ * The login page itself is excluded so users can reach it, along with the
+ * forgot-password request page — reaching either one is exactly what a
+ * logged-out admin needs to do. /admin/reset-password is deliberately NOT
+ * excluded: it's only ever reached with a valid (recovery or normal)
+ * session already attached, and anyone without one should be bounced to
+ * login like any other /admin page.
  */
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
-  if (pathname === "/admin/login") {
+  if (pathname === "/admin/login" || pathname === "/admin/forgot-password") {
     return NextResponse.next();
   }
 

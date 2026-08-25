@@ -1,42 +1,88 @@
 import SectionHeading from "./ui/SectionHeading";
 import Reveal from "./ui/Reveal";
 import Container from "./ui/Container";
+import { localePrefix, type SiteLocale } from "@/lib/i18n/site";
 
-const points = [
-  {
-    title: "Acceso de administración protegido",
-    description: "El panel de cada clínica requiere inicio de sesión seguro.",
+const copy = {
+  es: {
+    eyebrow: "Seguridad y privacidad",
+    title: "Diseñado teniendo en cuenta la privacidad y la gestión responsable de los datos",
+    description:
+      "Un enfoque cuidadoso con la información de tus pacientes, pensado para el día a día de una clínica.",
+    linkLabel: "Más información sobre privacidad y seguridad",
+    points: [
+      {
+        title: "Acceso de administración protegido",
+        description: "El panel de cada clínica requiere inicio de sesión seguro.",
+      },
+      {
+        title: "Separación de datos por clínica",
+        description: "La información de cada clínica se mantiene independiente del resto.",
+      },
+      {
+        title: "Configuración controlada",
+        description: "Solo tu clínica decide qué FAQs, servicios y horarios usa el asistente.",
+      },
+      {
+        title: "Historial de conversaciones",
+        description: "Cada conversación queda registrada y accesible para tu equipo.",
+      },
+      {
+        title: "Los datos son de la clínica",
+        description: "La información de tus pacientes y leads pertenece a tu clínica.",
+      },
+    ],
   },
-  {
-    title: "Separación de datos por clínica",
-    description: "La información de cada clínica se mantiene independiente del resto.",
+  en: {
+    eyebrow: "Security and privacy",
+    title: "Built with privacy and responsible data handling in mind",
+    description:
+      "A careful approach to your patients' information, designed for a clinic's day-to-day.",
+    linkLabel: "More about privacy and security",
+    points: [
+      {
+        title: "Protected admin access",
+        description: "Each clinic's dashboard requires a secure sign-in.",
+      },
+      {
+        title: "Data kept separate per clinic",
+        description: "Each clinic's information is kept independent from every other clinic's.",
+      },
+      {
+        title: "Controlled configuration",
+        description: "Only your clinic decides which FAQs, services and hours the assistant uses.",
+      },
+      {
+        title: "Conversation history",
+        description: "Every conversation is logged and accessible to your team.",
+      },
+      {
+        title: "The data belongs to the clinic",
+        description: "Your patients' and leads' information belongs to your clinic.",
+      },
+    ],
   },
-  {
-    title: "Configuración controlada",
-    description: "Solo tu clínica decide qué FAQs, servicios y horarios usa el asistente.",
-  },
-  {
-    title: "Historial de conversaciones",
-    description: "Cada conversación queda registrada y accesible para tu equipo.",
-  },
-  {
-    title: "Los datos son de la clínica",
-    description: "La información de tus pacientes y leads pertenece a tu clínica.",
-  },
-];
+};
 
-export default function SecuritySection() {
+export default function SecuritySection({
+  locale = "es",
+}: {
+  locale?: SiteLocale;
+}) {
+  const t = copy[locale];
+  const prefix = localePrefix(locale);
+
   return (
     <section className="bg-ivory-soft py-20 sm:py-28">
       <Container>
         <SectionHeading
-          eyebrow="Seguridad y privacidad"
-          title="Diseñado teniendo en cuenta la privacidad y la gestión responsable de los datos"
-          description="Un enfoque cuidadoso con la información de tus pacientes, pensado para el día a día de una clínica."
+          eyebrow={t.eyebrow}
+          title={t.title}
+          description={t.description}
         />
 
         <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {points.map((point, index) => (
+          {t.points.map((point, index) => (
             <Reveal
               key={point.title}
               delayMs={index * 50}
@@ -69,10 +115,10 @@ export default function SecuritySection() {
 
         <Reveal delayMs={200} className="mt-8 text-center">
           <a
-            href="/privacidad"
+            href={`${prefix}/privacidad`}
             className="text-sm font-medium text-charcoal underline decoration-champagne decoration-2 underline-offset-4 hover:text-charcoal-soft"
           >
-            Más información sobre privacidad y seguridad
+            {t.linkLabel}
           </a>
         </Reveal>
       </Container>

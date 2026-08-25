@@ -20,23 +20,23 @@ import Footer from "@/components/landing/Footer";
 export default function Home() {
   return (
     <main className="bg-ivory">
-      <Nav />
-      <Hero />
-      <ProblemSection />
-      <SolutionSection />
-      <LiveDemoSection />
-      <FeaturesSection />
-      <BenefitsSection />
-      <DashboardPreview />
-      <ClinicFitSection />
-      <IntegrationsSection />
-      <SecuritySection />
-      <PricingSection />
-      <FounderSection />
-      <CaseStudySection />
-      <FaqSection />
-      <DemoSection />
-      <Footer />
+      <Nav locale="es" />
+      <Hero locale="es" />
+      <ProblemSection locale="es" />
+      <SolutionSection locale="es" />
+      <LiveDemoSection locale="es" />
+      <FeaturesSection locale="es" />
+      <BenefitsSection locale="es" />
+      <DashboardPreview locale="es" />
+      <ClinicFitSection locale="es" />
+      <IntegrationsSection locale="es" />
+      <SecuritySection locale="es" />
+      <PricingSection locale="es" />
+      <FounderSection locale="es" />
+      <CaseStudySection locale="es" />
+      <FaqSection locale="es" />
+      <DemoSection locale="es" />
+      <Footer locale="es" />
       <ChatWidget defaultOpen={false} />
     </main>
   );

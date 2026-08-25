@@ -70,11 +70,18 @@ const translations: Record<
 export default function ChatWidget({
   businessId,
   defaultOpen = true,
+  initialLanguage = "es",
 }: {
   businessId?: string;
   defaultOpen?: boolean;
+  /** Starting language before any stored preference is checked — pass the
+   * page's own locale (e.g. "en" on /en) so a first-time visitor sees the
+   * widget in the language they're already reading, rather than always
+   * defaulting to Spanish. A returning visitor's own toggle choice
+   * (persisted below) still wins once loadStoredLanguage runs. */
+  initialLanguage?: Language;
 }) {
-  const [language, setLanguage] = useState<Language>("es");
+  const [language, setLanguage] = useState<Language>(initialLanguage);
   const t = translations[language];
 
   const [isOpen, setIsOpen] = useState(defaultOpen);
@@ -96,7 +103,7 @@ export default function ChatWidget({
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [initializing, setInitializing] = useState(true);
 
-  async function tryAutoSaveLead(userText: string) {
+  async function tryAutoSaveLead(userText: string, targetConversationId: string) {
     try {
       const extractRes = await fetch("/api/extract-lead", {
         method: "POST",
@@ -143,9 +150,9 @@ export default function ChatWidget({
         return;
       }
 
-      if (conversationId && visitorId && saveData.lead?.id) {
+      if (visitorId && saveData.lead?.id) {
         const linkRes = await fetch(
-          `/api/conversations/${conversationId}/link-lead`,
+          `/api/conversations/${targetConversationId}/link-lead`,
           {
             method: "PATCH",
             headers: {
@@ -225,31 +232,34 @@ export default function ChatWidget({
 
         setVisitorId(storedVisitorId);
 
-        const conversationRes = await fetch("/api/conversations", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            business_id: businessId,
-            visitor_id: storedVisitorId,
-            channel: "website",
-          }),
-        });
+        // Lookup-only — does NOT create a conversation. Creating one here
+        // unconditionally used to mean every page load (whether or not the
+        // visitor ever opened the chat) left a permanent empty "Nuevo
+        // visitante" row in the admin Conversations list. A conversation
+        // now only gets created lazily, right before the visitor's first
+        // message is actually saved (see ensureConversationId below).
+        const conversationRes = await fetch(
+          `/api/conversations?business_id=${encodeURIComponent(
+            businessId ?? "",
+          )}&visitor_id=${encodeURIComponent(storedVisitorId)}&channel=website`,
+        );
 
         const conversationData = await conversationRes.json();
 
         if (!conversationRes.ok) {
           throw new Error(
-            conversationData.error || "Could not initialize conversation",
+            conversationData.error || "Could not look up conversation",
           );
         }
 
-        const id = conversationData.conversation.id as string;
-        setConversationId(id);
+        const existing = conversationData.conversation as { id: string } | null;
+
+        if (!existing) return;
+
+        setConversationId(existing.id);
 
         const messagesRes = await fetch(
-          `/api/conversations/${id}/messages?visitor_id=${encodeURIComponent(
+          `/api/conversations/${existing.id}/messages?visitor_id=${encodeURIComponent(
             storedVisitorId,
           )}`,
         );
@@ -285,13 +295,46 @@ export default function ChatWidget({
     initializeConversation();
   }, [businessId]);
 
+  /** Creates the conversation on first actual use (the visitor's first
+   * message) rather than eagerly on mount — see initializeConversation's
+   * comment above. Safe to call every time: returns the existing id once
+   * one exists. */
+  async function ensureConversationId(): Promise<string | null> {
+    if (conversationId) return conversationId;
+    if (!visitorId) return null;
+
+    const res = await fetch("/api/conversations", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        business_id: businessId,
+        visitor_id: visitorId,
+        channel: "website",
+      }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      console.error("Could not create conversation:", data);
+      return null;
+    }
+
+    const id = data.conversation.id as string;
+    setConversationId(id);
+    return id;
+  }
+
   async function saveConversationMessage(
     role: "user" | "assistant",
     content: string,
+    targetConversationId: string,
   ) {
-    if (!conversationId || !visitorId) return;
+    if (!visitorId) return;
 
-    const res = await fetch(`/api/conversations/${conversationId}/messages`, {
+    const res = await fetch(`/api/conversations/${targetConversationId}/messages`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -312,7 +355,10 @@ export default function ChatWidget({
   async function sendMessage() {
     const text = input.trim();
 
-    if (!text || loading || initializing || !conversationId) return;
+    if (!text || loading || initializing) return;
+
+    const targetConversationId = await ensureConversationId();
+    if (!targetConversationId) return;
 
     const newMessages: Message[] = [
       ...messages,
@@ -320,11 +366,11 @@ export default function ChatWidget({
     ];
 
     setMessages(newMessages);
-    await saveConversationMessage("user", text);
+    await saveConversationMessage("user", text, targetConversationId);
     setInput("");
     setLoading(true);
 
-    tryAutoSaveLead(text);
+    tryAutoSaveLead(text, targetConversationId);
 
     try {
       const res = await fetch("/api/chat", {
@@ -334,7 +380,7 @@ export default function ChatWidget({
         },
         body: JSON.stringify({
           messages: newMessages,
-          conversation_id: conversationId ?? undefined,
+          conversation_id: targetConversationId,
           business_id: businessId,
           language,
         }),
@@ -357,7 +403,7 @@ export default function ChatWidget({
         },
       ]);
 
-      await saveConversationMessage("assistant", assistantReply);
+      await saveConversationMessage("assistant", assistantReply, targetConversationId);
     } catch (error) {
       console.error("Chat request failed:", error);
 
@@ -408,24 +454,32 @@ export default function ChatWidget({
         throw new Error(data.error || "Could not save lead");
       }
 
-      if (conversationId && visitorId && data.lead?.id) {
-        const linkRes = await fetch(
-          `/api/conversations/${conversationId}/link-lead`,
-          {
-            method: "PATCH",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              lead_id: data.lead.id,
-              visitor_id: visitorId,
-            }),
-          },
-        );
+      if (visitorId && data.lead?.id) {
+        // Submitting the contact form is real engagement — worth creating
+        // a conversation record for even if the visitor never typed a
+        // chat message (unlike a bare page load, which no longer creates
+        // one — see ensureConversationId's comment).
+        const targetConversationId = await ensureConversationId();
 
-        if (!linkRes.ok) {
-          const linkData = await linkRes.json();
-          console.error("Could not link lead to conversation:", linkData);
+        if (targetConversationId) {
+          const linkRes = await fetch(
+            `/api/conversations/${targetConversationId}/link-lead`,
+            {
+              method: "PATCH",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                lead_id: data.lead.id,
+                visitor_id: visitorId,
+              }),
+            },
+          );
+
+          if (!linkRes.ok) {
+            const linkData = await linkRes.json();
+            console.error("Could not link lead to conversation:", linkData);
+          }
         }
       }
 

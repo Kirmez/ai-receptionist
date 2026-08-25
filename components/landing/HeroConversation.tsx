@@ -3,34 +3,58 @@
 import { useEffect, useState } from "react";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
 import { AiMark } from "./ui/AiMark";
+import type { SiteLocale } from "@/lib/i18n/site";
 
 type Bubble = {
   role: "assistant" | "user";
   content: string;
 };
 
-const SCRIPT: Bubble[] = [
-  {
-    role: "assistant",
-    content: "Hola, soy la recepcionista virtual. ¿En qué puedo ayudarte?",
-  },
-  { role: "user", content: "¿Tenéis hueco esta semana para una valoración?" },
-  {
-    role: "assistant",
-    content: "Sí, tengo hueco el jueves a las 17:00. ¿Te lo reservo?",
-  },
-  { role: "user", content: "Sí, perfecto" },
-  {
-    role: "assistant",
-    content: "Reservado ✓ Te espero el jueves a las 17:00.",
-  },
-];
+const SCRIPTS: Record<SiteLocale, Bubble[]> = {
+  es: [
+    {
+      role: "assistant",
+      content: "Hola, soy la recepcionista virtual. ¿En qué puedo ayudarte?",
+    },
+    { role: "user", content: "¿Tenéis hueco esta semana para una valoración?" },
+    {
+      role: "assistant",
+      content: "Sí, tengo hueco el jueves a las 17:00. ¿Te lo reservo?",
+    },
+    { role: "user", content: "Sí, perfecto" },
+    {
+      role: "assistant",
+      content: "Reservado ✓ Te espero el jueves a las 17:00.",
+    },
+  ],
+  en: [
+    {
+      role: "assistant",
+      content: "Hi, I'm the virtual receptionist. How can I help you?",
+    },
+    { role: "user", content: "Do you have an opening this week for a consultation?" },
+    {
+      role: "assistant",
+      content: "Yes, I have an opening Thursday at 5:00 PM. Shall I book it?",
+    },
+    { role: "user", content: "Yes, perfect" },
+    {
+      role: "assistant",
+      content: "Booked ✓ See you Thursday at 5:00 PM.",
+    },
+  ],
+};
 
 const STEP_DELAY_MS = 1700;
 const TYPING_DELAY_MS = 900;
 const LOOP_PAUSE_MS = 3200;
 
-export default function HeroConversation() {
+export default function HeroConversation({
+  locale = "es",
+}: {
+  locale?: SiteLocale;
+}) {
+  const SCRIPT = SCRIPTS[locale];
   const [visibleCount, setVisibleCount] = useState(1);
   const [isTyping, setIsTyping] = useState(false);
   const reducedMotion = usePrefersReducedMotion();
@@ -73,7 +97,7 @@ export default function HeroConversation() {
       cancelled = true;
       timeouts.forEach(clearTimeout);
     };
-  }, [reducedMotion]);
+  }, [reducedMotion, SCRIPT]);
 
   const visible = reducedMotion ? SCRIPT : SCRIPT.slice(0, visibleCount);
 

@@ -5,11 +5,45 @@ import {
   BRAND_TAGLINE,
   CONTACT_EMAIL,
   CONTACT_LOCATION,
-  LEGAL_ENTITY_NAME,
   NAV_LINKS,
 } from "@/constants/landing";
+import { localePrefix, type SiteLocale } from "@/lib/i18n/site";
 
-export default function Footer() {
+const copy = {
+  es: {
+    tagline:
+      "Recepcionista con IA para clínicas estéticas. Atiende, capta pacientes y reserva citas las 24 horas.",
+    product: "Producto",
+    contact: "Contacto",
+    clinicLogin: "Acceso para clínicas",
+    legal: "Legal",
+    legalNotice: "Aviso legal",
+    privacyPolicy: "Política de privacidad",
+    cookiePolicy: "Política de cookies",
+    dpa: "Acuerdo de Encargado del Tratamiento",
+    rightsReserved: "Todos los derechos reservados.",
+    location: "Madrid, España",
+  },
+  en: {
+    tagline:
+      "AI receptionist for aesthetic clinics. Handles inquiries, captures patients and books appointments around the clock.",
+    product: "Product",
+    contact: "Contact",
+    clinicLogin: "Clinic sign in",
+    legal: "Legal",
+    legalNotice: "Legal notice",
+    privacyPolicy: "Privacy policy",
+    cookiePolicy: "Cookie policy",
+    dpa: "Data Processing Agreement",
+    rightsReserved: "All rights reserved.",
+    location: "Madrid, Spain",
+  },
+};
+
+export default function Footer({ locale = "es" }: { locale?: SiteLocale }) {
+  const t = copy[locale];
+  const prefix = localePrefix(locale);
+
   return (
     <footer className="border-t border-charcoal/10 bg-ivory-soft py-14">
       <Container>
@@ -26,23 +60,22 @@ export default function Footer() {
               {BRAND_TAGLINE}
             </p>
             <p className="mt-3 max-w-xs text-sm text-charcoal-soft">
-              Recepcionista con IA para clínicas estéticas. Atiende, capta
-              pacientes y reserva citas las 24 horas.
+              {t.tagline}
             </p>
           </div>
 
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-charcoal-soft">
-              Producto
+              {t.product}
             </p>
             <ul className="mt-3 flex flex-col gap-2">
               {NAV_LINKS.map((link) => (
-                <li key={link.href}>
+                <li key={link.anchor}>
                   <a
-                    href={link.href}
+                    href={`${prefix}/#${link.anchor}`}
                     className="text-sm text-charcoal-soft transition hover:text-charcoal"
                   >
-                    {link.label}
+                    {link.label[locale]}
                   </a>
                 </li>
               ))}
@@ -51,7 +84,7 @@ export default function Footer() {
 
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-charcoal-soft">
-              Contacto
+              {t.contact}
             </p>
             <ul className="mt-3 flex flex-col gap-2 text-sm text-charcoal-soft">
               <li>{CONTACT_LOCATION}</li>
@@ -73,7 +106,7 @@ export default function Footer() {
                   href="/admin/login"
                   className="transition hover:text-charcoal"
                 >
-                  Acceso para clínicas
+                  {t.clinicLogin}
                 </a>
               </li>
             </ul>
@@ -81,36 +114,36 @@ export default function Footer() {
 
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-charcoal-soft">
-              Legal
+              {t.legal}
             </p>
             <ul className="mt-3 flex flex-col gap-2 text-sm text-charcoal-soft">
               <li>
                 <a
-                  href="/aviso-legal"
+                  href={`${prefix}/aviso-legal`}
                   className="transition hover:text-charcoal"
                 >
-                  Aviso legal
+                  {t.legalNotice}
                 </a>
               </li>
               <li>
                 <a
-                  href="/privacidad"
+                  href={`${prefix}/privacidad`}
                   className="transition hover:text-charcoal"
                 >
-                  Política de privacidad
+                  {t.privacyPolicy}
                 </a>
               </li>
               <li>
                 <a href="#" className="transition hover:text-charcoal">
-                  Política de cookies
+                  {t.cookiePolicy}
                 </a>
               </li>
               <li>
                 <a
-                  href="/acuerdo-encargado-tratamiento"
+                  href={`${prefix}/acuerdo-encargado-tratamiento`}
                   className="transition hover:text-charcoal"
                 >
-                  Acuerdo de Encargado del Tratamiento
+                  {t.dpa}
                 </a>
               </li>
             </ul>
@@ -119,16 +152,15 @@ export default function Footer() {
 
         <div className="mt-12 flex flex-col gap-2 border-t border-charcoal/10 pt-6 text-xs text-charcoal-soft sm:flex-row sm:items-center sm:justify-between">
           <p>
-            © {new Date().getFullYear()} {BRAND_NAME}.
-            Todos los derechos reservados. ·{" "}
+            © {new Date().getFullYear()} {BRAND_NAME}. {t.rightsReserved} ·{" "}
             <a
-              href="/aviso-legal"
+              href={`${prefix}/aviso-legal`}
               className="underline decoration-charcoal/30 underline-offset-2 transition hover:text-charcoal"
             >
-              Aviso legal
+              {t.legalNotice}
             </a>
           </p>
-          <p>Madrid, España</p>
+          <p>{t.location}</p>
         </div>
       </Container>
     </footer>
