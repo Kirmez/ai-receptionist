@@ -190,6 +190,8 @@ export type Dictionary = {
     pricePlaceholder: string;
     durationPlaceholder: string;
     categoryPlaceholder: string;
+    includesDescriptionPlaceholder: string;
+    includesDescriptionLabel: string;
     addService: string;
     empty: string;
     noPriceSet: string;
@@ -309,6 +311,31 @@ export type Dictionary = {
     cancellingSync: string;
     confirmCancelSync: string;
     cancelledWithCalendarWarning: string;
+  };
+  promotions: {
+    heading: string;
+    description: string;
+    count: (count: number) => string;
+    namePlaceholder: string;
+    servicePlaceholder: string;
+    allServicesOption: string;
+    discountTypePercentage: string;
+    discountTypeFixed: string;
+    discountValuePlaceholder: string;
+    startsAtLabel: string;
+    endsAtLabel: string;
+    addPromotion: string;
+    empty: string;
+    statusActive: string;
+    statusUpcoming: string;
+    statusExpired: string;
+    statusInactive: string;
+    activate: string;
+    deactivate: string;
+    confirmDeactivate: string;
+    createError: string;
+    updateError: string;
+    invalidDateRangeError: string;
   };
 };
 
@@ -493,6 +520,9 @@ const en: Dictionary = {
     pricePlaceholder: "Price (e.g. 200)",
     durationPlaceholder: "Duration (minutes)",
     categoryPlaceholder: "Category (optional)",
+    includesDescriptionPlaceholder:
+      "What's included? (optional, for bundles — e.g. Includes: Forehead, Frown lines, Crow's feet)",
+    includesDescriptionLabel: "Includes",
     addService: "Add service",
     empty: "No services yet.",
     noPriceSet: "No price/duration set",
@@ -626,6 +656,32 @@ const en: Dictionary = {
       "Cancel this appointment and remove it from Google Calendar?",
     cancelledWithCalendarWarning:
       "This appointment is synced with Google Calendar. Use the Cancel button to remove it from calendar and cancel it.",
+  },
+  promotions: {
+    heading: "Promotions",
+    description:
+      "Run a time-limited discount on one service or your whole catalog — the AI mentions it and quotes the discounted price automatically while it's active.",
+    count: (count) => `${count} promotion${count === 1 ? "" : "s"}`,
+    namePlaceholder: "Promotion name (e.g. Summer sale)",
+    servicePlaceholder: "Service",
+    allServicesOption: "All services",
+    discountTypePercentage: "Percentage off",
+    discountTypeFixed: "Fixed amount off",
+    discountValuePlaceholder: "Discount value",
+    startsAtLabel: "Starts",
+    endsAtLabel: "Ends",
+    addPromotion: "Add promotion",
+    empty: "No promotions yet.",
+    statusActive: "Active now",
+    statusUpcoming: "Upcoming",
+    statusExpired: "Expired",
+    statusInactive: "Deactivated",
+    activate: "Activate",
+    deactivate: "Deactivate",
+    confirmDeactivate: "Deactivate this promotion? The AI will stop applying it immediately.",
+    createError: "Could not create promotion.",
+    updateError: "Could not update promotion.",
+    invalidDateRangeError: "The end date must be on or after the start date.",
   },
 };
 
@@ -810,6 +866,9 @@ const es: Dictionary = {
     pricePlaceholder: "Precio (p. ej. 200)",
     durationPlaceholder: "Duración (minutos)",
     categoryPlaceholder: "Categoría (opcional)",
+    includesDescriptionPlaceholder:
+      "¿Qué incluye? (opcional, para bonos/paquetes — ej. Incluye: Frente, Entrecejo, Patas de gallo)",
+    includesDescriptionLabel: "Incluye",
     addService: "Añadir servicio",
     empty: "Todavía no hay servicios.",
     noPriceSet: "Sin precio/duración",
@@ -945,6 +1004,32 @@ const es: Dictionary = {
       "¿Cancelar esta cita y eliminarla de Google Calendar?",
     cancelledWithCalendarWarning:
       "Esta cita está sincronizada con Google Calendar. Usa el botón Cancelar para eliminarla del calendario y cancelarla.",
+  },
+  promotions: {
+    heading: "Promociones",
+    description:
+      "Activa un descuento por tiempo limitado en un servicio o en todo el catálogo — la IA lo menciona y aplica el precio con descuento automáticamente mientras esté activo.",
+    count: (count) => `${count} promoción${count === 1 ? "" : "es"}`,
+    namePlaceholder: "Nombre de la promoción (p. ej. Oferta de verano)",
+    servicePlaceholder: "Servicio",
+    allServicesOption: "Todos los servicios",
+    discountTypePercentage: "Descuento en porcentaje",
+    discountTypeFixed: "Descuento en cantidad fija",
+    discountValuePlaceholder: "Valor del descuento",
+    startsAtLabel: "Empieza",
+    endsAtLabel: "Termina",
+    addPromotion: "Añadir promoción",
+    empty: "Todavía no hay promociones.",
+    statusActive: "Activa ahora",
+    statusUpcoming: "Próximamente",
+    statusExpired: "Caducada",
+    statusInactive: "Desactivada",
+    activate: "Activar",
+    deactivate: "Desactivar",
+    confirmDeactivate: "¿Desactivar esta promoción? La IA dejará de aplicarla inmediatamente.",
+    createError: "No se pudo crear la promoción.",
+    updateError: "No se pudo actualizar la promoción.",
+    invalidDateRangeError: "La fecha de fin debe ser igual o posterior a la de inicio.",
   },
 };
 

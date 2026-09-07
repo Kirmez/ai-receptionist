@@ -17,6 +17,7 @@ type Service = {
   price: number | null;
   duration_minutes: number | null;
   category: string | null;
+  includes_description: string | null;
   service_variants: Variant[];
 };
 
@@ -73,6 +74,7 @@ export default function ServicesManager({
   const [price, setPrice] = useState("");
   const [durationMinutes, setDurationMinutes] = useState("");
   const [category, setCategory] = useState("");
+  const [includesDescription, setIncludesDescription] = useState("");
   const [loading, setLoading] = useState(false);
 
   const [editingServiceId, setEditingServiceId] = useState<string | null>(
@@ -82,6 +84,7 @@ export default function ServicesManager({
   const [editPrice, setEditPrice] = useState("");
   const [editDuration, setEditDuration] = useState("");
   const [editCategory, setEditCategory] = useState("");
+  const [editIncludesDescription, setEditIncludesDescription] = useState("");
   const [editLoading, setEditLoading] = useState(false);
 
   const [bulkText, setBulkText] = useState("");
@@ -124,6 +127,7 @@ export default function ServicesManager({
             ? Number(durationMinutes)
             : null,
           category: category.trim() || undefined,
+          includes_description: includesDescription.trim() || null,
         }),
       });
 
@@ -138,6 +142,7 @@ export default function ServicesManager({
       setPrice("");
       setDurationMinutes("");
       setCategory("");
+      setIncludesDescription("");
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -155,6 +160,7 @@ export default function ServicesManager({
       service.duration_minutes != null ? String(service.duration_minutes) : "",
     );
     setEditCategory(service.category || "");
+    setEditIncludesDescription(service.includes_description || "");
   }
 
   function cancelEdit() {
@@ -163,6 +169,7 @@ export default function ServicesManager({
     setEditPrice("");
     setEditDuration("");
     setEditCategory("");
+    setEditIncludesDescription("");
   }
 
   async function saveEdit(serviceId: string) {
@@ -179,6 +186,7 @@ export default function ServicesManager({
           price: editPrice.trim() ? Number(editPrice) : null,
           duration_minutes: editDuration.trim() ? Number(editDuration) : null,
           category: editCategory.trim() || null,
+          includes_description: editIncludesDescription.trim() || null,
         }),
       });
 
@@ -425,6 +433,13 @@ export default function ServicesManager({
           className="rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-black sm:col-span-2"
         />
 
+        <input
+          value={includesDescription}
+          onChange={(event) => setIncludesDescription(event.target.value)}
+          placeholder={t.services.includesDescriptionPlaceholder}
+          className="rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-black sm:col-span-2"
+        />
+
         <button
           type="submit"
           disabled={loading || !name.trim()}
@@ -480,6 +495,15 @@ export default function ServicesManager({
                     className="rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-black sm:col-span-2"
                   />
 
+                  <input
+                    value={editIncludesDescription}
+                    onChange={(event) =>
+                      setEditIncludesDescription(event.target.value)
+                    }
+                    placeholder={t.services.includesDescriptionPlaceholder}
+                    className="rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-black sm:col-span-2"
+                  />
+
                   <div className="flex gap-2 sm:col-span-2">
                     <button
                       type="button"
@@ -522,6 +546,12 @@ export default function ServicesManager({
                             .filter(Boolean)
                             .join(" · ") || t.services.noPriceSet}
                     </p>
+                    {service.includes_description && (
+                      <p className="mt-1 text-xs text-gray-500">
+                        {t.services.includesDescriptionLabel}:{" "}
+                        {service.includes_description}
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex shrink-0 gap-2">

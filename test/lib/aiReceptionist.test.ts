@@ -48,13 +48,26 @@ function setMocks(overrides: {
   faqs?: unknown[];
   workingHours?: unknown[];
   business?: Record<string, unknown>;
+  promotions?: unknown[];
 } = {}) {
   mockState.current = createSupabaseAdminMock({
     businesses: ok({ ...BASE_BUSINESS, ...overrides.business }),
     services: ok(overrides.services ?? []),
     business_faqs: ok(overrides.faqs ?? []),
     business_working_hours: ok(overrides.workingHours ?? []),
+    promotions: ok(overrides.promotions ?? []),
   });
+}
+
+// The static promotions RULE text (always present) illustrates its own
+// syntax with a "~~€150~~ €120" / "[ACTIVE PROMOTION: ...]" example, so a
+// whole-prompt substring search for either can never reliably detect
+// "no promotion is actually active." Isolate just the dynamic Services &
+// pricing section (which is where a real promo tag would appear) instead.
+function extractServicesSection(context: string): string {
+  const start = context.indexOf("Services & pricing");
+  const end = context.indexOf("FAQs (");
+  return context.slice(start, end);
 }
 
 function user(content: string): ChatMessage {
@@ -166,6 +179,266 @@ describe("getBusinessContext", () => {
   it("never tells the AI it can book appointments itself", async () => {
     const context = await getBusinessContext(BUSINESS_ID, []);
     expect(context).toMatch(/cannot book appointments yourself/i);
+  });
+
+  describe("active promotions", () => {
+    const YESTERDAY = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const TOMORROW = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+
+    it("shows both the original and discounted price for a service with an active promotion", async () => {
+      setMocks({
+        services: [
+          {
+            id: "svc-1",
+            name: "Botox",
+            price: 150,
+            duration_minutes: 30,
+            category: null,
+            service_variants: [],
+          },
+        ],
+        promotions: [
+          {
+            id: "promo-1",
+            service_id: "svc-1",
+            name: "Summer sale",
+            discount_type: "percentage",
+            discount_value: 20,
+            starts_at: YESTERDAY,
+            ends_at: TOMORROW,
+            is_active: true,
+          },
+        ],
+      });
+
+      const context = await getBusinessContext(BUSINESS_ID, []);
+      expect(context).toContain("~~€150~~ €120");
+      expect(context).toContain("ACTIVE PROMOTION");
+      expect(context).toContain("Summer sale");
+    });
+
+    it("instructs the AI to use the discounted price and never leak the raw markdown/tag to the client", async () => {
+      setMocks({
+        services: [
+          {
+            id: "svc-1",
+            name: "Botox",
+            price: 150,
+            duration_minutes: 30,
+            category: null,
+            service_variants: [],
+          },
+        ],
+        promotions: [
+          {
+            id: "promo-1",
+            service_id: "svc-1",
+            name: "Summer sale",
+            discount_type: "percentage",
+            discount_value: 20,
+            starts_at: YESTERDAY,
+            ends_at: TOMORROW,
+            is_active: true,
+          },
+        ],
+      });
+
+      const context = await getBusinessContext(BUSINESS_ID, []);
+      expect(context).toMatch(/never output the\s+literal/i);
+      expect(context).toMatch(/Always quote and use the DISCOUNTED price/i);
+    });
+
+    it("shows only the normal price once the promotion has expired — no cron cleanup needed", async () => {
+      const longAgo = new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10);
+
+      setMocks({
+        services: [
+          {
+            id: "svc-1",
+            name: "Botox",
+            price: 150,
+            duration_minutes: 30,
+            category: null,
+            service_variants: [],
+          },
+        ],
+        promotions: [
+          {
+            id: "promo-1",
+            service_id: "svc-1",
+            name: "Summer sale",
+            discount_type: "percentage",
+            discount_value: 20,
+            starts_at: longAgo,
+            ends_at: YESTERDAY,
+            is_active: true,
+          },
+        ],
+      });
+
+      const context = await getBusinessContext(BUSINESS_ID, []);
+      // The static promotion RULE text itself illustrates its own syntax
+      // with a "~~€150~~"/"[ACTIVE PROMOTION: ...]" example regardless of
+      // whether any promotion is active — so check the dynamic services
+      // section specifically, not the whole prompt.
+      const servicesSection = extractServicesSection(context);
+      expect(servicesSection).toContain("Botox — €150 — 30 min");
+      expect(servicesSection).not.toContain("ACTIVE PROMOTION");
+      expect(servicesSection).not.toContain("~~");
+    });
+
+    it("applies the discount to every variant when the promoted service has zone/variant pricing", async () => {
+      setMocks({
+        services: [
+          {
+            id: "svc-1",
+            name: "Botox",
+            price: null,
+            duration_minutes: null,
+            category: null,
+            service_variants: [
+              { name: "Entrecejo", price: 150, duration_minutes: 20, created_at: "2027-01-01" },
+            ],
+          },
+        ],
+        promotions: [
+          {
+            id: "promo-1",
+            service_id: "svc-1",
+            name: "Summer sale",
+            discount_type: "percentage",
+            discount_value: 20,
+            starts_at: YESTERDAY,
+            ends_at: TOMORROW,
+            is_active: true,
+          },
+        ],
+      });
+
+      const context = await getBusinessContext(BUSINESS_ID, []);
+      expect(context).toContain("Entrecejo: ~~€150~~ €120 (20 min)");
+    });
+
+    it("applies a business-wide promotion (service_id: null) to a service with no promotion of its own", async () => {
+      setMocks({
+        services: [
+          {
+            id: "svc-1",
+            name: "Laser",
+            price: 100,
+            duration_minutes: 45,
+            category: null,
+            service_variants: [],
+          },
+        ],
+        promotions: [
+          {
+            id: "promo-1",
+            service_id: null,
+            name: "Everything 10% off",
+            discount_type: "percentage",
+            discount_value: 10,
+            starts_at: YESTERDAY,
+            ends_at: TOMORROW,
+            is_active: true,
+          },
+        ],
+      });
+
+      const context = await getBusinessContext(BUSINESS_ID, []);
+      expect(context).toContain("~~€100~~ €90");
+    });
+
+    it("ignores a promotion that has been manually deactivated even while its dates are current", async () => {
+      setMocks({
+        services: [
+          {
+            id: "svc-1",
+            name: "Botox",
+            price: 150,
+            duration_minutes: 30,
+            category: null,
+            service_variants: [],
+          },
+        ],
+        promotions: [
+          {
+            id: "promo-1",
+            service_id: "svc-1",
+            name: "Summer sale",
+            discount_type: "percentage",
+            discount_value: 20,
+            starts_at: YESTERDAY,
+            ends_at: TOMORROW,
+            is_active: false,
+          },
+        ],
+      });
+
+      const context = await getBusinessContext(BUSINESS_ID, []);
+      // Same caveat as above: check the dynamic services section, not the
+      // whole prompt (the static rule text always contains its own example).
+      const servicesSection = extractServicesSection(context);
+      expect(servicesSection).toContain("Botox — €150 — 30 min");
+      expect(servicesSection).not.toContain("ACTIVE PROMOTION");
+      expect(servicesSection).not.toContain("~~");
+    });
+  });
+
+  describe("bundle recognition (includes_description)", () => {
+    it("shows the Incluye line under a bundle service", async () => {
+      setMocks({
+        services: [
+          {
+            id: "svc-bundle",
+            name: "Tercio superior",
+            price: 350,
+            duration_minutes: 30,
+            category: null,
+            includes_description: "Incluye: Frente, Entrecejo, Patas de gallo",
+            service_variants: [],
+          },
+        ],
+      });
+
+      const context = await getBusinessContext(BUSINESS_ID, []);
+      const servicesSection = extractServicesSection(context);
+      expect(servicesSection).toContain("Tercio superior — €350 — 30 min");
+      expect(servicesSection).toContain(
+        "Incluye: Frente, Entrecejo, Patas de gallo",
+      );
+    });
+
+    it("shows no Incluye line for a simple, non-bundle service", async () => {
+      setMocks({
+        services: [
+          {
+            id: "svc-simple",
+            name: "Frente",
+            price: 150,
+            duration_minutes: null,
+            category: null,
+            includes_description: null,
+            service_variants: [],
+          },
+        ],
+      });
+
+      const context = await getBusinessContext(BUSINESS_ID, []);
+      const servicesSection = extractServicesSection(context);
+      expect(servicesSection).not.toContain("Incluye");
+    });
+
+    it("instructs the AI to offer the bundle price instead of summing individual zones", async () => {
+      const context = await getBusinessContext(BUSINESS_ID, []);
+      expect(context).toMatch(/bundle recognition/i);
+      expect(context).toMatch(
+        /ALWAYS offer\s+and quote the bundle price instead of summing/,
+      );
+      expect(context).toMatch(
+        /never invent a bundle or discount that isn't listed/,
+      );
+    });
   });
 });
 

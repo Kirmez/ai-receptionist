@@ -116,6 +116,32 @@ describe("services", () => {
     });
   });
 
+  it("POST creates a service with an includes_description (bundle composition)", async () => {
+    mockState.current = createSupabaseAdminMock({
+      services: ok({
+        id: "svc-bundle",
+        name: "Tercio superior",
+        price: 350,
+        includes_description: "Incluye: Frente, Entrecejo, Patas de gallo",
+      }),
+    });
+
+    const res = await servicesPOST(
+      req("POST", {
+        name: "Tercio superior",
+        price: 350,
+        includes_description: "Incluye: Frente, Entrecejo, Patas de gallo",
+      }),
+      ctx(BUSINESS_ID),
+    );
+    expect(res.status).toBe(200);
+
+    const writes = mockState.current.writes("services");
+    expect(writes[0].payload).toMatchObject({
+      includes_description: "Incluye: Frente, Entrecejo, Patas de gallo",
+    });
+  });
+
   it("PATCH updates a service scoped to the caller's business", async () => {
     mockState.current = createSupabaseAdminMock({
       services: ok({ id: RESOURCE_ID, name: "Botox updated" }),

@@ -8,6 +8,7 @@ const UpdateServiceSchema = z.object({
   price: z.number().nonnegative().nullable().optional(),
   duration_minutes: z.number().int().positive().nullable().optional(),
   category: z.string().nullable().optional(),
+  includes_description: z.string().nullable().optional(),
 });
 
 type RouteContext = {
@@ -43,6 +44,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
         price: parsed.data.price ?? null,
         duration_minutes: parsed.data.duration_minutes ?? null,
         category: parsed.data.category ?? null,
+        includes_description: parsed.data.includes_description ?? null,
       })
       .eq("id", id)
       .eq("business_id", business.businessId)

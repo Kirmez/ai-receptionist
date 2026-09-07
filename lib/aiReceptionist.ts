@@ -2,6 +2,12 @@ import { openai } from "@/lib/openai";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { formatWorkingHoursSummary } from "@/lib/formatWorkingHours";
 import { establishConversationLanguage } from "@/lib/detectLanguage";
+import {
+  findActivePromotionForService,
+  applyPromotionDiscount,
+  formatDiscountLabel,
+  type PromotionRow,
+} from "@/lib/promotions";
 import type { ChatMessage } from "@/types/chat";
 
 /**
@@ -17,43 +23,70 @@ type ServiceVariantRow = {
 };
 
 type ServiceRow = {
+  id: string;
   name: string;
   price: number | null;
   duration_minutes: number | null;
   category: string | null;
+  includes_description: string | null;
   service_variants?: ServiceVariantRow[] | null;
 };
 
-function formatVariantLine(variant: ServiceVariantRow): string {
-  const detail = variant.duration_minutes
-    ? `€${variant.price} (${variant.duration_minutes} min)`
+function formatVariantLine(
+  variant: ServiceVariantRow,
+  promotion: PromotionRow | null,
+): string {
+  const detail = promotion
+    ? `~~€${variant.price}~~ €${applyPromotionDiscount(variant.price, promotion)}`
     : `€${variant.price}`;
+  const duration = variant.duration_minutes ? ` (${variant.duration_minutes} min)` : "";
 
-  return `  - ${variant.name}: ${detail}`;
+  return `  - ${variant.name}: ${detail}${duration}`;
 }
 
-function formatServiceLine(service: ServiceRow): string {
+function formatServiceLine(
+  service: ServiceRow,
+  promotions: PromotionRow[],
+  todayIso: string,
+): string {
+  const promotion = findActivePromotionForService(service.id, promotions, todayIso);
+  const promoNote = promotion
+    ? ` [ACTIVE PROMOTION: ${formatDiscountLabel(promotion)}, "${promotion.name}", until ${promotion.ends_at}]`
+    : "";
+
   if (service.service_variants && service.service_variants.length > 0) {
     const variantLines = service.service_variants
-      .map(formatVariantLine)
+      .map((variant) => formatVariantLine(variant, promotion))
       .join("\n");
 
-    return `${service.name} — price varies by zone/option:\n${variantLines}`;
+    return `${service.name} — price varies by zone/option${promoNote}:\n${variantLines}`;
   }
 
   const parts = [service.name];
 
   if (service.price !== null && service.price !== undefined) {
-    parts.push(`€${service.price}`);
+    parts.push(
+      promotion
+        ? `~~€${service.price}~~ €${applyPromotionDiscount(service.price, promotion)}${promoNote}`
+        : `€${service.price}`,
+    );
   }
   if (service.duration_minutes) {
     parts.push(`${service.duration_minutes} min`);
   }
 
-  return parts.join(" — ");
+  const line = parts.join(" — ");
+
+  return service.includes_description
+    ? `${line}\n  ${service.includes_description}`
+    : line;
 }
 
-function formatServicesSection(services: ServiceRow[]): string {
+function formatServicesSection(
+  services: ServiceRow[],
+  promotions: PromotionRow[],
+  todayIso: string,
+): string {
   if (!services.length) return "No services configured yet.";
 
   const byCategory = new Map<string, ServiceRow[]>();
@@ -64,14 +97,17 @@ function formatServicesSection(services: ServiceRow[]): string {
     byCategory.get(key)!.push(service);
   }
 
+  const line = (service: ServiceRow) =>
+    formatServiceLine(service, promotions, todayIso);
+
   // Only bother with category headings when there's more than one — a
   // single flat list is easier for the model to scan.
   if (byCategory.size <= 1) {
-    return services.map(formatServiceLine).join("\n");
+    return services.map(line).join("\n");
   }
 
   return Array.from(byCategory.entries())
-    .map(([category, items]) => `${category}:\n${items.map(formatServiceLine).join("\n")}`)
+    .map(([category, items]) => `${category}:\n${items.map(line).join("\n")}`)
     .join("\n\n");
 }
 
@@ -127,7 +163,7 @@ export async function getBusinessContext(
   const { data: services, error: servicesError } = await supabaseAdmin
     .from("services")
     .select(
-      "name, price, duration_minutes, category, service_variants(name, price, duration_minutes, created_at)",
+      "id, name, price, duration_minutes, category, includes_description, service_variants(name, price, duration_minutes, created_at)",
     )
     .eq("business_id", businessId)
     .eq("is_active", true)
@@ -148,7 +184,27 @@ export async function getBusinessContext(
     ),
   }));
 
-  const servicesText = formatServicesSection(servicesWithSortedVariants);
+  // is_active is a separate manual on/off switch — the actual "is this
+  // promotion live right now" check is the starts_at/ends_at date-range
+  // comparison inside formatServiceLine, evaluated fresh on every prompt
+  // build. No cron job expires anything; a promotion whose ends_at has
+  // simply passed just stops matching on its own.
+  const { data: promotions, error: promotionsError } = await supabaseAdmin
+    .from("promotions")
+    .select("id, service_id, name, discount_type, discount_value, starts_at, ends_at, is_active")
+    .eq("business_id", businessId)
+    .eq("is_active", true);
+
+  if (promotionsError) {
+    console.error("[aiReceptionist] promotions load error:", promotionsError);
+  }
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const servicesText = formatServicesSection(
+    servicesWithSortedVariants,
+    promotions || [],
+    todayIso,
+  );
 
   const { data: faqs, error: faqsError } = await supabaseAdmin
     .from("business_faqs")
@@ -220,6 +276,28 @@ Rules:
   the Services & pricing list above — never the FAQs, and never a number
   you're not certain is in that list.
 - Do not invent services, prices, or durations that aren't listed above.
+- IMPORTANT — bundle recognition: some services above have an "Incluye:"
+  line listing the individual zones/services they bundle together (e.g.
+  "Tercio superior" including Frente, Entrecejo, Patas de gallo). If a
+  client describes wanting multiple individual zones/services that
+  together match what a bundle's "Incluye" line describes, ALWAYS offer
+  and quote the bundle price instead of summing the individual zone
+  prices — the bundle is cheaper and is what the business wants to sell.
+  Explicitly point out the savings, e.g. "Para esas tres zonas, te
+  recomiendo el Tercio superior por €350 en lugar de €500 por separado."
+  Only do this when the client's zones actually match a listed bundle —
+  never invent a bundle or discount that isn't listed above.
+- A service tagged "[ACTIVE PROMOTION: ...]" above has a strikethrough
+  original price and a discounted price (e.g. "~~€150~~ €120"). When
+  discussing that service's price, mention the promotion naturally in your
+  own words (e.g. "ahora mismo tenemos un 20% de descuento en Botox hasta
+  el 31 de agosto, así que serían 120€ en vez de 150€") — never output the
+  literal "~~...~~" markdown or the bracketed "[ACTIVE PROMOTION: ...]"
+  tag itself, that's internal shorthand for you, not client-facing text.
+  Always quote and use the DISCOUNTED price (not the original) for this
+  service while its promotion is active, including in booking
+  confirmations. A service with no such tag has no active promotion —
+  never imply a discount that isn't listed.
 - For services with multiple zone/variant options (shown above as "price
   varies by zone/option" with a list beneath), always ask the patient
   which specific zone/variant they want BEFORE quoting a price or

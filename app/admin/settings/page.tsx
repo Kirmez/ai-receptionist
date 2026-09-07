@@ -5,6 +5,7 @@ import SettingsAccordionSection from "@/components/SettingsAccordionSection";
 import BusinessSettingsForm from "@/components/BusinessSettingsForm";
 import FaqManager from "@/components/FaqManager";
 import ServicesManager from "@/components/ServicesManager";
+import PromotionsManager from "@/components/PromotionsManager";
 import WorkingHoursManager from "@/components/WorkingHoursManager";
 import ClosedDatesManager from "@/components/ClosedDatesManager";
 import AvailableSlotsTester from "@/components/AvailableSlotsTester";
@@ -57,7 +58,7 @@ export default async function AdminSettingsPage({
   const { data: services, error: servicesError } = await supabaseAdmin
     .from("services")
     .select(
-      "id, name, price, duration_minutes, category, service_variants(id, name, price, duration_minutes, created_at)",
+      "id, name, price, duration_minutes, category, includes_description, service_variants(id, name, price, duration_minutes, created_at)",
     )
     .eq("business_id", business.businessId)
     .order("category", { ascending: true })
@@ -85,13 +86,27 @@ export default async function AdminSettingsPage({
     .gte("closed_date", todayIso)
     .order("closed_date", { ascending: true });
 
+  // Ordered most-recent-first so a just-created or just-expired promotion
+  // stays near the top instead of getting buried under older history —
+  // there's no cron cleanup (see lib/promotions.ts), so this list only
+  // ever grows, and expired ones are kept (greyed out, not deleted) as a
+  // record of what's been run.
+  const { data: promotions, error: promotionsError } = await supabaseAdmin
+    .from("promotions")
+    .select(
+      "id, service_id, name, discount_type, discount_value, starts_at, ends_at, is_active, services(name)",
+    )
+    .eq("business_id", business.businessId)
+    .order("starts_at", { ascending: false });
+
   if (
     businessError ||
     !businessRow ||
     faqsError ||
     servicesError ||
     workingHoursError ||
-    closedDatesError
+    closedDatesError ||
+    promotionsError
   ) {
     return (
       <AdminLayout
@@ -274,6 +289,28 @@ export default async function AdminSettingsPage({
         <ServicesManager
           businessId={businessRow.id}
           services={servicesWithSortedVariants}
+        />
+      </SettingsAccordionSection>
+
+      <SettingsAccordionSection
+        id="settings-promotions"
+        title={t.promotions.heading}
+        subtitle={promotions?.length ? t.promotions.count(promotions.length) : null}>
+        <PromotionsManager
+          businessId={businessRow.id}
+          services={servicesWithSortedVariants.map((service) => ({
+            id: service.id,
+            name: service.name,
+          }))}
+          promotions={(promotions || []).map((promotion) => ({
+            ...promotion,
+            // Supabase's embed typing reports this as an array even for
+            // this to-one (service_id -> services.id) relation; normalize
+            // to the single-object shape the component actually expects.
+            services: Array.isArray(promotion.services)
+              ? (promotion.services[0] ?? null)
+              : promotion.services,
+          }))}
         />
       </SettingsAccordionSection>
 
