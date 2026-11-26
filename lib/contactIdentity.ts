@@ -71,7 +71,7 @@ export function resolveContactPhone(source: ContactSource): string | null {
 
 export function resolveContactDisplay(
   source: ContactSource,
-  labels: { websiteVisitor: string },
+  labels: { websiteVisitor: string; instagramUser: string },
 ): ContactDisplay {
   const leadName = clean(source.lead?.name);
   const profileName = clean(source.contact_name);
@@ -94,7 +94,12 @@ export function resolveContactDisplay(
     // e.g. Instagram with both: @username on top, phone below
     secondary = contactLine === handle ? formattedPhone : contactLine === formattedPhone ? handle : null;
   } else {
-    primary = `${labels.websiteVisitor} #${shortVisitorId(source.visitor_id)}`;
+    // Nothing known yet. Label by channel so an Instagram chat never reads
+    // "Website visitor" (its @username arrives once the profile lookup or
+    // backfill succeeds).
+    const fallbackLabel =
+      source.channel === "instagram" ? labels.instagramUser : labels.websiteVisitor;
+    primary = `${fallbackLabel} #${shortVisitorId(source.visitor_id)}`;
     secondary = null;
   }
 

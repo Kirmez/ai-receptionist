@@ -131,6 +131,7 @@ export default async function AdminConversationsPage({
         lastActivityAt: lastMessage?.created_at || conversation.updated_at,
         contact: resolveContactDisplay(contactSource, {
           websiteVisitor: t.conversations.websiteVisitor,
+    instagramUser: t.conversations.instagramUser,
         }),
         phoneLabel: formatPhone(resolveContactPhone(contactSource)),
       };

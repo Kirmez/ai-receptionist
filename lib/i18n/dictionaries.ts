@@ -114,6 +114,7 @@ export type Dictionary = {
     };
     newVisitor: string;
     websiteVisitor: string;
+    instagramUser: string;
     searchPlaceholder: string;
     searchButton: string;
     clearSearch: string;
@@ -492,6 +493,7 @@ const en: Dictionary = {
     },
     newVisitor: "New visitor",
     websiteVisitor: "Website visitor",
+    instagramUser: "Instagram user",
     searchPlaceholder: "Search by name, phone or @username",
     searchButton: "Search",
     clearSearch: "Clear",
@@ -892,6 +894,7 @@ const es: Dictionary = {
     },
     newVisitor: "Nuevo visitante",
     websiteVisitor: "Visitante web",
+    instagramUser: "Usuario de Instagram",
     searchPlaceholder: "Buscar por nombre, teléfono o @usuario",
     searchButton: "Buscar",
     clearSearch: "Borrar",

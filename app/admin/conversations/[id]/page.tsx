@@ -96,6 +96,7 @@ export default async function ConversationDetailPage({ params }: PageProps) {
   const contactSource = { ...conversation, lead };
   const contact = resolveContactDisplay(contactSource, {
     websiteVisitor: t.conversations.websiteVisitor,
+    instagramUser: t.conversations.instagramUser,
   });
   const phoneLabel = formatPhone(resolveContactPhone(contactSource));
   const channelDescription = t.conversationDetail.channelDescription(

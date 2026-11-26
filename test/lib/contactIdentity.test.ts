@@ -6,7 +6,7 @@ import {
   type ContactSource,
 } from "@/lib/contactIdentity";
 
-const labels = { websiteVisitor: "Website visitor" };
+const labels = { websiteVisitor: "Website visitor", instagramUser: "Instagram user" };
 const show = (source: ContactSource) => resolveContactDisplay(source, labels);
 
 describe("formatPhone", () => {
@@ -50,7 +50,7 @@ describe("resolveContactDisplay — priority", () => {
 
   it("never shows the instagram:<igsid> lead placeholder as a phone", () => {
     const d = show({ channel: "instagram", visitor_id: "igsid-123", lead: { phone: "instagram:igsid-123" } });
-    expect(d.primary).toMatch(/^Website visitor #|^@/);
+    expect(d.primary).toBe("Instagram user #igsid1");
     expect(JSON.stringify(d)).not.toContain("instagram:");
   });
 
