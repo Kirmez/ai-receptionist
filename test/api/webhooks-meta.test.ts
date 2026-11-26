@@ -23,8 +23,20 @@ vi.mock("@/lib/supabaseAdmin", () => ({
 }));
 
 const generateAiReplyMock = vi.hoisted(() => vi.fn().mockResolvedValue("AI reply text"));
+const aiSignalMock = vi.hoisted(() => ({ value: "none" as string }));
 vi.mock("@/lib/aiReceptionist", () => ({
   generateAiReply: generateAiReplyMock,
+  generateAiReplyDetailed: (...args: unknown[]) =>
+    Promise.resolve(generateAiReplyMock(...args)).then((reply: string) => ({
+      reply,
+      signal: aiSignalMock.value,
+    })),
+}));
+
+const applyAiSignalMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+vi.mock("@/lib/needsHuman", () => ({
+  applyAiSignal: applyAiSignalMock,
+  flagNeedsHuman: vi.fn().mockResolvedValue(true),
 }));
 
 const createAppointmentMock = vi.hoisted(() => vi.fn());

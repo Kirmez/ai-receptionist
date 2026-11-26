@@ -26,9 +26,14 @@ const TABS: Tab[] = [
 export default function AdminBottomNav({
   activePage,
   labels,
+  needsHumanCount = 0,
+  needsHumanCountLabel,
 }: {
   activePage: ActivePage;
   labels: Dictionary["nav"];
+  /** Chats waiting for a person — shown as a badge on the Chats tab. */
+  needsHumanCount?: number;
+  needsHumanCountLabel?: string;
 }) {
   const tabLabels: Record<ActivePage, string> = {
     leads: labels.leads,
@@ -58,7 +63,16 @@ export default function AdminBottomNav({
                 <span className="absolute top-0 h-0.5 w-8 rounded-full bg-coral" />
               )}
 
-              <Icon className="h-5 w-5" strokeWidth={active ? 2.4 : 1.8} />
+              <span className="relative">
+                <Icon className="h-5 w-5" strokeWidth={active ? 2.4 : 1.8} />
+                {page === "conversations" && needsHumanCount > 0 && (
+                  <span
+                    aria-label={needsHumanCountLabel}
+                    className="absolute -right-2.5 -top-1.5 inline-flex min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-4 text-white ring-2 ring-white">
+                    {needsHumanCount > 99 ? "99+" : needsHumanCount}
+                  </span>
+                )}
+              </span>
 
               {tabLabels[page]}
             </Link>

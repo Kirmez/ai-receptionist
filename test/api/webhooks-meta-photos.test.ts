@@ -24,8 +24,14 @@ const generateAiReplyMock = vi.hoisted(() => vi.fn().mockResolvedValue("AI reply
 const generatePhotoHandoffReplyMock = vi.hoisted(() =>
   vi.fn().mockResolvedValue("Handoff confirmation"),
 );
+const aiSignalMock = vi.hoisted(() => ({ value: "none" as string }));
 vi.mock("@/lib/aiReceptionist", () => ({
   generateAiReply: generateAiReplyMock,
+  generateAiReplyDetailed: (...args: unknown[]) =>
+    Promise.resolve(generateAiReplyMock(...args)).then((reply: string) => ({
+      reply,
+      signal: aiSignalMock.value,
+    })),
   generatePhotoHandoffReply: generatePhotoHandoffReplyMock,
 }));
 
@@ -35,9 +41,10 @@ vi.mock("@/lib/inboundMedia", async (importOriginal) => ({
   storeInboundImage: storeInboundImageMock,
 }));
 
-const notifyPhotoHandoffMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
-vi.mock("@/lib/notifyPhotoHandoff", () => ({
-  notifyPhotoHandoff: notifyPhotoHandoffMock,
+const flagNeedsHumanMock = vi.hoisted(() => vi.fn().mockResolvedValue(true));
+vi.mock("@/lib/needsHuman", () => ({
+  flagNeedsHuman: flagNeedsHumanMock,
+  applyAiSignal: vi.fn().mockResolvedValue(undefined),
 }));
 
 const createAppointmentMock = vi.hoisted(() => vi.fn());
@@ -164,15 +171,17 @@ describe("photo hand-off enabled", () => {
     const conversationUpdates = mockState.current.writes("conversations");
     expect(conversationUpdates).toHaveLength(1);
     expect(conversationUpdates[0].payload).toMatchObject({ ai_enabled: false });
-    expect(
-      (conversationUpdates[0].payload as Record<string, unknown>).pending_photo_review_at,
-    ).toEqual(expect.any(String));
+    expect(flagNeedsHumanMock).toHaveBeenCalledTimes(1);
+    expect(flagNeedsHumanMock).toHaveBeenCalledWith({
+      businessId: BUSINESS_ID,
+      conversationId: CONVERSATION_ID,
+      reason: "photo",
+    });
 
     expect(generateAiReplyMock).not.toHaveBeenCalled();
     expect(generatePhotoHandoffReplyMock).toHaveBeenCalledTimes(1);
     expect(sendWhatsAppTextMock).toHaveBeenCalledTimes(1);
     expect(sendWhatsAppTextMock).toHaveBeenCalledWith("34612345678", "Handoff confirmation");
-    expect(notifyPhotoHandoffMock).toHaveBeenCalledTimes(1);
     expect(createAppointmentMock).not.toHaveBeenCalled();
   });
 
@@ -218,19 +227,20 @@ describe("photo hand-off enabled", () => {
 
     expect(generatePhotoHandoffReplyMock).not.toHaveBeenCalled();
     expect(sendWhatsAppTextMock).not.toHaveBeenCalled();
-    expect(notifyPhotoHandoffMock).not.toHaveBeenCalled();
+    expect(flagNeedsHumanMock).not.toHaveBeenCalled();
   });
 
   it("already in human mode: flags the photo for review, no AI reply, no repeat notification", async () => {
     setMocks({ aiEnabled: false });
     await sendPhoto();
 
-    const updates = mockState.current.writes("conversations");
-    expect(updates).toHaveLength(1);
-    expect(updates[0].payload).not.toHaveProperty("ai_enabled");
-    expect(updates[0].payload).toHaveProperty("pending_photo_review_at");
+    expect(mockState.current.writes("conversations")).toHaveLength(0);
+    expect(flagNeedsHumanMock).toHaveBeenCalledWith({
+      businessId: BUSINESS_ID,
+      conversationId: CONVERSATION_ID,
+      reason: "photo",
+    });
     expect(sendWhatsAppTextMock).not.toHaveBeenCalled();
-    expect(notifyPhotoHandoffMock).not.toHaveBeenCalled();
   });
 
   it("does not download or save a redelivered photo twice", async () => {
@@ -253,7 +263,7 @@ describe("photo hand-off disabled (default)", () => {
     expect(generateAiReplyMock).not.toHaveBeenCalled();
     expect(generatePhotoHandoffReplyMock).not.toHaveBeenCalled();
     expect(sendWhatsAppTextMock).not.toHaveBeenCalled();
-    expect(notifyPhotoHandoffMock).not.toHaveBeenCalled();
+    expect(flagNeedsHumanMock).not.toHaveBeenCalled();
   });
 });
 

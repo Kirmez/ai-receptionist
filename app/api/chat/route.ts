@@ -12,7 +12,8 @@ import {
   findNextAvailableDate,
 } from "@/lib/appointmentService";
 import { matchServiceFromConversation } from "@/lib/matchService";
-import { generateAiReply } from "@/lib/aiReceptionist";
+import { generateAiReplyDetailed } from "@/lib/aiReceptionist";
+import { applyAiSignal } from "@/lib/needsHuman";
 import { resolveRequestedBusinessId } from "@/lib/getBusinessId";
 import { isBookingEnabled } from "@/lib/bookingEnabled";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rateLimit";
@@ -107,6 +108,22 @@ export async function POST(req: NextRequest) {
       -MAX_HISTORY_MESSAGES,
     );
     const conversationId = parsed.data.conversation_id;
+
+    // Every AI reply in this handler goes through here: the model returns
+    // the reply text plus a structured needs-human signal (customer asked
+    // for a person / AI unsure / complaint), which is applied to the
+    // conversation before the reply is returned.
+    const generateAiReply = async (
+      ...args: Parameters<typeof generateAiReplyDetailed>
+    ): Promise<string> => {
+      const result = await generateAiReplyDetailed(...args);
+      await applyAiSignal({
+        businessId,
+        conversationId,
+        signal: result.signal,
+      });
+      return result.reply;
+    };
 
     if (conversationId) {
       // Scoped by business_id too, not just id — conversation_id is

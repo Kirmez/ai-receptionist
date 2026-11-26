@@ -5,6 +5,8 @@ import AdminBottomNav from "@/components/AdminBottomNav";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { LocaleProvider } from "@/lib/i18n/LocaleContext";
 import { getDictionary, type Locale } from "@/lib/i18n/dictionaries";
+import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 type ActivePage = "leads" | "appointments" | "conversations" | "settings";
 
@@ -16,7 +18,27 @@ type AdminLayoutProps = {
   children: React.ReactNode;
 };
 
-export default function AdminLayout({
+/** Chats waiting for a person, for the nav badge on every admin page.
+ * 0 when there's no session (the page itself handles the redirect). */
+async function loadNeedsHumanCount(): Promise<number> {
+  try {
+    const business = await getCurrentBusiness();
+    if (!business) return 0;
+
+    const { count } = await supabaseAdmin
+      .from("conversations")
+      .select("id", { count: "exact", head: true })
+      .eq("business_id", business.businessId)
+      .eq("needs_human", true);
+
+    return count ?? 0;
+  } catch (error) {
+    console.error("[AdminLayout] needs-human count error:", error);
+    return 0;
+  }
+}
+
+export default async function AdminLayout({
   title,
   description,
   activePage,
@@ -24,6 +46,7 @@ export default function AdminLayout({
   children,
 }: AdminLayoutProps) {
   const t = getDictionary(locale);
+  const needsHumanCount = await loadNeedsHumanCount();
 
   const navItems: { href: string; label: string; page: ActivePage }[] = [
     { href: "/admin/leads", label: t.nav.leads, page: "leads" },
@@ -83,6 +106,14 @@ export default function AdminLayout({
                         : "border border-pine/15 bg-white text-pine hover:bg-pine-soft"
                     }`}>
                     {item.label}
+                    {item.page === "conversations" && needsHumanCount > 0 && (
+                      <span
+                        aria-label={t.needsHuman.navCountLabel(needsHumanCount)}
+                        title={t.needsHuman.navCountLabel(needsHumanCount)}
+                        className="ml-2 inline-flex min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold leading-5 text-white">
+                        {needsHumanCount}
+                      </span>
+                    )}
                   </Link>
                 ))}
               </div>
@@ -97,7 +128,12 @@ export default function AdminLayout({
           {children}
         </main>
 
-        <AdminBottomNav activePage={activePage} labels={t.nav} />
+        <AdminBottomNav
+          activePage={activePage}
+          labels={t.nav}
+          needsHumanCount={needsHumanCount}
+          needsHumanCountLabel={t.needsHuman.navCountLabel(needsHumanCount)}
+        />
       </div>
     </LocaleProvider>
   );

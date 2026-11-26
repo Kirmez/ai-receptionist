@@ -22,9 +22,18 @@ vi.mock("@/lib/supabaseAdmin", () => ({
 }));
 
 const generateAiReplyMock = vi.hoisted(() => vi.fn().mockResolvedValue("AI reply text"));
+const aiSignalMock = vi.hoisted(() => ({ value: "none" as string }));
 vi.mock("@/lib/aiReceptionist", () => ({
   generateAiReply: generateAiReplyMock,
+  generateAiReplyDetailed: (...args: unknown[]) =>
+    Promise.resolve(generateAiReplyMock(...args)).then((reply: string) => ({
+      reply,
+      signal: aiSignalMock.value,
+    })),
 }));
+
+const applyAiSignalMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+vi.mock("@/lib/needsHuman", () => ({ applyAiSignal: applyAiSignalMock }));
 
 const createAppointmentMock = vi.hoisted(() => vi.fn());
 const getAvailableSlotsMock = vi.hoisted(() =>
@@ -454,5 +463,25 @@ describe("POST /api/chat — booking disabled (booking_enabled = false)", () => 
     );
 
     expect(setPendingBookingMock).toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/chat — needs-human signal", () => {
+  it("applies the AI's signal to this conversation", async () => {
+    process.env.USE_MOCK_AI = "false";
+    aiSignalMock.value = "customer_request";
+    try {
+      await POST(
+        chatRequest({
+          messages: userMessages("quiero hablar con una persona"),
+          conversation_id: CONVERSATION_ID,
+        }),
+      );
+      expect(applyAiSignalMock).toHaveBeenCalledWith(
+        expect.objectContaining({ conversationId: CONVERSATION_ID, signal: "customer_request" }),
+      );
+    } finally {
+      aiSignalMock.value = "none";
+    }
   });
 });

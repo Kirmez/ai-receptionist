@@ -4,6 +4,8 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import ConversationStatusSelect from "@/components/ConversationStatusSelect";
 import TakeoverPanel from "@/components/TakeoverPanel";
 import MessagePhoto from "@/components/MessagePhoto";
+import NeedsHumanBadge from "@/components/NeedsHumanBadge";
+import MarkResolvedButton from "@/components/MarkResolvedButton";
 import { PHOTO_MESSAGE_PLACEHOLDER } from "@/lib/inboundMedia";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 import { getDictionary } from "@/lib/i18n/dictionaries";
@@ -37,7 +39,9 @@ export default async function ConversationDetailPage({ params }: PageProps) {
         status,
         visitor_id,
         ai_enabled,
-        pending_photo_review_at,
+        needs_human,
+        needs_human_reason,
+        needs_human_since,
         created_at,
         updated_at,
         leads (
@@ -88,10 +92,29 @@ export default async function ConversationDetailPage({ params }: PageProps) {
       )}
       activePage="conversations"
       locale={business.uiLanguage}>
-      {conversation.pending_photo_review_at && (
-        <p className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          {t.conversationDetail.pendingReviewBanner}
-        </p>
+      {conversation.needs_human && (
+        <div
+          role="status"
+          className="mb-4 flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 space-y-1.5">
+            <NeedsHumanBadge
+              reason={conversation.needs_human_reason}
+              since={conversation.needs_human_since}
+              t={t}
+            />
+            {conversation.needs_human_reason &&
+              conversation.needs_human_reason in t.needsHuman.bannerHelp && (
+                <p>
+                  {
+                    t.needsHuman.bannerHelp[
+                      conversation.needs_human_reason as keyof typeof t.needsHuman.bannerHelp
+                    ]
+                  }
+                </p>
+              )}
+          </div>
+          <MarkResolvedButton conversationId={conversation.id} />
+        </div>
       )}
 
       <TakeoverPanel

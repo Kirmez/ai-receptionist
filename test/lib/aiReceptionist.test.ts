@@ -645,3 +645,44 @@ describe("photo rule matches whether anyone actually reviews photos", () => {
     expect(context).not.toContain("explain that you can't view photos");
   });
 });
+
+describe("generateAiReplyDetailed — structured needs-human signal", () => {
+  it("requests strict JSON output and returns reply + signal", async () => {
+    const { generateAiReplyDetailed } = await import("@/lib/aiReceptionist");
+    openaiCreateMock.mockResolvedValue({
+      output_text: JSON.stringify({ reply: "Un miembro del equipo te responderá pronto.", needs_human: "customer_request" }),
+    });
+
+    const result = await generateAiReplyDetailed(BUSINESS_ID, [user("quiero hablar con una persona")]);
+
+    expect(result).toEqual({ reply: "Un miembro del equipo te responderá pronto.", signal: "customer_request" });
+    const call = openaiCreateMock.mock.calls[0][0];
+    expect(call.text.format).toMatchObject({ type: "json_schema", strict: true });
+    expect(call.text.format.schema.properties.needs_human.enum).toEqual([
+      "none",
+      "customer_request",
+      "ai_unsure",
+      "complaint",
+    ]);
+    expect(call.instructions).toContain('"customer_request"');
+    expect(call.instructions).toContain("Do NOT use this for off-topic questions");
+  });
+
+  it("an unknown signal value becomes 'none'", async () => {
+    const { generateAiReplyDetailed } = await import("@/lib/aiReceptionist");
+    openaiCreateMock.mockResolvedValue({ output_text: JSON.stringify({ reply: "Hola", needs_human: "panic" }) });
+    expect(await generateAiReplyDetailed(BUSINESS_ID, [user("hola")])).toEqual({ reply: "Hola", signal: "none" });
+  });
+
+  it("non-JSON output is sent as-is with no signal (never drops the reply)", async () => {
+    const { generateAiReplyDetailed } = await import("@/lib/aiReceptionist");
+    openaiCreateMock.mockResolvedValue({ output_text: "plain text" });
+    expect(await generateAiReplyDetailed(BUSINESS_ID, [user("hola")])).toEqual({ reply: "plain text", signal: "none" });
+  });
+
+  it("generateAiReply still returns just the text", async () => {
+    const { generateAiReply } = await import("@/lib/aiReceptionist");
+    openaiCreateMock.mockResolvedValue({ output_text: JSON.stringify({ reply: "Texto", needs_human: "complaint" }) });
+    expect(await generateAiReply(BUSINESS_ID, [user("hola")])).toBe("Texto");
+  });
+});

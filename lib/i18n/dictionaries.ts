@@ -22,6 +22,32 @@ export type Dictionary = {
     cancel: string;
     open: string;
   };
+  needsHuman: {
+    label: string;
+    reasons: {
+      photo: string;
+      takeover: string;
+      customer_request: string;
+      ai_unsure: string;
+      complaint: string;
+    };
+    bannerTitle: string;
+    bannerHelp: {
+      photo: string;
+      takeover: string;
+      customer_request: string;
+      ai_unsure: string;
+      complaint: string;
+    };
+    waiting: (duration: string) => string;
+    filterAll: string;
+    filterNeedsHuman: (count: number) => string;
+    emptyFiltered: string;
+    markResolved: string;
+    resolving: string;
+    couldNotResolve: string;
+    navCountLabel: (count: number) => string;
+  };
   nav: {
     leads: string;
     appointments: string;
@@ -91,7 +117,6 @@ export type Dictionary = {
     empty: string;
     loadError: string;
     open: string;
-    pendingReview: string;
   };
   conversationDetail: {
     anonymous: string;
@@ -113,7 +138,6 @@ export type Dictionary = {
     photoAlt: string;
     photoUnavailable: string;
     closePhoto: string;
-    pendingReviewBanner: string;
     couldNotUpdateStatus: string;
   };
   channels: {
@@ -370,6 +394,33 @@ const en: Dictionary = {
     cancel: "Cancel",
     open: "Open",
   },
+  needsHuman: {
+    label: "Needs human",
+    reasons: {
+      photo: "Photo",
+      takeover: "Taken over",
+      customer_request: "Wants a person",
+      ai_unsure: "AI unsure",
+      complaint: "Complaint",
+    },
+    bannerTitle: "🔴 Needs human",
+    bannerHelp: {
+      photo: "The customer sent a photo for your team to review. The AI is paused.",
+      takeover: "A team member took over this conversation. The AI is paused.",
+      customer_request: "The customer asked to talk to a person. The AI told them a team member will reply soon and is now paused.",
+      ai_unsure: "The AI couldn't answer a question from your business information. Check whether you need to step in.",
+      complaint: "The customer seems upset or is complaining. Check whether you need to step in.",
+    },
+    waiting: (duration) => `waiting ${duration}`,
+    filterAll: "All",
+    filterNeedsHuman: (count) => `Needs human (${count})`,
+    emptyFiltered: "No conversations are waiting for a person.",
+    markResolved: "Mark as resolved",
+    resolving: "Resolving…",
+    couldNotResolve: "Could not mark the conversation as resolved.",
+    navCountLabel: (count) =>
+      count === 1 ? "1 conversation needs a person" : `${count} conversations need a person`,
+  },
   nav: {
     leads: "Leads",
     appointments: "Appointments",
@@ -439,7 +490,6 @@ const en: Dictionary = {
     empty: "No conversations yet.",
     loadError: "Could not load conversations.",
     open: "Open",
-    pendingReview: "📷 Pending review",
   },
   conversationDetail: {
     anonymous: "Anonymous conversation",
@@ -461,7 +511,6 @@ const en: Dictionary = {
     photoAlt: "Photo sent by the customer",
     photoUnavailable: "📷 Photo received, but it could not be downloaded. Ask the customer to send it again.",
     closePhoto: "Close",
-    pendingReviewBanner: "📷 The customer sent a photo and is waiting for a reply from your team. The AI is paused for this conversation.",
     couldNotUpdateStatus: "Could not update conversation status.",
   },
   channels: {
@@ -740,6 +789,33 @@ const es: Dictionary = {
     cancel: "Cancelar",
     open: "Abrir",
   },
+  needsHuman: {
+    label: "Necesita persona",
+    reasons: {
+      photo: "Foto",
+      takeover: "Intervenida",
+      customer_request: "Quiere una persona",
+      ai_unsure: "IA sin respuesta",
+      complaint: "Queja",
+    },
+    bannerTitle: "🔴 Necesita persona",
+    bannerHelp: {
+      photo: "El cliente ha enviado una foto para que tu equipo la revise. La IA está en pausa.",
+      takeover: "Un miembro del equipo ha tomado el control de esta conversación. La IA está en pausa.",
+      customer_request: "El cliente ha pedido hablar con una persona. La IA le ha dicho que alguien del equipo responderá pronto y ahora está en pausa.",
+      ai_unsure: "La IA no ha podido responder una pregunta con la información de tu negocio. Revisa si necesitas intervenir.",
+      complaint: "El cliente parece molesto o se está quejando. Revisa si necesitas intervenir.",
+    },
+    waiting: (duration) => `esperando ${duration}`,
+    filterAll: "Todas",
+    filterNeedsHuman: (count) => `Necesitan persona (${count})`,
+    emptyFiltered: "Ninguna conversación está esperando a una persona.",
+    markResolved: "Marcar como resuelta",
+    resolving: "Resolviendo…",
+    couldNotResolve: "No se pudo marcar la conversación como resuelta.",
+    navCountLabel: (count) =>
+      count === 1 ? "1 conversación necesita una persona" : `${count} conversaciones necesitan una persona`,
+  },
   nav: {
     leads: "Contactos",
     appointments: "Citas",
@@ -809,7 +885,6 @@ const es: Dictionary = {
     empty: "Todavía no hay conversaciones.",
     loadError: "No se pudieron cargar las conversaciones.",
     open: "Abrir",
-    pendingReview: "📷 Pendiente de revisión",
   },
   conversationDetail: {
     anonymous: "Conversación anónima",
@@ -831,7 +906,6 @@ const es: Dictionary = {
     photoAlt: "Foto enviada por el cliente",
     photoUnavailable: "📷 Foto recibida, pero no se pudo descargar. Pide al cliente que la vuelva a enviar.",
     closePhoto: "Cerrar",
-    pendingReviewBanner: "📷 El cliente ha enviado una foto y espera respuesta de tu equipo. La IA está en pausa en esta conversación.",
     couldNotUpdateStatus: "No se pudo actualizar el estado de la conversación.",
   },
   channels: {

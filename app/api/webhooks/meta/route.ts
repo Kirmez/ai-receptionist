@@ -11,16 +11,16 @@ import {
 } from "@/lib/getBusinessId";
 import { normalizePhone } from "@/lib/normalizePhone";
 import {
-  generateAiReply,
+  generateAiReplyDetailed,
   generatePhotoHandoffReply,
 } from "@/lib/aiReceptionist";
+import { applyAiSignal, flagNeedsHuman } from "@/lib/needsHuman";
 import {
   storeInboundImage,
   photoPlaceholderForAi,
   PHOTO_MESSAGE_PLACEHOLDER,
   type InboundImageSource,
 } from "@/lib/inboundMedia";
-import { notifyPhotoHandoff } from "@/lib/notifyPhotoHandoff";
 import { isBookingEnabled } from "@/lib/bookingEnabled";
 import {
   createAppointment,
@@ -485,7 +485,7 @@ export async function handleInboundMessage({
   if (image) {
     const { data: handoffBusiness } = await supabaseAdmin
       .from("businesses")
-      .select("name, email, photo_handoff_enabled, photo_handoff_message")
+      .select("photo_handoff_enabled, photo_handoff_message")
       .eq("id", businessId)
       .maybeSingle();
 
@@ -497,7 +497,6 @@ export async function handleInboundMessage({
       channel,
       conversationId,
       externalVisitorId,
-      phone,
       aiWasEnabled: aiEnabled,
     });
     return;
@@ -527,7 +526,7 @@ export async function handleInboundMessage({
         text,
         phone,
       })
-    : await generateAiReply(businessId, messages);
+    : await signalAwareAiReply(businessId, conversationId)(businessId, messages);
 
   // 6) Persist + send the assistant reply.
   await persistAndSendReply({
@@ -598,14 +597,32 @@ async function persistAndSendReply({
 }
 
 /**
- * A photo arrived on a business with photo hand-off on. Marks the
- * conversation as pending review and, if the AI was still in charge,
- * atomically switches it to human takeover and sends ONE confirmation.
+ * Wraps generateAiReplyDetailed for one conversation: returns the reply
+ * text and applies the model's structured needs-human signal
+ * (customer_request → label + human mode; ai_unsure / complaint → label
+ * only). Same call signature as generateAiReply.
+ */
+function signalAwareAiReply(businessId: string, conversationId: string) {
+  return async (
+    ...args: Parameters<typeof generateAiReplyDetailed>
+  ): Promise<string> => {
+    const result = await generateAiReplyDetailed(...args);
+    await applyAiSignal({ businessId, conversationId, signal: result.signal });
+    return result.reply;
+  };
+}
+
+/**
+ * A photo arrived on a business with photo hand-off on. Labels the
+ * conversation "needs human · photo" and, if the AI was still in charge,
+ * atomically switches it to human mode and sends ONE confirmation.
  *
- * The takeover flip is a conditional update (only where ai_enabled is
- * still true), so when a customer sends several photos at once (separate,
+ * The switch is a conditional update (only where ai_enabled is still
+ * true), so when a customer sends several photos at once (separate,
  * possibly concurrent webhook deliveries) only the delivery that actually
- * flips it sends the confirmation and the team email.
+ * flips it sends the confirmation. The label keeps its original reason and
+ * time if it was already set (see flagNeedsHuman), and the team is
+ * notified only when it's newly set.
  */
 async function handOffPhotoToHuman({
   businessId,
@@ -613,37 +630,25 @@ async function handOffPhotoToHuman({
   channel,
   conversationId,
   externalVisitorId,
-  phone,
   aiWasEnabled,
 }: {
   businessId: string;
-  business: {
-    name: string;
-    email: string | null;
-    photo_handoff_message: string | null;
-  };
+  business: { photo_handoff_message: string | null };
   channel: InboundChannel;
   conversationId: string;
   externalVisitorId: string;
-  phone: string;
   aiWasEnabled: boolean;
 }) {
-  const now = new Date().toISOString();
-
-  // Already in human mode: just flag the new photo for review — no
-  // AI reply, no repeat notification.
+  // Already in human mode: just make sure it's labelled — no AI reply.
   if (!aiWasEnabled) {
-    await supabaseAdmin
-      .from("conversations")
-      .update({ pending_photo_review_at: now, updated_at: now })
-      .eq("id", conversationId)
-      .eq("business_id", businessId);
+    await flagNeedsHuman({ businessId, conversationId, reason: "photo" });
     return;
   }
 
+  const now = new Date().toISOString();
   const { data: flipped, error: flipError } = await supabaseAdmin
     .from("conversations")
-    .update({ ai_enabled: false, pending_photo_review_at: now, updated_at: now })
+    .update({ ai_enabled: false, updated_at: now })
     .eq("id", conversationId)
     .eq("business_id", businessId)
     .eq("ai_enabled", true)
@@ -673,13 +678,7 @@ async function handOffPhotoToHuman({
     reply,
   });
 
-  await notifyPhotoHandoff({
-    business,
-    conversationId,
-    channel,
-    customerLabel:
-      channel === "whatsapp" ? phone : `Instagram user ${externalVisitorId}`,
-  });
+  await flagNeedsHuman({ businessId, conversationId, reason: "photo" });
 }
 
 /**
@@ -702,6 +701,9 @@ async function generateBookingAwareReply({
   text: string;
   phone: string;
 }): Promise<string> {
+  // Every AI reply below applies the model's needs-human signal.
+  const generateAiReply = signalAwareAiReply(businessId, conversationId);
+
   // Never re-attempt booking once this conversation already has an active
   // appointment — otherwise every later message (even "Hi") re-triggers a
   // create attempt that just hits the duplicate guard below and repeats

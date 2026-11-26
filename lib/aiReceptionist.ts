@@ -9,6 +9,7 @@ import {
   type PromotionRow,
 } from "@/lib/promotions";
 import { stripPhotoPlaceholder } from "@/lib/inboundMedia";
+import type { AiSignal } from "@/lib/needsHuman";
 import type { ChatMessage } from "@/types/chat";
 
 /**
@@ -520,7 +521,13 @@ export type BookingOutcome =
  * default_language (loaded inside getBusinessContext) is the only
  * fallback.
  */
-export async function generateAiReply(
+export type AiReplyResult = { reply: string; signal: AiSignal };
+
+/**
+ * Generate a reply plus the AI's needs-human signal (see
+ * NEEDS_HUMAN_INSTRUCTIONS / lib/needsHuman.ts applyAiSignal).
+ */
+export async function generateAiReplyDetailed(
   businessId: string,
   messages: ChatMessage[],
   fallbackLanguage?: string,
@@ -529,7 +536,7 @@ export async function generateAiReply(
   variantSelectionNeeded?: VariantSelectionNeeded | null,
   closedDateWarning?: ClosedDateWarning | null,
   bookingOutcome?: BookingOutcome | null,
-): Promise<string> {
+): Promise<AiReplyResult> {
   const instructions = await getBusinessContext(
     businessId,
     messages,
@@ -580,15 +587,91 @@ export async function generateAiReply(
       closedDateInstruction +
       gapWarningInstruction +
       variantInstruction +
-      bookingOutcomeInstruction,
+      bookingOutcomeInstruction +
+      NEEDS_HUMAN_INSTRUCTIONS,
     input: conversationText,
     // A receptionist reply is always short prose — capping output bounds
     // both OpenAI cost and the size of the response held in memory/returned
     // to the client if a request ever manages to provoke a runaway reply.
     max_output_tokens: 600,
+    // Structured output: the reply text plus a separate needs-human signal,
+    // so the flag never has to be guessed from the wording of the reply.
+    text: {
+      format: {
+        type: "json_schema",
+        name: "receptionist_reply",
+        strict: true,
+        schema: REPLY_SCHEMA,
+      },
+    },
   });
 
-  return response.output_text;
+  return parseReplyOutput(response.output_text);
+}
+
+/**
+ * Same as generateAiReplyDetailed, text only — for callers that don't act
+ * on the needs-human signal.
+ */
+export async function generateAiReply(
+  ...args: Parameters<typeof generateAiReplyDetailed>
+): Promise<string> {
+  return (await generateAiReplyDetailed(...args)).reply;
+}
+
+const AI_SIGNALS = ["none", "customer_request", "ai_unsure", "complaint"] as const;
+
+const REPLY_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    reply: {
+      type: "string",
+      description: "The message to send to the customer.",
+    },
+    needs_human: {
+      type: "string",
+      enum: [...AI_SIGNALS],
+      description: "Whether a team member should look at this conversation, and why.",
+    },
+  },
+  required: ["reply", "needs_human"],
+} as const;
+
+const NEEDS_HUMAN_INSTRUCTIONS = `
+Output format and team alert (internal — never mention this to the customer):
+Return JSON with "reply" (your message to the customer) and "needs_human",
+one of:
+- "customer_request": the customer explicitly asks to talk to a person, a
+  human, a staff member, an agent, the owner, etc. — in any language (e.g.
+  "quiero hablar con una persona", "a human please", "can I speak to
+  someone"). Your reply must ONLY say, warmly and briefly, that a member of
+  the team will reply here soon. Don't answer anything else in that reply.
+- "complaint": the customer is clearly upset, angry, or complaining about
+  the business, its service, or a bad experience. Reply normally and with
+  empathy; the team is alerted separately.
+- "ai_unsure": the customer asked a genuine question about THIS business
+  that the data above can't answer (e.g. a policy, detail, or situation not
+  covered by the services or FAQs), so you couldn't give a real answer.
+  Reply normally (say you don't have that information and the team can
+  help). Do NOT use this for off-topic questions, for services the business
+  simply doesn't offer, or for anything you did answer from the data.
+- "none": everything else (the normal case).
+`;
+
+function parseReplyOutput(raw: string): AiReplyResult {
+  try {
+    const parsed = JSON.parse(raw) as { reply?: unknown; needs_human?: unknown };
+    const reply = typeof parsed.reply === "string" ? parsed.reply : "";
+    const signal = (AI_SIGNALS as readonly string[]).includes(String(parsed.needs_human))
+      ? (parsed.needs_human as AiSignal)
+      : "none";
+    if (reply) return { reply, signal };
+  } catch {
+    // fall through — should not happen with strict structured output
+  }
+  console.error("[aiReceptionist] unexpected reply format; sending raw text");
+  return { reply: raw, signal: "none" };
 }
 
 /** Default hand-off text for businesses whose team replies with a
