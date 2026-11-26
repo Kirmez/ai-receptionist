@@ -4,6 +4,13 @@ import { formatDistanceToNow } from "date-fns";
 import { es as esLocale } from "date-fns/locale";
 import AdminLayout from "@/components/AdminLayout";
 import NeedsHumanBadge from "@/components/NeedsHumanBadge";
+import ChannelIcon from "@/components/ChannelIcon";
+import {
+  formatPhone,
+  matchesContactSearch,
+  resolveContactDisplay,
+  resolveContactPhone,
+} from "@/lib/contactIdentity";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 import { channelBadgeClass, channelDictKey } from "@/lib/channelBadge";
@@ -37,7 +44,9 @@ export default async function AdminConversationsPage({
 
   const t = getDictionary(business.uiLanguage);
   const dateFnsLocale = business.uiLanguage === "es" ? esLocale : undefined;
-  const onlyNeedsHuman = (await searchParams).filter === "needs_human";
+  const params = await searchParams;
+  const onlyNeedsHuman = params.filter === "needs_human";
+  const searchQuery = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
 
   let conversationsQuery = supabaseAdmin
     .from("conversations")
@@ -50,13 +59,17 @@ export default async function AdminConversationsPage({
       needs_human,
       needs_human_reason,
       needs_human_since,
+      contact_name,
+      contact_phone,
+      contact_username,
       created_at,
       updated_at,
       leads (
         id,
         name,
         phone,
-        service
+        service,
+        instagram_username
       )
     `,
     )
@@ -109,13 +122,23 @@ export default async function AdminConversationsPage({
         : conversation.leads;
       const lastMessage = lastMessageByConversation.get(conversation.id);
 
+      const contactSource = { ...conversation, lead };
+
       return {
         ...conversation,
         lead,
         lastMessage,
         lastActivityAt: lastMessage?.created_at || conversation.updated_at,
+        contact: resolveContactDisplay(contactSource, {
+          websiteVisitor: t.conversations.websiteVisitor,
+        }),
+        phoneLabel: formatPhone(resolveContactPhone(contactSource)),
       };
     })
+    // Search by name, phone (any spacing) or @username. Done on the
+    // already business-scoped rows, so it can never reach another
+    // business's conversations.
+    .filter((conversation) => matchesContactSearch(conversation.contact, searchQuery))
     // Chats waiting for a person first (longest-waiting at the top), then
     // everything else by most recent activity.
     .sort((a, b) => {
@@ -164,11 +187,43 @@ export default async function AdminConversationsPage({
         <p className="text-red-600">{t.conversations.loadError}</p>
       ) : (
         <>
+          <form
+            method="get"
+            action="/admin/conversations"
+            role="search"
+            className="mb-3 flex gap-2">
+            {onlyNeedsHuman && <input type="hidden" name="filter" value="needs_human" />}
+            <input
+              type="search"
+              name="q"
+              defaultValue={searchQuery}
+              placeholder={t.conversations.searchPlaceholder}
+              aria-label={t.conversations.searchPlaceholder}
+              className="min-w-0 flex-1 rounded-xl border border-pine/15 bg-white px-3 py-2 text-sm outline-none focus:border-pine"
+            />
+            <button
+              type="submit"
+              className="shrink-0 rounded-xl bg-pine px-4 py-2 text-sm font-medium text-white">
+              {t.conversations.searchButton}
+            </button>
+            {searchQuery && (
+              <Link
+                href={onlyNeedsHuman ? "/admin/conversations?filter=needs_human" : "/admin/conversations"}
+                className="shrink-0 self-center text-sm text-pine/60 underline">
+                {t.conversations.clearSearch}
+              </Link>
+            )}
+          </form>
+
           <div className="mb-4 flex flex-wrap gap-2">
-            {filterTab(!onlyNeedsHuman, "/admin/conversations", t.needsHuman.filterAll)}
+            {filterTab(
+              !onlyNeedsHuman,
+              searchQuery ? `/admin/conversations?q=${encodeURIComponent(searchQuery)}` : "/admin/conversations",
+              t.needsHuman.filterAll,
+            )}
             {filterTab(
               onlyNeedsHuman,
-              "/admin/conversations?filter=needs_human",
+              `/admin/conversations?filter=needs_human${searchQuery ? `&q=${encodeURIComponent(searchQuery)}` : ""}`,
               t.needsHuman.filterNeedsHuman(needsHumanCount ?? 0),
             )}
           </div>
@@ -206,15 +261,25 @@ export default async function AdminConversationsPage({
                 {rows.map((conversation) => (
                   <tr key={conversation.id} className="hover:bg-pine-soft/40">
                     <td className="border-b px-4 py-3">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span>
-                          {conversation.lead?.name || t.conversations.newVisitor}
-                        </span>
-                        {badgeFor(conversation)}
+                      <div className="flex items-start gap-2">
+                        <ChannelIcon
+                          channel={conversation.channel}
+                          label={t.channels[channelDictKey(conversation.channel)]}
+                          className="mt-0.5 h-4 w-4"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium">{conversation.contact.primary}</span>
+                            {badgeFor(conversation)}
+                          </div>
+                          {conversation.contact.secondary && (
+                            <p className="text-xs text-pine/55">{conversation.contact.secondary}</p>
+                          )}
+                        </div>
                       </div>
                     </td>
                     <td className="border-b px-4 py-3">
-                      {conversation.lead?.phone || "-"}
+                      {conversation.phoneLabel || "-"}
                     </td>
                     <td className="border-b px-4 py-3">
                       {conversation.lead?.service || "-"}
@@ -249,15 +314,18 @@ export default async function AdminConversationsPage({
                 href={`/admin/conversations/${conversation.id}`}
                 className="block rounded-2xl border border-pine/10 bg-white p-4 shadow-sm transition active:scale-[0.99]">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold">
-                      {conversation.lead?.name || t.conversations.newVisitor}
-                    </p>
-                    {conversation.lead?.phone && (
-                      <p className="truncate text-sm text-pine/60">
-                        {conversation.lead.phone}
-                      </p>
-                    )}
+                  <div className="flex min-w-0 items-start gap-2">
+                    <ChannelIcon
+                      channel={conversation.channel}
+                      label={t.channels[channelDictKey(conversation.channel)]}
+                      className="mt-0.5 h-4 w-4"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold">{conversation.contact.primary}</p>
+                      {conversation.contact.secondary && (
+                        <p className="truncate text-sm text-pine/60">{conversation.contact.secondary}</p>
+                      )}
+                    </div>
                   </div>
 
                   <span
@@ -293,7 +361,11 @@ export default async function AdminConversationsPage({
 
           {!rows.length && (
             <p className="mt-6 text-pine/60">
-              {onlyNeedsHuman ? t.needsHuman.emptyFiltered : t.conversations.empty}
+              {searchQuery
+                ? t.conversations.noSearchResults(searchQuery)
+                : onlyNeedsHuman
+                  ? t.needsHuman.emptyFiltered
+                  : t.conversations.empty}
             </p>
           )}
         </>

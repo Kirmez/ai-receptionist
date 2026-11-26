@@ -15,10 +15,24 @@ const GRAPH_VERSION = "v21.0";
  * error/timeout) rather than throwing — a missing username must never
  * block lead capture, it just falls back to the IGSID-based placeholder.
  */
+export type InstagramProfile = { username: string | null; name: string | null };
+
+/** @username only — kept for existing callers; see fetchInstagramProfile. */
 export async function fetchInstagramUsername(
   businessId: string,
   igsid: string,
 ): Promise<string | null> {
+  return (await fetchInstagramProfile(businessId, igsid))?.username ?? null;
+}
+
+/**
+ * The sender's @username and display name (fields=username,name). Same
+ * contract as before: null on any failure, never throws.
+ */
+export async function fetchInstagramProfile(
+  businessId: string,
+  igsid: string,
+): Promise<InstagramProfile | null> {
   try {
     const { data: business } = await supabaseAdmin
       .from("businesses")
@@ -45,7 +59,7 @@ export async function fetchInstagramUsername(
     let res: Response;
     try {
       res = await fetch(
-        `https://graph.instagram.com/${GRAPH_VERSION}/${igsid}?fields=username`,
+        `https://graph.instagram.com/${GRAPH_VERSION}/${encodeURIComponent(igsid)}?fields=username,name`,
         {
           headers: { Authorization: `Bearer ${accessToken}` },
           signal: controller.signal,
@@ -57,7 +71,7 @@ export async function fetchInstagramUsername(
 
     const data = await res.json().catch(() => ({}));
 
-    if (!res.ok || !data?.username) {
+    if (!res.ok || (!data?.username && !data?.name)) {
       if (!res.ok) {
         console.warn(
           "[instagram profile] lookup failed:",
@@ -67,7 +81,10 @@ export async function fetchInstagramUsername(
       return null;
     }
 
-    return data.username as string;
+    return {
+      username: typeof data.username === "string" ? data.username : null,
+      name: typeof data.name === "string" && data.name.trim() ? data.name.trim() : null,
+    };
   } catch (error) {
     const isAbort = error instanceof Error && error.name === "AbortError";
     console.warn(

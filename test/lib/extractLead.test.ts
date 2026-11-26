@@ -43,3 +43,30 @@ describe("extractLeadFromText", () => {
     expect(result.phone).toBe("+34612345678");
   });
 });
+
+describe("extractContactName — only clear names", () => {
+  it.each([
+    ["Soy Ana, 612345678", "Ana"],
+    ["Quiero cita de Botox el 3 de diciembre a las 11:00, soy Ana, 612345678", "Ana"],
+    ["me llamo Ana López y mi teléfono es 612345678", "Ana López"],
+    ["Hi, my name is John Smith", "John Smith"],
+    ["I'm Laura", "Laura"],
+    ["Меня зовут Анна", "Анна"],
+    ["Je m'appelle Marie", "Marie"],
+    ["Laura Gómez, 612 345 678", "Laura Gómez"],
+  ])("%s → %s", (text, expected) => {
+    expect(extractLeadFromText(text).name).toBe(expected);
+  });
+
+  it.each([
+    "Quiero cita mañana 612345678",
+    "Hola, 612345678",
+    "Mi teléfono es 612345678",
+    "soy de Madrid",
+    "soy alérgica al látex",
+    "Llamadme al 612345678 por favor",
+    "612345678",
+  ])("no name from: %s", (text) => {
+    expect(extractLeadFromText(text).name).toBeUndefined();
+  });
+});

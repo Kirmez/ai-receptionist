@@ -70,7 +70,7 @@ vi.mock("@/lib/notifications", () => ({
   sendInstagramText: sendInstagramTextMock,
 }));
 vi.mock("@/lib/instagramProfile", () => ({
-  fetchInstagramUsername: vi.fn().mockResolvedValue(null),
+  fetchInstagramProfile: vi.fn().mockResolvedValue(null),
 }));
 vi.mock("@/lib/pendingBooking", () => ({
   getPendingBooking: vi.fn().mockResolvedValue(null),
@@ -114,7 +114,7 @@ function setMocks(overrides: {
     ),
     leads: ok(null),
     conversations: sequence(
-      ok({ id: CONVERSATION_ID, ai_enabled: overrides.aiEnabled ?? true }), // open conversation lookup
+      ok({ id: CONVERSATION_ID, ai_enabled: overrides.aiEnabled ?? true, contact_phone: "+34612345678", lead_id: null }), // open conversation lookup
       ok(overrides.flipResult ?? [{ id: CONVERSATION_ID }]), // conditional takeover flip
     ),
     businesses: ok({

@@ -30,7 +30,14 @@ import {
 } from "@/lib/appointmentService";
 import { matchServiceFromConversation } from "@/lib/matchService";
 import { sendWhatsAppText, sendInstagramText } from "@/lib/notifications";
-import { fetchInstagramUsername } from "@/lib/instagramProfile";
+import {
+  fetchInstagramProfile,
+  type InstagramProfile,
+} from "@/lib/instagramProfile";
+
+/** A failed Instagram profile lookup (expired token, API error) is retried
+ * at most this often per conversation. */
+const INSTAGRAM_PROFILE_RETRY_MS = 24 * 60 * 60 * 1000;
 import { extractDateFromText } from "@/lib/extractDateFromText";
 import { extractTimeFromText } from "@/lib/extractTimeFromText";
 import { extractLeadFromText } from "@/lib/extractLead";
@@ -264,12 +271,25 @@ export async function handlePayload(payload: any) {
       const phoneNumberId = value?.metadata?.phone_number_id as string | undefined;
       const businessId = await resolveBusinessIdByPhoneNumberId(phoneNumberId);
 
+      // Sender profile names: contacts[] = [{ wa_id, profile: { name } }].
+      const profileNames = new Map<string, string>();
+      for (const contact of (value.contacts || []) as {
+        wa_id?: string;
+        profile?: { name?: string };
+      }[]) {
+        if (contact?.wa_id && contact.profile?.name) {
+          profileNames.set(contact.wa_id, contact.profile.name);
+        }
+      }
+
       for (const message of value.messages as WhatsAppMessage[]) {
+        const profileName = profileNames.get(message.from) ?? null;
         if (message.type === "text" && message.text?.body) {
           await handleInboundMessage({
             businessId,
             channel: "whatsapp",
             externalVisitorId: message.from,
+            profileName,
             text: message.text.body,
             externalMessageId: message.id,
           });
@@ -280,6 +300,7 @@ export async function handlePayload(payload: any) {
             businessId,
             channel: "whatsapp",
             externalVisitorId: message.from,
+            profileName,
             text: message.image.caption || "",
             externalMessageId: message.id,
             image: {
@@ -305,6 +326,7 @@ export async function handleInboundMessage({
   text,
   externalMessageId,
   image,
+  profileName,
 }: {
   businessId: string;
   channel: InboundChannel;
@@ -315,6 +337,8 @@ export async function handleInboundMessage({
   /** Set when the customer sent a photo. The image is stored for the
    * dashboard but never sent to the AI model. */
   image?: InboundImage;
+  /** WhatsApp only: the sender's profile name (contacts[].profile.name). */
+  profileName?: string | null;
   /** WhatsApp: wamid. Instagram: mid. Reused as the wa_message_id
    * idempotency column for both — the column name is a WhatsApp-era
    * leftover, but Meta's message ids are globally unique regardless of
@@ -352,30 +376,40 @@ export async function handleInboundMessage({
       ? normalizePhone(`+${externalVisitorId.replace(/^\+/, "")}`)
       : `instagram:${externalVisitorId}`;
 
-  // For Instagram, best-effort resolve the sender's @username so the admin
-  // Leads page can show something readable instead of the raw IGSID
-  // placeholder above. Only fetched once — if a lead already has one
-  // stored, skip the Graph API call entirely rather than doing it on every
-  // inbound message. Omitted from the upsert payload when unavailable, so
-  // it's never overwritten with null once set.
-  let instagramUsername: string | undefined;
+  // 1) Find the open conversation for this sender on this channel first, so
+  // the identity below (Instagram profile lookup) can be done once per
+  // conversation rather than on every message.
+  const { data: existing } = await supabaseAdmin
+    .from("conversations")
+    .select(
+      "id, ai_enabled, lead_id, contact_name, contact_phone, contact_username, contact_profile_checked_at",
+    )
+    .eq("business_id", businessId)
+    .eq("visitor_id", externalVisitorId)
+    .eq("channel", channel)
+    .eq("status", "open")
+    .maybeSingle();
 
-  if (channel === "instagram") {
-    const { data: existingLead } = await supabaseAdmin
-      .from("leads")
-      .select("instagram_username")
-      .eq("business_id", businessId)
-      .eq("phone", phone)
-      .maybeSingle();
+  // 2) Instagram: the webhook only carries the IGSID, so look up the
+  // sender's @username and name — once per conversation. A failed lookup
+  // (expired token, API error) is retried at most once a day and never
+  // blocks the reply.
+  let instagramProfile: InstagramProfile | null = null;
+  let profileChecked = false;
 
-    instagramUsername =
-      existingLead?.instagram_username ??
-      (await fetchInstagramUsername(businessId, externalVisitorId)) ??
-      undefined;
+  if (channel === "instagram" && !existing?.contact_username) {
+    const lastCheck = existing?.contact_profile_checked_at
+      ? new Date(existing.contact_profile_checked_at).getTime()
+      : 0;
+    if (Date.now() - lastCheck > INSTAGRAM_PROFILE_RETRY_MS) {
+      instagramProfile = await fetchInstagramProfile(businessId, externalVisitorId);
+      profileChecked = true;
+    }
   }
 
-  // 1) Ensure a lead exists for this phone (or Instagram placeholder).
-  const { error: leadError } = await supabaseAdmin
+  // 3) Ensure a lead exists for this phone (or Instagram placeholder). The
+  // @username is only sent when known, so it's never overwritten with null.
+  const { data: lead, error: leadError } = await supabaseAdmin
     .from("leads")
     .upsert(
       {
@@ -383,24 +417,26 @@ export async function handleInboundMessage({
         phone,
         source: channel,
         message: text || (image ? PHOTO_MESSAGE_PLACEHOLDER : text),
-        ...(instagramUsername ? { instagram_username: instagramUsername } : {}),
+        ...(instagramProfile?.username
+          ? { instagram_username: instagramProfile.username }
+          : {}),
       },
       { onConflict: "business_id,phone" },
-    );
+    )
+    .select("id")
+    .maybeSingle();
 
   if (leadError) {
     console.error(`${logTag} lead upsert error:`, leadError);
   }
 
-  // 2) Ensure an open conversation for this sender on this channel.
-  const { data: existing } = await supabaseAdmin
-    .from("conversations")
-    .select("id, ai_enabled")
-    .eq("business_id", businessId)
-    .eq("visitor_id", externalVisitorId)
-    .eq("channel", channel)
-    .eq("status", "open")
-    .maybeSingle();
+  // 4) Create the conversation, or bring its contact details up to date.
+  // Linking lead_id is what lets the dashboard show the lead's name — the
+  // webhook used to leave it empty, so every WhatsApp/Instagram chat
+  // showed "New visitor".
+  const contactPhone = channel === "whatsapp" ? phone : null;
+  const channelName =
+    channel === "whatsapp" ? profileName?.trim() || null : instagramProfile?.name ?? null;
 
   let conversationIdOrNull = existing?.id as string | undefined;
   let aiEnabled = existing?.ai_enabled ?? true;
@@ -413,6 +449,11 @@ export async function handleInboundMessage({
         visitor_id: externalVisitorId,
         channel,
         status: "open",
+        lead_id: lead?.id ?? null,
+        contact_phone: contactPhone,
+        contact_name: channelName,
+        contact_username: instagramProfile?.username ?? null,
+        contact_profile_checked_at: profileChecked ? new Date().toISOString() : null,
       })
       .select("id, ai_enabled")
       .single();
@@ -423,6 +464,27 @@ export async function handleInboundMessage({
     }
     conversationIdOrNull = created.id as string;
     aiEnabled = created.ai_enabled ?? true;
+  } else {
+    const contactUpdate: Record<string, unknown> = {};
+    if (lead?.id && !existing?.lead_id) contactUpdate.lead_id = lead.id;
+    if (contactPhone && !existing?.contact_phone) contactUpdate.contact_phone = contactPhone;
+    // WhatsApp sends the profile name with every message — keep it current.
+    if (channelName && channelName !== existing?.contact_name) contactUpdate.contact_name = channelName;
+    if (profileChecked) {
+      contactUpdate.contact_profile_checked_at = new Date().toISOString();
+      if (instagramProfile?.username) contactUpdate.contact_username = instagramProfile.username;
+    }
+
+    if (Object.keys(contactUpdate).length > 0) {
+      const { error: contactError } = await supabaseAdmin
+        .from("conversations")
+        .update(contactUpdate)
+        .eq("id", conversationIdOrNull)
+        .eq("business_id", businessId);
+      if (contactError) {
+        console.error(`${logTag} contact update error:`, contactError);
+      }
+    }
   }
 
   // Definitely set at this point (either found above or just created) —

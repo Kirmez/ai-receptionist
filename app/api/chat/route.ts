@@ -161,6 +161,28 @@ export async function POST(req: NextRequest) {
     const lastUserMessage =
       messages.filter((msg) => msg.role === "user").at(-1)?.content || "";
 
+    // Website visitors have no channel identity — when they type a name or
+    // phone, keep it on the conversation so the dashboard shows who they
+    // are from then on (the widget separately links a lead, but only once
+    // it sees a phone number).
+    if (conversationId) {
+      const contact = extractLeadFromText(lastUserMessage);
+      const contactUpdate: Record<string, string> = {};
+      if (contact.name) contactUpdate.contact_name = contact.name;
+      if (contact.phone) contactUpdate.contact_phone = contact.phone;
+
+      if (Object.keys(contactUpdate).length > 0) {
+        const { error: contactError } = await supabaseAdmin
+          .from("conversations")
+          .update(contactUpdate)
+          .eq("id", conversationId)
+          .eq("business_id", businessId);
+        if (contactError) {
+          console.error("[chat] contact update error:", contactError);
+        }
+      }
+    }
+
     // No-booking businesses (businesses.booking_enabled = false) skip the
     // entire booking path below: no date/time extraction, no pending-
     // booking confirmation, no createAppointment(). The prompt itself

@@ -6,6 +6,11 @@ import TakeoverPanel from "@/components/TakeoverPanel";
 import MessagePhoto from "@/components/MessagePhoto";
 import NeedsHumanBadge from "@/components/NeedsHumanBadge";
 import MarkResolvedButton from "@/components/MarkResolvedButton";
+import {
+  formatPhone,
+  resolveContactDisplay,
+  resolveContactPhone,
+} from "@/lib/contactIdentity";
 import { PHOTO_MESSAGE_PLACEHOLDER } from "@/lib/inboundMedia";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 import { getDictionary } from "@/lib/i18n/dictionaries";
@@ -42,13 +47,17 @@ export default async function ConversationDetailPage({ params }: PageProps) {
         needs_human,
         needs_human_reason,
         needs_human_since,
+        contact_name,
+        contact_phone,
+        contact_username,
         created_at,
         updated_at,
         leads (
           id,
           name,
           phone,
-          service
+          service,
+          instagram_username
         )
       `,
     )
@@ -84,12 +93,21 @@ export default async function ConversationDetailPage({ params }: PageProps) {
     ? conversation.leads[0]
     : conversation.leads;
 
+  const contactSource = { ...conversation, lead };
+  const contact = resolveContactDisplay(contactSource, {
+    websiteVisitor: t.conversations.websiteVisitor,
+  });
+  const phoneLabel = formatPhone(resolveContactPhone(contactSource));
+  const channelDescription = t.conversationDetail.channelDescription(
+    t.channels[channelDictKey(conversation.channel)],
+  );
+
   return (
     <AdminLayout
-      title={lead?.name || t.conversationDetail.anonymous}
-      description={t.conversationDetail.channelDescription(
-        t.channels[channelDictKey(conversation.channel)],
-      )}
+      title={contact.primary}
+      description={
+        contact.secondary ? `${contact.secondary} · ${channelDescription}` : channelDescription
+      }
       activePage="conversations"
       locale={business.uiLanguage}>
       {conversation.needs_human && (
@@ -124,7 +142,7 @@ export default async function ConversationDetailPage({ params }: PageProps) {
 
       <div className="mb-6 flex flex-wrap gap-3 text-sm">
         <span className="rounded-full bg-white px-3 py-1">
-          {t.conversationDetail.phoneLabel}: {lead?.phone || "-"}
+          {t.conversationDetail.phoneLabel}: {phoneLabel || "-"}
         </span>
 
         <span className="rounded-full bg-white px-3 py-1">

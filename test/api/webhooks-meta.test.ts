@@ -73,9 +73,9 @@ vi.mock("@/lib/notifications", () => ({
   sendInstagramText: sendInstagramTextMock,
 }));
 
-const fetchInstagramUsernameMock = vi.hoisted(() => vi.fn().mockResolvedValue(null));
+const fetchInstagramProfileMock = vi.hoisted(() => vi.fn().mockResolvedValue(null));
 vi.mock("@/lib/instagramProfile", () => ({
-  fetchInstagramUsername: fetchInstagramUsernameMock,
+  fetchInstagramProfile: fetchInstagramProfileMock,
 }));
 
 const getPendingBookingMock = vi.hoisted(() => vi.fn().mockResolvedValue(null));
@@ -114,6 +114,7 @@ function setDefaultMocks(overrides: {
   existingAppointment?: { appointment_date: string; appointment_time: string } | null;
   historyMessages?: { role: string; content: string }[];
   leadInstagramUsername?: string | null;
+  leadId?: string;
   bookingEnabled?: boolean;
 } = {}) {
   mockState.current = createSupabaseAdminMock({
@@ -125,9 +126,7 @@ function setDefaultMocks(overrides: {
       ), // 3) history select
       ok(null), // 4) insert assistant reply
     ),
-    leads: overrides.leadInstagramUsername !== undefined
-      ? sequence(ok({ instagram_username: overrides.leadInstagramUsername }))
-      : ok(null),
+    leads: ok(overrides.leadId ? { id: overrides.leadId } : null),
     conversations:
       overrides.conversation !== undefined
         ? ok(overrides.conversation)
@@ -149,7 +148,7 @@ beforeEach(() => {
   findNextAvailableDateMock.mockResolvedValue(null);
   sendWhatsAppTextMock.mockResolvedValue({ ok: true });
   sendInstagramTextMock.mockResolvedValue({ ok: true });
-  fetchInstagramUsernameMock.mockResolvedValue(null);
+  fetchInstagramProfileMock.mockResolvedValue(null);
   getPendingBookingMock.mockResolvedValue(null);
   resolveBusinessIdByPhoneNumberIdMock.mockResolvedValue("biz-1");
   resolveBusinessIdByInstagramAccountIdMock.mockResolvedValue("biz-1");
@@ -252,8 +251,9 @@ describe("handleInboundMessage — lead identity", () => {
     });
   });
 
-  it("upserts an Instagram lead using an 'instagram:<igsid>' placeholder, and fetches the username when not yet cached", async () => {
-    fetchInstagramUsernameMock.mockResolvedValue("laura_gomez");
+  it("upserts an Instagram lead using an 'instagram:<igsid>' placeholder, and looks up the profile once for a new conversation", async () => {
+    setDefaultMocks({ conversation: null });
+    fetchInstagramProfileMock.mockResolvedValue({ username: "laura_gomez", name: "Laura Gómez" });
 
     await handleInboundMessage({
       businessId: BUSINESS_ID,
@@ -263,19 +263,28 @@ describe("handleInboundMessage — lead identity", () => {
       externalMessageId: "mid.2",
     });
 
-    expect(fetchInstagramUsernameMock).toHaveBeenCalledWith(BUSINESS_ID, "igsid-1");
+    expect(fetchInstagramProfileMock).toHaveBeenCalledWith(BUSINESS_ID, "igsid-1");
 
-    const leadWrites = mockState.current.writes("leads");
-    const upsert = leadWrites.find((w) => w.op === "upsert");
+    const upsert = mockState.current.writes("leads").find((w) => w.op === "upsert");
     expect(upsert?.payload).toMatchObject({
       phone: "instagram:igsid-1",
       source: "instagram",
       instagram_username: "laura_gomez",
     });
+
+    const created = mockState.current.writes("conversations").find((w) => w.op === "insert");
+    expect(created?.payload).toMatchObject({
+      contact_username: "laura_gomez",
+      contact_name: "Laura Gómez",
+      contact_phone: null,
+    });
+    expect((created?.payload as Record<string, unknown>).contact_profile_checked_at).toEqual(expect.any(String));
   });
 
-  it("does not call the Graph API again when a username is already cached on the lead", async () => {
-    setDefaultMocks({ leadInstagramUsername: "already_cached" });
+  it("does not call the Graph API again once the conversation has a username", async () => {
+    setDefaultMocks({
+      conversation: { id: CONVERSATION_ID, ai_enabled: true, contact_username: "already_known" } as never,
+    });
 
     await handleInboundMessage({
       businessId: BUSINESS_ID,
@@ -285,13 +294,115 @@ describe("handleInboundMessage — lead identity", () => {
       externalMessageId: "mid.3",
     });
 
-    expect(fetchInstagramUsernameMock).not.toHaveBeenCalled();
+    expect(fetchInstagramProfileMock).not.toHaveBeenCalled();
+    const upsert = mockState.current.writes("leads").find((w) => w.op === "upsert");
+    // Never overwritten with null when not looked up.
+    expect(upsert?.payload).not.toHaveProperty("instagram_username");
+  });
 
-    const leadWrites = mockState.current.writes("leads");
-    const upsert = leadWrites.find((w) => w.op === "upsert");
-    expect(upsert?.payload).toMatchObject({
-      instagram_username: "already_cached",
+  it("a failed lookup (e.g. expired token) still replies, and isn't retried within a day", async () => {
+    setDefaultMocks({
+      conversation: {
+        id: CONVERSATION_ID,
+        ai_enabled: true,
+        contact_username: null,
+        contact_profile_checked_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+      } as never,
     });
+
+    await handleInboundMessage({
+      businessId: BUSINESS_ID,
+      channel: "instagram",
+      externalVisitorId: "igsid-1",
+      text: "Hola",
+      externalMessageId: "mid.4",
+    });
+
+    expect(fetchInstagramProfileMock).not.toHaveBeenCalled();
+    expect(sendInstagramTextMock).toHaveBeenCalled();
+  });
+
+  it("retries a failed lookup after a day; failure records the attempt without breaking the reply", async () => {
+    setDefaultMocks({
+      conversation: {
+        id: CONVERSATION_ID,
+        ai_enabled: true,
+        contact_username: null,
+        contact_profile_checked_at: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(),
+      } as never,
+    });
+    fetchInstagramProfileMock.mockResolvedValue(null);
+
+    await handleInboundMessage({
+      businessId: BUSINESS_ID,
+      channel: "instagram",
+      externalVisitorId: "igsid-1",
+      text: "Hola",
+      externalMessageId: "mid.5",
+    });
+
+    expect(fetchInstagramProfileMock).toHaveBeenCalledTimes(1);
+    const update = mockState.current.writes("conversations").find((w) => w.op === "update");
+    expect(update?.payload).toHaveProperty("contact_profile_checked_at");
+    expect(update?.payload).not.toHaveProperty("contact_username");
+    expect(sendInstagramTextMock).toHaveBeenCalled();
+  });
+
+  it("WhatsApp: stores the phone + profile name on a new conversation and links the lead", async () => {
+    setDefaultMocks({ conversation: null, leadId: "lead-9" });
+
+    await handleInboundMessage({
+      businessId: BUSINESS_ID,
+      channel: "whatsapp",
+      externalVisitorId: "34661626171",
+      profileName: "Laura Gómez",
+      text: "Hola",
+      externalMessageId: "wamid.10",
+    });
+
+    const created = mockState.current.writes("conversations").find((w) => w.op === "insert");
+    expect(created?.payload).toMatchObject({
+      contact_phone: "+34661626171",
+      contact_name: "Laura Gómez",
+      lead_id: "lead-9",
+    });
+  });
+
+  it("WhatsApp: updates the profile name when it changes, links a missing lead", async () => {
+    setDefaultMocks({
+      conversation: { id: CONVERSATION_ID, ai_enabled: true, contact_phone: "+34661626171", contact_name: "Laura", lead_id: null } as never,
+      leadId: "lead-9",
+    });
+
+    await handleInboundMessage({
+      businessId: BUSINESS_ID,
+      channel: "whatsapp",
+      externalVisitorId: "34661626171",
+      profileName: "Laura Gómez",
+      text: "Hola",
+      externalMessageId: "wamid.11",
+    });
+
+    const update = mockState.current.writes("conversations").find((w) => w.op === "update");
+    expect(update?.payload).toEqual({ contact_name: "Laura Gómez", lead_id: "lead-9" });
+  });
+
+  it("WhatsApp: no contact update when nothing changed", async () => {
+    setDefaultMocks({
+      conversation: { id: CONVERSATION_ID, ai_enabled: true, contact_phone: "+34661626171", contact_name: "Laura Gómez", lead_id: "lead-9" } as never,
+      leadId: "lead-9",
+    });
+
+    await handleInboundMessage({
+      businessId: BUSINESS_ID,
+      channel: "whatsapp",
+      externalVisitorId: "34661626171",
+      profileName: "Laura Gómez",
+      text: "Hola",
+      externalMessageId: "wamid.12",
+    });
+
+    expect(mockState.current.writes("conversations").filter((w) => w.op === "update")).toHaveLength(0);
   });
 });
 

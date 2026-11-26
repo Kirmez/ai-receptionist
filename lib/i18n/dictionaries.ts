@@ -113,6 +113,11 @@ export type Dictionary = {
       action: string;
     };
     newVisitor: string;
+    websiteVisitor: string;
+    searchPlaceholder: string;
+    searchButton: string;
+    clearSearch: string;
+    noSearchResults: (query: string) => string;
     noMessagesYet: string;
     empty: string;
     loadError: string;
@@ -486,6 +491,11 @@ const en: Dictionary = {
       action: "Action",
     },
     newVisitor: "New visitor",
+    websiteVisitor: "Website visitor",
+    searchPlaceholder: "Search by name, phone or @username",
+    searchButton: "Search",
+    clearSearch: "Clear",
+    noSearchResults: (query) => `No conversations match "${query}".`,
     noMessagesYet: "No messages yet.",
     empty: "No conversations yet.",
     loadError: "Could not load conversations.",
@@ -881,6 +891,11 @@ const es: Dictionary = {
       action: "Acción",
     },
     newVisitor: "Nuevo visitante",
+    websiteVisitor: "Visitante web",
+    searchPlaceholder: "Buscar por nombre, teléfono o @usuario",
+    searchButton: "Buscar",
+    clearSearch: "Borrar",
+    noSearchResults: (query) => `Ninguna conversación coincide con "${query}".`,
     noMessagesYet: "Todavía no hay mensajes.",
     empty: "Todavía no hay conversaciones.",
     loadError: "No se pudieron cargar las conversaciones.",
