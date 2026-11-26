@@ -14,6 +14,7 @@ import {
 import { matchServiceFromConversation } from "@/lib/matchService";
 import { generateAiReply } from "@/lib/aiReceptionist";
 import { resolveRequestedBusinessId } from "@/lib/getBusinessId";
+import { isBookingEnabled } from "@/lib/bookingEnabled";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rateLimit";
 import { isHypotheticalFraming } from "@/lib/detectHypotheticalFraming";
 import {
@@ -127,6 +128,26 @@ export async function POST(req: NextRequest) {
 
     const lastUserMessage =
       messages.filter((msg) => msg.role === "user").at(-1)?.content || "";
+
+    // No-booking businesses (businesses.booking_enabled = false) skip the
+    // entire booking path below: no date/time extraction, no pending-
+    // booking confirmation, no createAppointment(). The prompt itself
+    // (getBusinessContext) also switches to no-booking rules. Lead capture
+    // is unaffected — the widget saves leads via /api/leads on its own.
+    if (!(await isBookingEnabled(businessId))) {
+      if (process.env.USE_MOCK_AI === "true") {
+        return NextResponse.json({
+          reply: `Mock reply: I understand you are asking about "${lastUserMessage}". Prices depend on each case — send us a photo of what you need and our team will reply with a quote.`,
+        });
+      }
+
+      const reply = await generateAiReply(
+        businessId,
+        messages,
+        parsed.data.language,
+      );
+      return NextResponse.json({ reply });
+    }
 
     const requestedDate = extractDateFromText(lastUserMessage);
     const requestedTime = extractTimeFromText(lastUserMessage);

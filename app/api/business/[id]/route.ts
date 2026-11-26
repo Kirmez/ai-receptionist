@@ -16,6 +16,7 @@ const BusinessSchema = z.object({
   default_language: z.string().optional(),
   open_weekdays: z.array(z.number().int().min(0).max(6)).optional(),
   google_calendar_id: z.string().optional(),
+  booking_enabled: z.boolean().optional(),
 });
 
 type RouteContext = {
@@ -76,6 +77,8 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       updatePayload.open_weekdays = parsed.data.open_weekdays;
     if (parsed.data.google_calendar_id !== undefined)
       updatePayload.google_calendar_id = parsed.data.google_calendar_id || null;
+    if (parsed.data.booking_enabled !== undefined)
+      updatePayload.booking_enabled = parsed.data.booking_enabled;
 
     const { data, error } = await supabaseAdmin
       .from("businesses")

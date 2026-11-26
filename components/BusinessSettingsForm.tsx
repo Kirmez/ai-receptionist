@@ -17,6 +17,7 @@ type BusinessSettingsFormProps = {
     workday_end: string | null;
     slot_interval_minutes: number | null;
     open_weekdays: number[] | null;
+    booking_enabled: boolean | null;
   };
 };
 
@@ -37,6 +38,10 @@ export default function BusinessSettingsForm({
 
   const [slotIntervalMinutes, setSlotIntervalMinutes] = useState(
     business.slot_interval_minutes || 30,
+  );
+
+  const [bookingEnabled, setBookingEnabled] = useState(
+    business.booking_enabled !== false,
   );
 
   const [loading, setLoading] = useState(false);
@@ -60,6 +65,7 @@ export default function BusinessSettingsForm({
           website,
           default_language: defaultLanguage,
           slot_interval_minutes: slotIntervalMinutes,
+          booking_enabled: bookingEnabled,
         }),
       });
 
@@ -130,6 +136,23 @@ export default function BusinessSettingsForm({
             <option value="en">{t.businessForm.languageEnglish}</option>
             <option value="ru">{t.businessForm.languageRussian}</option>
           </select>
+        </label>
+
+        <label className="flex items-start gap-3 text-sm">
+          <input
+            type="checkbox"
+            checked={bookingEnabled}
+            onChange={(event) => setBookingEnabled(event.target.checked)}
+            className="mt-0.5 h-4 w-4"
+          />
+          <span>
+            <span className="font-medium">
+              {t.businessForm.bookingEnabledLabel}
+            </span>
+            <span className="mt-0.5 block text-xs text-gray-500">
+              {t.businessForm.bookingEnabledHelp}
+            </span>
+          </span>
         </label>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">

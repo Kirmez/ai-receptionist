@@ -157,6 +157,8 @@ export type Dictionary = {
     languageEnglish: string;
     languageRussian: string;
     slotInterval: string;
+    bookingEnabledLabel: string;
+    bookingEnabledHelp: string;
     saveSettings: string;
     savedAlert: string;
     saveErrorAlert: string;
@@ -486,6 +488,9 @@ const en: Dictionary = {
     languageEnglish: "English",
     languageRussian: "Russian",
     slotInterval: "Slot interval",
+    bookingEnabledLabel: "AI books appointments",
+    bookingEnabledHelp:
+      "When off, the AI only explains the business and answers questions — it never proposes dates or books anything, and invites customers to send a photo so the team can reply with a quote.",
     saveSettings: "Save settings",
     savedAlert: "Business settings saved.",
     saveErrorAlert: "Could not save business settings.",
@@ -832,6 +837,9 @@ const es: Dictionary = {
     languageEnglish: "Inglés",
     languageRussian: "Ruso",
     slotInterval: "Intervalo de citas",
+    bookingEnabledLabel: "La IA reserva citas",
+    bookingEnabledHelp:
+      "Si está desactivado, la IA solo explica el negocio y responde preguntas: nunca propone fechas ni reserva nada, e invita al cliente a enviar una foto para que el equipo responda con un presupuesto.",
     saveSettings: "Guardar ajustes",
     savedAlert: "Configuración del negocio guardada.",
     saveErrorAlert: "No se pudo guardar la configuración del negocio.",

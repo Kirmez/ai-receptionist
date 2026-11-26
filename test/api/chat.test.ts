@@ -408,3 +408,51 @@ describe("POST /api/chat — an existing appointment blocks re-booking", () => {
     );
   });
 });
+
+describe("POST /api/chat — booking disabled (booking_enabled = false)", () => {
+  it("never extracts, proposes, or creates a booking — even with date, time, and phone", async () => {
+    process.env.USE_MOCK_AI = "false";
+    mockState.current = createSupabaseAdminMock({
+      conversations: ok(null),
+      appointments: ok(null),
+      businesses: ok({ id: "biz", booking_enabled: false }),
+    });
+
+    const res = await POST(
+      chatRequest({
+        messages: userMessages(
+          "Quiero que me limpiéis el sofá el viernes a las 10, ¿cuánto cuesta? Soy Ana, 612345678",
+        ),
+        conversation_id: CONVERSATION_ID,
+      }),
+    );
+    const body = await res.json();
+
+    expect(body.reply).toBe("AI reply text");
+    expect(getPendingBookingMock).not.toHaveBeenCalled();
+    expect(setPendingBookingMock).not.toHaveBeenCalled();
+    expect(createAppointmentMock).not.toHaveBeenCalled();
+    expect(checkClosedDateMock).not.toHaveBeenCalled();
+    expect(checkSchedulingGapForSlotMock).not.toHaveBeenCalled();
+    // Plain reply: no booking outcome / scheduling args passed.
+    expect(generateAiReplyMock.mock.calls[0]).toHaveLength(3);
+  });
+
+  it("keeps the booking path for businesses with booking_enabled = true", async () => {
+    process.env.USE_MOCK_AI = "false";
+    mockState.current = createSupabaseAdminMock({
+      conversations: ok(null),
+      appointments: ok(null),
+      businesses: ok({ id: "biz", booking_enabled: true }),
+    });
+
+    await POST(
+      chatRequest({
+        messages: userMessages("Quiero cita el 10 de junio de 2027 a las 14:00, soy Ana 612345678"),
+        conversation_id: CONVERSATION_ID,
+      }),
+    );
+
+    expect(setPendingBookingMock).toHaveBeenCalled();
+  });
+});

@@ -11,6 +11,7 @@ import {
 } from "@/lib/getBusinessId";
 import { normalizePhone } from "@/lib/normalizePhone";
 import { generateAiReply } from "@/lib/aiReceptionist";
+import { isBookingEnabled } from "@/lib/bookingEnabled";
 import {
   createAppointment,
   checkSchedulingGapForSlot,
@@ -404,7 +405,61 @@ export async function handleInboundMessage({
   // business's own default_language when it can't detect one, so nothing
   // needs to be fetched or passed here.
 
-  // 5) Never re-attempt booking once this conversation already has an active
+  // 5) No-booking businesses (businesses.booking_enabled = false) skip the
+  // whole booking path: no date/time extraction, no pending-booking
+  // confirmation, no createAppointment(). The lead upsert above still ran,
+  // and getBusinessContext switches the prompt to no-booking rules.
+  const reply = (await isBookingEnabled(businessId))
+    ? await generateBookingAwareReply({
+        businessId,
+        channel,
+        conversationId,
+        messages,
+        text,
+        phone,
+      })
+    : await generateAiReply(businessId, messages);
+
+  // 6) Persist + send the assistant reply, dispatched by channel — a
+  // human-takeover manual reply (app/api/conversations/[id]/reply/route.ts)
+  // does the same channel-based dispatch for consistency.
+  await supabaseAdmin.from("conversation_messages").insert({
+    conversation_id: conversationId,
+    role: "assistant",
+    content: reply,
+  });
+
+  if (channel === "whatsapp") {
+    await sendWhatsAppText(externalVisitorId, reply);
+  } else {
+    const result = await sendInstagramText(businessId, externalVisitorId, reply);
+    if (!result.ok && !result.skipped) {
+      console.error("[instagram send] error:", result.error);
+    }
+  }
+}
+
+/**
+ * The booking-aware reply path (pending-booking confirmation, closed-date /
+ * scheduling-gap / variant checks, createAppointment()). Only used for
+ * businesses with booking_enabled = true.
+ */
+async function generateBookingAwareReply({
+  businessId,
+  channel,
+  conversationId,
+  messages,
+  text,
+  phone,
+}: {
+  businessId: string;
+  channel: InboundChannel;
+  conversationId: string;
+  messages: ChatMessage[];
+  text: string;
+  phone: string;
+}): Promise<string> {
+  // Never re-attempt booking once this conversation already has an active
   // appointment — otherwise every later message (even "Hi") re-triggers a
   // create attempt that just hits the duplicate guard below and repeats
   // "you already have an active appointment" forever. Let the AI answer
@@ -671,21 +726,5 @@ export async function handleInboundMessage({
     );
   }
 
-  // 6) Persist + send the assistant reply, dispatched by channel — a
-  // human-takeover manual reply (app/api/conversations/[id]/reply/route.ts)
-  // does the same channel-based dispatch for consistency.
-  await supabaseAdmin.from("conversation_messages").insert({
-    conversation_id: conversationId,
-    role: "assistant",
-    content: reply,
-  });
-
-  if (channel === "whatsapp") {
-    await sendWhatsAppText(externalVisitorId, reply);
-  } else {
-    const result = await sendInstagramText(businessId, externalVisitorId, reply);
-    if (!result.ok && !result.skipped) {
-      console.error("[instagram send] error:", result.error);
-    }
-  }
+  return reply;
 }

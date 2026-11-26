@@ -102,6 +102,7 @@ function setDefaultMocks(overrides: {
   existingAppointment?: { appointment_date: string; appointment_time: string } | null;
   historyMessages?: { role: string; content: string }[];
   leadInstagramUsername?: string | null;
+  bookingEnabled?: boolean;
 } = {}) {
   mockState.current = createSupabaseAdminMock({
     conversation_messages: sequence(
@@ -120,6 +121,11 @@ function setDefaultMocks(overrides: {
         ? ok(overrides.conversation)
         : ok({ id: CONVERSATION_ID, ai_enabled: true }),
     appointments: ok(overrides.existingAppointment ?? null),
+    businesses: ok(
+      overrides.bookingEnabled === undefined
+        ? null
+        : { booking_enabled: overrides.bookingEnabled },
+    ),
   });
 }
 
@@ -447,6 +453,51 @@ beforeEach(() => {
     INSTAGRAM_APP_SECRET: INSTAGRAM_SECRET,
     META_WEBHOOK_VERIFY_TOKEN: VERIFY_TOKEN,
   };
+});
+
+describe("handleInboundMessage — booking disabled (booking_enabled = false)", () => {
+  it("skips the whole booking path but still saves the lead and replies", async () => {
+    setDefaultMocks({ bookingEnabled: false });
+    getPendingBookingMock.mockResolvedValue({
+      date: "2027-06-10",
+      time: "14:00",
+      service: null,
+      phone: "+34612345678",
+      name: null,
+    });
+
+    await handleInboundMessage({
+      businessId: BUSINESS_ID,
+      channel: "whatsapp",
+      externalVisitorId: "34612345678",
+      text: "Quiero que me limpiéis el sofá el viernes a las 10, ¿cuánto cuesta?",
+      externalMessageId: "wamid.nobook.1",
+    });
+
+    expect(getPendingBookingMock).not.toHaveBeenCalled();
+    expect(setPendingBookingMock).not.toHaveBeenCalled();
+    expect(createAppointmentMock).not.toHaveBeenCalled();
+    expect(checkClosedDateMock).not.toHaveBeenCalled();
+    expect(checkSchedulingGapForSlotMock).not.toHaveBeenCalled();
+    expect(generateAiReplyMock).toHaveBeenCalledTimes(1);
+    expect(generateAiReplyMock.mock.calls[0]).toHaveLength(2);
+    expect(mockState.current.writes("leads")).toHaveLength(1);
+    expect(sendWhatsAppTextMock).toHaveBeenCalled();
+  });
+
+  it("still runs the booking path when booking_enabled is true", async () => {
+    setDefaultMocks({ bookingEnabled: true });
+
+    await handleInboundMessage({
+      businessId: BUSINESS_ID,
+      channel: "whatsapp",
+      externalVisitorId: "34612345678",
+      text: "Quiero cita el 10 de junio de 2027 a las 14:00",
+      externalMessageId: "wamid.nobook.2",
+    });
+
+    expect(setPendingBookingMock).toHaveBeenCalled();
+  });
 });
 
 describe("GET /api/webhooks/meta — verification handshake", () => {

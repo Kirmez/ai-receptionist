@@ -44,7 +44,7 @@ export default async function AdminSettingsPage({
   const { data: businessRow, error: businessError } = await supabaseAdmin
     .from("businesses")
     .select(
-      "id, name, location, phone, email, website, default_language, workday_start, workday_end, slot_interval_minutes, open_weekdays, google_calendar_id, instagram_account_id, instagram_username, whatsapp_phone_number_id",
+      "id, name, location, phone, email, website, default_language, workday_start, workday_end, slot_interval_minutes, open_weekdays, google_calendar_id, instagram_account_id, instagram_username, whatsapp_phone_number_id, booking_enabled",
     )
     .eq("id", business.businessId)
     .single();
@@ -135,7 +135,13 @@ export default async function AdminSettingsPage({
     };
   }
 
-  const checklistItems: ChecklistItem[] = [
+  const bookingEnabled = businessRow.booking_enabled !== false;
+
+  // Items only relevant to booking (calendar sync, bookable working hours)
+  // are hidden for no-booking businesses so their checklist can complete.
+  const bookingOnlyChecklistKeys = new Set(["calendar", "workingHours"]);
+
+  const allChecklistItems: ChecklistItem[] = [
     {
       key: "whatsapp",
       label: t.setupChecklist.items.whatsappConnected,
@@ -167,6 +173,12 @@ export default async function AdminSettingsPage({
       sectionId: "settings-working-hours",
     },
   ];
+
+  const checklistItems = bookingEnabled
+    ? allChecklistItems
+    : allChecklistItems.filter(
+        (item) => !bookingOnlyChecklistKeys.has(item.key),
+      );
 
   return (
     <AdminLayout

@@ -24,6 +24,7 @@ const CreateBusinessSchema = z.object({
     .array(z.number().int().min(0).max(6))
     .default([1, 2, 3, 4, 5]),
   owner_email: z.string().trim().email().optional().or(z.literal("")),
+  booking_enabled: z.boolean().default(true),
   // Set once the caller has seen a duplicate-name warning and wants to
   // proceed anyway — see the near-duplicate check below. Absent/false on
   // the first submission.
@@ -114,6 +115,7 @@ export async function POST(req: NextRequest) {
       workday_end: data.workday_end,
       slot_interval_minutes: data.slot_interval_minutes,
       open_weekdays: data.open_weekdays,
+      booking_enabled: data.booking_enabled,
     })
     .select("id, name")
     .single();

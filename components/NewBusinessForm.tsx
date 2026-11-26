@@ -30,6 +30,7 @@ export default function NewBusinessForm() {
   const [slotInterval, setSlotInterval] = useState(60);
   const [openWeekdays, setOpenWeekdays] = useState<number[]>([1, 2, 3, 4, 5]);
   const [ownerEmail, setOwnerEmail] = useState("");
+  const [bookingEnabled, setBookingEnabled] = useState(true);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -67,6 +68,7 @@ export default function NewBusinessForm() {
           slot_interval_minutes: slotInterval,
           open_weekdays: openWeekdays,
           owner_email: ownerEmail,
+          booking_enabled: bookingEnabled,
           confirm_duplicate: confirmDuplicate,
         }),
       });
@@ -208,6 +210,23 @@ export default function NewBusinessForm() {
             />
           </div>
         </div>
+
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={bookingEnabled}
+            onChange={(e) => setBookingEnabled(e.target.checked)}
+            className="mt-0.5"
+          />
+          <span>
+            <span className="font-medium">AI books appointments</span>
+            <span className="block text-xs text-gray-500">
+              Turn off for businesses that quote case by case (e.g. from a
+              photo): the AI only explains the business and answers
+              questions, and never proposes dates or books anything.
+            </span>
+          </span>
+        </label>
       </section>
 
       <section className="space-y-3 border-t border-gray-200 pt-4">

@@ -520,3 +520,41 @@ describe("generateAiReply", () => {
     expect(call.instructions).toMatch(/do NOT tell the client.*closed/i);
   });
 });
+
+describe("getBusinessContext — topic scope and booking toggle", () => {
+  it("includes the strict topic-scope rules for every business, naming the business", async () => {
+    const context = await getBusinessContext(BUSINESS_ID, [user("hola")]);
+    expect(context).toContain("Topic scope (strict");
+    expect(context).toContain("receptionist for Beauty Clinic Madrid only");
+    expect(context).toContain("Beauty Clinic Madrid doesn't offer it");
+  });
+
+  it("keeps booking rules and prices when booking_enabled is unset or true", async () => {
+    setMocks({
+      business: { booking_enabled: true },
+      services: [{ id: "s1", name: "Botox", price: 150, duration_minutes: 30, category: null, includes_description: null, service_variants: [] }],
+    });
+    const context = await getBusinessContext(BUSINESS_ID, [user("hola")]);
+    expect(context).toContain("Booking confirmations (critical");
+    expect(context).toContain("€150");
+    expect(context).not.toContain("No bookings, no fixed prices");
+  });
+
+  it("switches to no-booking rules and strips prices when booking_enabled is false", async () => {
+    setMocks({
+      business: { name: "LimpioLab", booking_enabled: false },
+      services: [{ id: "s1", name: "Limpieza de sofás", price: 80, duration_minutes: 60, category: null, includes_description: "Tapicería y cojines", service_variants: [{ name: "3 plazas", price: 90, duration_minutes: 60, created_at: "2026-01-01" }] }],
+      promotions: [{ id: "p1", service_id: null, name: "Promo", discount_type: "percentage", discount_value: 10, starts_at: "2000-01-01", ends_at: "2999-01-01", is_active: true }],
+    });
+    const context = await getBusinessContext(BUSINESS_ID, [user("hola")]);
+    expect(context).toContain("No bookings, no fixed prices");
+    expect(context).toContain("send a photo");
+    expect(context).toContain("Limpieza de sofás (options: 3 plazas)");
+    expect(context).toContain("Tapicería y cojines");
+    expect(context).not.toContain("€80");
+    expect(context).not.toContain("€90");
+    expect(context).not.toContain("ACTIVE PROMOTION:");
+    expect(context).not.toContain("Booking confirmations (critical");
+    expect(context).not.toContain("collect name, phone, service, and preferred date/time");
+  });
+});
