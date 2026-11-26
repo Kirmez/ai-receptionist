@@ -80,10 +80,18 @@ const { POST } = await import("@/app/api/chat/route");
 const CONVERSATION_ID = "33333333-3333-4333-8333-333333333333";
 const originalEnv = { ...process.env };
 
+// The route rate-limits 20 requests/minute per business+IP with an
+// in-memory store shared across this whole file — a distinct IP per
+// request keeps tests independent of how many there are.
+let requestCounter = 0;
 function chatRequest(body: unknown): NextRequest {
+  requestCounter++;
   return new NextRequest("http://localhost/api/chat", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "x-forwarded-for": `10.0.${Math.floor(requestCounter / 250)}.${requestCounter % 250}`,
+    },
     body: JSON.stringify(body),
   });
 }
@@ -143,9 +151,26 @@ describe("POST /api/chat — human takeover", () => {
     );
     const body = await res.json();
 
-    expect(body.reply).toBe("Our team will be with you shortly.");
+    // "¿Sigues ahí?" is Spanish, so the fixed reply is in Spanish too.
+    expect(body.reply).toBe("Un miembro de nuestro equipo te responderá en breve.");
     expect(generateAiReplyMock).not.toHaveBeenCalled();
     expect(createAppointmentMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [["Hola, ¿qué tal?", "Is anyone there?"], "Our team will be with you shortly."],
+    [["Is anyone there?", "Есть кто-нибудь?"], "Сотрудник нашей команды скоро вам ответит."],
+    [["Please answer in English", "¿Hola?"], "Our team will be with you shortly."],
+  ])("the fixed human-mode reply follows the language rules: %j", async (texts, expected) => {
+    mockState.current = createSupabaseAdminMock({
+      conversations: ok({ ai_enabled: false }),
+      businesses: ok({ default_language: "es" }),
+    });
+
+    const res = await POST(
+      chatRequest({ messages: userMessages(...texts), conversation_id: CONVERSATION_ID }),
+    );
+    expect((await res.json()).reply).toBe(expected);
   });
 });
 

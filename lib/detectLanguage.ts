@@ -72,9 +72,12 @@ function detectStatisticalLanguage(text: string): string | null {
 // This catches exactly the class of message franc's statistics get wrong at
 // short lengths ("Que es Botox?", "How much?", "Combien ça coûte?") — a
 // short phrase can still carry a completely unambiguous linguistic signal.
-// Deliberately excludes greetings/affirmations/thanks ("hola", "yes", "sí",
-// "gracias", "ok") even though some are language-specific — those are
-// exactly the throwaway short replies that must NOT force a switch, per
+// Greetings ("hola", "hello", "привет") ARE included: a greeting in a
+// different language is how customers actually switch ("Hola" after a
+// Russian exchange means "talk to me in Spanish now"), and leaving them
+// out made the bot stick to the previous language. Affirmations/thanks
+// ("yes", "sí", "gracias", "ok") are still deliberately excluded — those
+// are the throwaway short replies that must NOT force a switch, per
 // establishConversationLanguage's "stay on the established language unless
 // genuinely confident" rule. Some words below (e.g. Spanish/Portuguese
 // "que"/"como") are deliberately shared across languages that use the same
@@ -87,36 +90,48 @@ const FUNCTION_WORDS: Record<string, string[]> = {
     "does", "is", "are", "do", "can", "could", "would", "should",
     "much", "cost", "price", "want", "need", "book", "appointment",
     "available", "today", "tomorrow",
+    "have", "there", "you", "your", "open", "hours", "prices", "treatments",
+    "hello", "hi", "hey",
   ],
   es: [
     "qué", "que", "cómo", "como", "cuánto", "cuanto", "cuánta", "cuanta",
     "dónde", "donde", "cuándo", "cuando", "porque",
     "es", "está", "estás", "tienen", "tienes", "puede", "puedo", "quiero",
     "necesito", "cuesta", "precio", "cita", "hoy", "mañana",
+    "hay", "servicios", "tratamientos", "precios", "horario",
+    "tenéis", "teneis", "hacéis", "haceis", "estáis", "estais",
+    "ofrecéis", "ofreceis", "abierto", "abiertos", "abierta",
+    "hola", "buenas", "buenos",
   ],
   ru: [
     "что", "как", "когда", "где", "почему", "сколько", "кто",
     "это", "можно", "нужно", "хочу", "цена", "стоит", "запись", "сегодня", "завтра",
+    "есть", "услуги", "цены", "работаете", "открыты",
+    "привет", "здравствуйте", "добрый",
   ],
   fr: [
     "quoi", "comment", "quand", "pourquoi", "combien", "qui",
     "est", "êtes", "peut", "peux", "veux", "voudrais",
     "coûte", "prix", "rendez", "vous", "aujourd", "hui", "demain",
+    "bonjour", "salut", "bonsoir",
   ],
   de: [
     "was", "wie", "wann", "wo", "warum", "wieviel", "wer",
     "ist", "sind", "kann", "können", "möchte",
     "kostet", "preis", "termin", "heute", "morgen",
+    "hallo", "guten",
   ],
   it: [
     "cosa", "come", "quando", "dove", "perché", "quanto", "chi",
     "è", "sono", "posso", "puoi", "vorrei",
     "costa", "prezzo", "appuntamento", "oggi", "domani",
+    "ciao", "buongiorno", "buonasera",
   ],
   pt: [
     "que", "como", "quando", "onde", "porque", "quanto", "quem",
     "é", "está", "posso", "pode", "quero",
     "custa", "preço", "consulta", "hoje", "amanhã",
+    "olá", "oi",
   ],
 };
 
@@ -150,31 +165,36 @@ function detectFunctionWordLanguage(text: string): string | null {
   return topCount > runnerUpCount ? topCode : null;
 }
 
-// Explicit "speak in X" / "habla en X" / "по-русски" style requests are a
-// hard override — but the carrier sentence itself is very often written in
-// a DIFFERENT language than the one being requested ("habla en inglés" is
-// Spanish text asking for English), so statistical detection alone would
-// get the *intent* backwards. These are checked first and win outright.
+// Explicit "speak in X" / "habla en X" / "по-английски" requests lock the
+// conversation to X until the customer asks for another language. The
+// carrier sentence is often in a DIFFERENT language than the one requested
+// ("habla en inglés" is Spanish asking for English), so these are matched
+// on the language NAME, not on the sentence's own language. Names are
+// matched as whole words so "manicura francesa" (a French manicure) or
+// "russo" inside another word can't lock a conversation by accident.
 const LANGUAGE_KEYWORDS: Record<string, string[]> = {
-  en: ["english", "inglés", "ingles", "anglais", "englisch", "inglese"],
-  es: ["spanish", "español", "espanol", "espagnol", "spanisch", "spagnolo"],
+  en: ["english", "inglés", "ingles", "anglais", "englisch", "inglese", "inglês", "английски", "английском", "английский"],
+  es: ["spanish", "español", "espanol", "espagnol", "spanisch", "spagnolo", "espanhol", "испански", "испанском", "испанский"],
   ru: ["russian", "ruso", "russe", "russisch", "russo", "русски", "русском", "русский"],
-  fr: ["french", "francés", "frances", "français", "francais", "französisch", "francese"],
-  de: ["german", "alemán", "aleman", "allemand", "deutsch", "tedesco"],
-  it: ["italian", "italiano", "italien", "italienisch"],
-  pt: ["portuguese", "portugués", "portugues", "portugais", "portugiesisch", "português"],
+  fr: ["french", "francés", "frances", "français", "francais", "französisch", "francese", "francês", "французски", "французском", "французский"],
+  de: ["german", "alemán", "aleman", "allemand", "deutsch", "tedesco", "alemão", "немецки", "немецком", "немецкий"],
+  it: ["italian", "italiano", "italien", "italienisch", "итальянски", "итальянском", "итальянский"],
+  pt: ["portuguese", "portugués", "portugues", "portugais", "portugiesisch", "português", "португальски", "португальском", "португальский"],
 };
 
+// Request verbs (prefix match). Unicode-aware start boundary: JS's \b only
+// understands ASCII letters, so the previous \b-based pattern could never
+// match a Cyrillic verb like "говорите" — Russian requests were ignored.
 const REQUEST_VERB_RE =
-  /\b(speak|talk|repl(?:y|ies)|answer|respond|switch|use|habla|hablar|hablame|contesta|responde|cambia|puedes|podr[ií]as|говори(?:те)?|можешь|ответь|отвечай|parla(?:re)?|rispond\w*|parle|parler|r[ée]pond\w*|sprich|antworte)\w*/i;
+  /(?<!\p{L})(speak|talk|repl(?:y|ies)|answer|respond|switch|write|habla|hábla|hablar|contesta|contésta|responde|respónde|escrib|cambia|puedes|podr[ií]as|говори|можешь|можете|ответь|отвечай|пиши|напиши|parla|rispond|parle|r[ée]pond|écri|sprich|sprechen|antworte|fala|responda)/iu;
 
 function detectExplicitLanguageRequest(text: string): string | null {
   if (!REQUEST_VERB_RE.test(text)) return null;
 
-  const lower = text.toLowerCase();
+  const tokens = new Set(tokenize(text));
 
   for (const [code, keywords] of Object.entries(LANGUAGE_KEYWORDS)) {
-    if (keywords.some((keyword) => lower.includes(keyword))) {
+    if (keywords.some((keyword) => tokens.has(keyword))) {
       return code;
     }
   }
@@ -182,9 +202,46 @@ function detectExplicitLanguageRequest(text: string): string | null {
   return null;
 }
 
+/** "Laura Martínez García", "John Smith": every word capitalized and only
+ * a few of them — almost certainly a name, which has no language of its
+ * own (statistical detection would otherwise read it as Spanish, etc.). */
+function looksLikeName(text: string): boolean {
+  const words = text.match(/\p{L}+/gu) || [];
+  return words.length > 0 && words.length <= 4 && words.every((w) => /^\p{Lu}/u.test(w));
+}
+
+/** Language of a single message, or null if it has no clear language
+ * content (numbers, phone, name, emoji, "ok", "yes", ...). */
+function detectMessageLanguage(text: string): string | null {
+  const functionWordMatch = detectFunctionWordLanguage(text);
+  if (functionWordMatch) return functionWordMatch;
+
+  // Script/punctuation signals: Cyrillic is only ever Russian among the
+  // supported languages, and ¿ / ¡ are only used in Spanish.
+  if ((text.match(/[Ѐ-ӿ]/g) || []).length >= 2) return "ru";
+  if (/[¿¡]/.test(text)) return "es";
+
+  if (looksLikeName(text)) return null;
+
+  return detectStatisticalLanguage(text);
+}
+
 /**
  * Resolve the language this conversation should reply in right now.
- * Deterministic, code-level — never left to the model's own judgment.
+ * Deterministic, code-level — never left to the model's own judgment; the
+ * AI is told "Reply in <this>". Rules (tested in
+ * test/lib/languageRules.test.ts, which runs in CI):
+ *
+ * 1. If the customer has ever explicitly asked for a language, the most
+ *    recent such request wins — locked until they ask for another.
+ * 2. Otherwise the most recent customer message with clear language
+ *    content wins, even if short ("How much?", "Сколько стоит?").
+ *    Ambiguous messages are skipped, so the established language stays.
+ * 3. Only if nothing anywhere is detectable: fallbackLanguage (the
+ *    widget's toggle or the business's default_language).
+ *
+ * Only USER messages count — the AI's own replies (booking confirmations,
+ * hand-off messages, etc.) never influence the language.
  */
 export function establishConversationLanguage(
   messages: ChatMessage[],
@@ -193,15 +250,12 @@ export function establishConversationLanguage(
   const userMessages = messages.filter((message) => message.role === "user");
 
   for (let i = userMessages.length - 1; i >= 0; i--) {
-    const text = userMessages[i].content;
-
-    const explicit = detectExplicitLanguageRequest(text);
+    const explicit = detectExplicitLanguageRequest(userMessages[i].content);
     if (explicit) return explicit;
+  }
 
-    const functionWordMatch = detectFunctionWordLanguage(text);
-    if (functionWordMatch) return functionWordMatch;
-
-    const detected = detectStatisticalLanguage(text);
+  for (let i = userMessages.length - 1; i >= 0; i--) {
+    const detected = detectMessageLanguage(userMessages[i].content);
     if (detected) return detected;
   }
 

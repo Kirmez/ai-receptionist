@@ -16,6 +16,8 @@ import { generateAiReplyDetailed } from "@/lib/aiReceptionist";
 import { applyAiSignal } from "@/lib/needsHuman";
 import { resolveRequestedBusinessId } from "@/lib/getBusinessId";
 import { isBookingEnabled } from "@/lib/bookingEnabled";
+import { establishConversationLanguage } from "@/lib/detectLanguage";
+import { teamWillReplyMessage } from "@/lib/teamWillReplyMessage";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rateLimit";
 import { isHypotheticalFraming } from "@/lib/detectHypotheticalFraming";
 import {
@@ -137,8 +139,21 @@ export async function POST(req: NextRequest) {
         .maybeSingle();
 
       if (conversation && conversation.ai_enabled === false) {
+        // Fixed text, but still in the conversation's language — same rules
+        // as AI replies, falling back to the widget toggle, then the
+        // business's default_language.
+        const { data: languageSettings } = await supabaseAdmin
+          .from("businesses")
+          .select("default_language")
+          .eq("id", businessId)
+          .maybeSingle();
+        const language = establishConversationLanguage(
+          messages,
+          parsed.data.language || languageSettings?.default_language || "es",
+        );
+
         return NextResponse.json({
-          reply: "Our team will be with you shortly.",
+          reply: teamWillReplyMessage(language),
         });
       }
     }

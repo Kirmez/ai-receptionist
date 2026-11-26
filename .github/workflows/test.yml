@@ -1,0 +1,35 @@
+name: Tests
+
+# Typecheck + the full unit test suite on every push to main and every PR,
+# so a change that breaks behavior (for example the reply-language rules in
+# test/lib/languageRules.test.ts) fails the build instead of reaching
+# production. Tests never touch real services: vitest.config.mts sets dummy
+# credentials and every external client is mocked.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Generates next-env.d.ts + route types (not committed) so the
+      # typecheck sees the same types as local development.
+      - name: Generate Next.js types
+        run: npx next typegen
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Unit tests
+        run: npm test

@@ -79,3 +79,58 @@ describe("establishConversationLanguage", () => {
     expect(establishConversationLanguage(messages)).toBe("es");
   });
 });
+
+describe("establishConversationLanguage — switching back after another language", () => {
+  // Replays a real Instagram conversation where the bot stayed in Russian
+  // for every later Spanish/English message.
+  const history: ChatMessage[] = [
+    user("Hola"),
+    assistant("¡Hola! Bienvenido. ¿En qué puedo ayudarte hoy?"),
+    user("Estáis abiertos ?"),
+    assistant("Sí, estamos abiertos de lunes a viernes."),
+    user("Это проверка чат бота"),
+    assistant("Здравствуйте! Чем могу помочь?"),
+    user("Не надо в ручную писать"),
+    assistant("Если у вас есть вопросы, напишите."),
+  ];
+
+  it("stays Russian while the customer writes Russian", () => {
+    expect(establishConversationLanguage(history, "es")).toBe("ru");
+  });
+
+  it("a Spanish greeting switches back to Spanish", () => {
+    expect(establishConversationLanguage([...history, user("Hola")], "es")).toBe("es");
+  });
+
+  it("'Que servicios hay ?' is Spanish (not a Spanish/Portuguese tie)", () => {
+    expect(establishConversationLanguage([...history, user("Que servicios hay ?")], "es")).toBe("es");
+  });
+
+  it("an English greeting switches to English", () => {
+    expect(
+      establishConversationLanguage([...history, user("Que servicios hay ?"), assistant("…"), user("Hello")], "es"),
+    ).toBe("en");
+  });
+
+  it.each([
+    ["Hi", "en"],
+    ["hey there", "en"],
+    ["Are you open today?", "en"],
+    ["Estáis abiertos ?", "es"],
+    ["¿Hay cita mañana?", "es"],
+    ["привет", "ru"],
+    ["Bonjour", "fr"],
+    ["Hallo", "de"],
+    ["Ciao", "it"],
+    ["Olá", "pt"],
+  ])("%s → %s", (text, expected) => {
+    expect(establishConversationLanguage([...history, user(text)], "es")).toBe(expected);
+  });
+
+  it.each(["ok", "yes", "sí", "gracias", "👍", "612345678", "Laura"])(
+    "throwaway '%s' still does not switch away from Russian",
+    (text) => {
+      expect(establishConversationLanguage([...history, user(text)], "es")).toBe("ru");
+    },
+  );
+});
