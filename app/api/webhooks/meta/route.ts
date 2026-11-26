@@ -10,7 +10,17 @@ import {
   resolveBusinessIdByInstagramAccountId,
 } from "@/lib/getBusinessId";
 import { normalizePhone } from "@/lib/normalizePhone";
-import { generateAiReply } from "@/lib/aiReceptionist";
+import {
+  generateAiReply,
+  generatePhotoHandoffReply,
+} from "@/lib/aiReceptionist";
+import {
+  storeInboundImage,
+  photoPlaceholderForAi,
+  PHOTO_MESSAGE_PLACEHOLDER,
+  type InboundImageSource,
+} from "@/lib/inboundMedia";
+import { notifyPhotoHandoff } from "@/lib/notifyPhotoHandoff";
 import { isBookingEnabled } from "@/lib/bookingEnabled";
 import {
   createAppointment,
@@ -97,6 +107,13 @@ type WhatsAppMessage = {
   from: string;
   type: string;
   text?: { body: string };
+  image?: { id: string; mime_type?: string; caption?: string };
+};
+
+/** A photo the customer sent, carried alongside (or instead of) text. */
+type InboundImage = {
+  source: InboundImageSource;
+  caption?: string | null;
 };
 
 export async function POST(req: NextRequest) {
@@ -176,7 +193,29 @@ export async function handlePayload(payload: any) {
       const recipientId = event?.recipient?.id as string | undefined;
       const entryId = entry?.id as string | undefined;
 
-      if (event?.message?.is_echo || !messageText || !senderId || !messageId) {
+      // Image attachments (attachments[].type === "image", with a CDN URL
+      // in payload.url). Previously any message without text was skipped
+      // here, so a photo-only DM was silently dropped. Stickers also arrive
+      // as type "image" but carry a sticker_id — those are not photos and
+      // must not trigger a hand-off.
+      const imageAttachment = (
+        (event?.message?.attachments || []) as {
+          type?: string;
+          payload?: { url?: string; sticker_id?: string | number };
+        }[]
+      ).find(
+        (attachment) =>
+          attachment?.type === "image" &&
+          attachment?.payload?.url &&
+          attachment?.payload?.sticker_id === undefined,
+      );
+
+      if (
+        event?.message?.is_echo ||
+        (!messageText && !imageAttachment) ||
+        !senderId ||
+        !messageId
+      ) {
         continue;
       }
 
@@ -207,8 +246,14 @@ export async function handlePayload(payload: any) {
         businessId,
         channel: "instagram",
         externalVisitorId: senderId,
-        text: messageText,
+        text: messageText || "",
         externalMessageId: messageId,
+        image: imageAttachment
+          ? {
+              source: { channel: "instagram", url: imageAttachment.payload!.url! },
+              caption: messageText || null,
+            }
+          : undefined,
       });
     }
 
@@ -220,14 +265,33 @@ export async function handlePayload(payload: any) {
       const businessId = await resolveBusinessIdByPhoneNumberId(phoneNumberId);
 
       for (const message of value.messages as WhatsAppMessage[]) {
-        if (message.type !== "text" || !message.text?.body) continue;
-        await handleInboundMessage({
-          businessId,
-          channel: "whatsapp",
-          externalVisitorId: message.from,
-          text: message.text.body,
-          externalMessageId: message.id,
-        });
+        if (message.type === "text" && message.text?.body) {
+          await handleInboundMessage({
+            businessId,
+            channel: "whatsapp",
+            externalVisitorId: message.from,
+            text: message.text.body,
+            externalMessageId: message.id,
+          });
+        } else if (message.type === "image" && message.image?.id) {
+          // Previously skipped like every other non-text type (no reply,
+          // nothing saved).
+          await handleInboundMessage({
+            businessId,
+            channel: "whatsapp",
+            externalVisitorId: message.from,
+            text: message.image.caption || "",
+            externalMessageId: message.id,
+            image: {
+              source: {
+                channel: "whatsapp",
+                mediaId: message.image.id,
+                mimeType: message.image.mime_type,
+              },
+              caption: message.image.caption || null,
+            },
+          });
+        }
       }
     }
   }
@@ -240,12 +304,17 @@ export async function handleInboundMessage({
   externalVisitorId,
   text,
   externalMessageId,
+  image,
 }: {
   businessId: string;
   channel: InboundChannel;
   /** WhatsApp: the wa_id (phone-shaped). Instagram: the sender's IGSID. */
   externalVisitorId: string;
+  /** Message text; for a photo, its caption (or "" if none). */
   text: string;
+  /** Set when the customer sent a photo. The image is stored for the
+   * dashboard but never sent to the AI model. */
+  image?: InboundImage;
   /** WhatsApp: wamid. Instagram: mid. Reused as the wa_message_id
    * idempotency column for both — the column name is a WhatsApp-era
    * leftover, but Meta's message ids are globally unique regardless of
@@ -313,7 +382,7 @@ export async function handleInboundMessage({
         business_id: businessId,
         phone,
         source: channel,
-        message: text,
+        message: text || (image ? PHOTO_MESSAGE_PLACEHOLDER : text),
         ...(instagramUsername ? { instagram_username: instagramUsername } : {}),
       },
       { onConflict: "business_id,phone" },
@@ -363,7 +432,22 @@ export async function handleInboundMessage({
   // furthest use.
   const conversationId: string = conversationIdOrNull;
 
-  // 3) Persist the inbound user message. wa_message_id doubles as the
+  // 3a) A photo: download it from Meta and store it privately under
+  // <business_id>/<conversation_id>/<message id>.<ext>. The path is
+  // deterministic per Meta message id, so a redelivery that slips past the
+  // idempotency check above just overwrites the same object. If the
+  // download fails the message is still recorded (attachment_type set,
+  // attachment_path null) so the hand-off below still happens.
+  const storedImage = image
+    ? await storeInboundImage({
+        businessId,
+        conversationId,
+        externalMessageId,
+        source: image.source,
+      })
+    : null;
+
+  // 3b) Persist the inbound user message. wa_message_id doubles as the
   // idempotency key here — if a concurrent redelivery slipped past the
   // check above, the unique index from migration 0012 rejects this insert
   // with a 23505, which is treated the same as "already processed."
@@ -372,8 +456,14 @@ export async function handleInboundMessage({
     .insert({
       conversation_id: conversationId,
       role: "user",
-      content: text,
+      content: image ? image.caption?.trim() || PHOTO_MESSAGE_PLACEHOLDER : text,
       wa_message_id: externalMessageId,
+      ...(image
+        ? {
+            attachment_path: storedImage?.path ?? null,
+            attachment_type: storedImage?.mimeType ?? "image",
+          }
+        : {}),
     });
 
   if (insertError) {
@@ -388,17 +478,36 @@ export async function handleInboundMessage({
     return;
   }
 
+  // 3c) Photo hand-off (businesses.photo_handoff_enabled): one
+  // confirmation reply, then the conversation switches to human takeover.
+  // With hand-off off, a photo is stored for the dashboard but otherwise
+  // handled exactly as before this feature: no AI reply.
+  if (image) {
+    const { data: handoffBusiness } = await supabaseAdmin
+      .from("businesses")
+      .select("name, email, photo_handoff_enabled, photo_handoff_message")
+      .eq("id", businessId)
+      .maybeSingle();
+
+    if (handoffBusiness?.photo_handoff_enabled !== true) return;
+
+    await handOffPhotoToHuman({
+      businessId,
+      business: handoffBusiness,
+      channel,
+      conversationId,
+      externalVisitorId,
+      phone,
+      aiWasEnabled: aiEnabled,
+    });
+    return;
+  }
+
   // A human has taken over this conversation — leave it for them to reply.
   if (!aiEnabled) return;
 
   // 4) Load history as a transcript.
-  const { data: history } = await supabaseAdmin
-    .from("conversation_messages")
-    .select("role, content")
-    .eq("conversation_id", conversationId)
-    .order("created_at", { ascending: true });
-
-  const messages = (history || []) as ChatMessage[];
+  const messages = await loadTranscriptForAi(conversationId);
 
   // No per-message language signal on WhatsApp (unlike the website widget's
   // toggle) — generateAiReply/getBusinessContext already fall back to the
@@ -420,9 +529,58 @@ export async function handleInboundMessage({
       })
     : await generateAiReply(businessId, messages);
 
-  // 6) Persist + send the assistant reply, dispatched by channel — a
-  // human-takeover manual reply (app/api/conversations/[id]/reply/route.ts)
-  // does the same channel-based dispatch for consistency.
+  // 6) Persist + send the assistant reply.
+  await persistAndSendReply({
+    businessId,
+    channel,
+    conversationId,
+    externalVisitorId,
+    reply,
+  });
+}
+
+/**
+ * Conversation history as the AI sees it. Photo messages become a text
+ * placeholder ("the customer sent a photo, you cannot see it") plus any
+ * caption — the image itself never reaches the model.
+ */
+async function loadTranscriptForAi(
+  conversationId: string,
+): Promise<ChatMessage[]> {
+  const { data: history } = await supabaseAdmin
+    .from("conversation_messages")
+    .select("role, content, attachment_type")
+    .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: true });
+
+  return (history || []).map((row) => ({
+    role: row.role,
+    content: row.attachment_type
+      ? photoPlaceholderForAi(
+          row.content === PHOTO_MESSAGE_PLACEHOLDER ? null : row.content,
+        )
+      : row.content,
+  })) as ChatMessage[];
+}
+
+/**
+ * Persist an outbound reply and send it on the channel it came in on — a
+ * human-takeover manual reply (app/api/conversations/[id]/reply/route.ts)
+ * does the same channel-based dispatch for consistency.
+ */
+async function persistAndSendReply({
+  businessId,
+  channel,
+  conversationId,
+  externalVisitorId,
+  reply,
+}: {
+  businessId: string;
+  channel: InboundChannel;
+  conversationId: string;
+  externalVisitorId: string;
+  reply: string;
+}) {
   await supabaseAdmin.from("conversation_messages").insert({
     conversation_id: conversationId,
     role: "assistant",
@@ -437,6 +595,91 @@ export async function handleInboundMessage({
       console.error("[instagram send] error:", result.error);
     }
   }
+}
+
+/**
+ * A photo arrived on a business with photo hand-off on. Marks the
+ * conversation as pending review and, if the AI was still in charge,
+ * atomically switches it to human takeover and sends ONE confirmation.
+ *
+ * The takeover flip is a conditional update (only where ai_enabled is
+ * still true), so when a customer sends several photos at once (separate,
+ * possibly concurrent webhook deliveries) only the delivery that actually
+ * flips it sends the confirmation and the team email.
+ */
+async function handOffPhotoToHuman({
+  businessId,
+  business,
+  channel,
+  conversationId,
+  externalVisitorId,
+  phone,
+  aiWasEnabled,
+}: {
+  businessId: string;
+  business: {
+    name: string;
+    email: string | null;
+    photo_handoff_message: string | null;
+  };
+  channel: InboundChannel;
+  conversationId: string;
+  externalVisitorId: string;
+  phone: string;
+  aiWasEnabled: boolean;
+}) {
+  const now = new Date().toISOString();
+
+  // Already in human mode: just flag the new photo for review — no
+  // AI reply, no repeat notification.
+  if (!aiWasEnabled) {
+    await supabaseAdmin
+      .from("conversations")
+      .update({ pending_photo_review_at: now, updated_at: now })
+      .eq("id", conversationId)
+      .eq("business_id", businessId);
+    return;
+  }
+
+  const { data: flipped, error: flipError } = await supabaseAdmin
+    .from("conversations")
+    .update({ ai_enabled: false, pending_photo_review_at: now, updated_at: now })
+    .eq("id", conversationId)
+    .eq("business_id", businessId)
+    .eq("ai_enabled", true)
+    .select("id");
+
+  if (flipError) {
+    console.error("[photo handoff] takeover update error:", flipError);
+    return;
+  }
+
+  // Another concurrent delivery (e.g. the second photo of an album) already
+  // handed this conversation off and sent the confirmation.
+  if (!flipped || (Array.isArray(flipped) && flipped.length === 0)) return;
+
+  const messages = await loadTranscriptForAi(conversationId);
+  const reply = await generatePhotoHandoffReply(
+    businessId,
+    messages,
+    business.photo_handoff_message,
+  );
+
+  await persistAndSendReply({
+    businessId,
+    channel,
+    conversationId,
+    externalVisitorId,
+    reply,
+  });
+
+  await notifyPhotoHandoff({
+    business,
+    conversationId,
+    channel,
+    customerLabel:
+      channel === "whatsapp" ? phone : `Instagram user ${externalVisitorId}`,
+  });
 }
 
 /**

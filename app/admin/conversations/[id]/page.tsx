@@ -3,6 +3,8 @@ import AdminLayout from "@/components/AdminLayout";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import ConversationStatusSelect from "@/components/ConversationStatusSelect";
 import TakeoverPanel from "@/components/TakeoverPanel";
+import MessagePhoto from "@/components/MessagePhoto";
+import { PHOTO_MESSAGE_PLACEHOLDER } from "@/lib/inboundMedia";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { channelDictKey } from "@/lib/channelBadge";
@@ -35,6 +37,7 @@ export default async function ConversationDetailPage({ params }: PageProps) {
         status,
         visitor_id,
         ai_enabled,
+        pending_photo_review_at,
         created_at,
         updated_at,
         leads (
@@ -56,7 +59,7 @@ export default async function ConversationDetailPage({ params }: PageProps) {
   const { data: messages, error: messagesError } = conversation
     ? await supabaseAdmin
         .from("conversation_messages")
-        .select("id, role, content, created_at")
+        .select("id, role, content, created_at, attachment_path, attachment_type")
         .eq("conversation_id", conversation.id)
         .order("created_at", { ascending: true })
     : { data: null, error: null };
@@ -85,6 +88,12 @@ export default async function ConversationDetailPage({ params }: PageProps) {
       )}
       activePage="conversations"
       locale={business.uiLanguage}>
+      {conversation.pending_photo_review_at && (
+        <p className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          {t.conversationDetail.pendingReviewBanner}
+        </p>
+      )}
+
       <TakeoverPanel
         conversationId={conversation.id}
         initialAiEnabled={conversation.ai_enabled ?? true}
@@ -118,7 +127,25 @@ export default async function ConversationDetailPage({ params }: PageProps) {
                   ? "bg-black text-white"
                   : "bg-gray-100 text-black"
               }`}>
-              <p>{message.content}</p>
+              {message.attachment_type &&
+                (message.attachment_path ? (
+                  <MessagePhoto messageId={message.id} />
+                ) : (
+                  <p className="text-xs opacity-80">
+                    {t.conversationDetail.photoUnavailable}
+                  </p>
+                ))}
+
+              {/* A photo with no caption stores a placeholder as content
+                  (content is NOT NULL) — don't repeat it under the image. */}
+              {!(
+                message.attachment_type &&
+                message.content === PHOTO_MESSAGE_PLACEHOLDER
+              ) && (
+                <p className={message.attachment_type ? "mt-2" : undefined}>
+                  {message.content}
+                </p>
+              )}
 
               <p className="mt-2 text-[11px] opacity-60">
                 {new Date(message.created_at).toLocaleString()}

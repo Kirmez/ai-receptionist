@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import AdminLayout from "@/components/AdminLayout";
 import SettingsAccordionSection from "@/components/SettingsAccordionSection";
 import BusinessSettingsForm from "@/components/BusinessSettingsForm";
+import PhotoHandoffSettingsForm from "@/components/PhotoHandoffSettingsForm";
 import FaqManager from "@/components/FaqManager";
 import ServicesManager from "@/components/ServicesManager";
 import PromotionsManager from "@/components/PromotionsManager";
@@ -44,7 +45,7 @@ export default async function AdminSettingsPage({
   const { data: businessRow, error: businessError } = await supabaseAdmin
     .from("businesses")
     .select(
-      "id, name, location, phone, email, website, default_language, workday_start, workday_end, slot_interval_minutes, open_weekdays, google_calendar_id, instagram_account_id, instagram_username, whatsapp_phone_number_id, booking_enabled",
+      "id, name, location, phone, email, website, default_language, workday_start, workday_end, slot_interval_minutes, open_weekdays, google_calendar_id, instagram_account_id, instagram_username, whatsapp_phone_number_id, booking_enabled, photo_handoff_enabled, photo_handoff_message",
     )
     .eq("id", business.businessId)
     .single();
@@ -258,6 +259,21 @@ export default async function AdminSettingsPage({
             : businessRow.name
         }>
         <BusinessSettingsForm business={businessRow} />
+      </SettingsAccordionSection>
+
+      <SettingsAccordionSection
+        id="settings-photo-handoff"
+        title={t.photoHandoff.heading}
+        subtitle={
+          businessRow.photo_handoff_enabled
+            ? t.photoHandoff.enabledSubtitle
+            : t.photoHandoff.disabledSubtitle
+        }>
+        <PhotoHandoffSettingsForm
+          businessId={businessRow.id}
+          photoHandoffEnabled={businessRow.photo_handoff_enabled === true}
+          photoHandoffMessage={businessRow.photo_handoff_message}
+        />
       </SettingsAccordionSection>
 
       <SettingsAccordionSection

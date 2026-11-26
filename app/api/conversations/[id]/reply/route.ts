@@ -62,10 +62,16 @@ export async function POST(req: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
+    // A team member has answered, so any photo waiting for review has been
+    // handled — clears the "Pending review" badge.
     await supabaseAdmin
       .from("conversations")
-      .update({ updated_at: new Date().toISOString() })
-      .eq("id", id);
+      .update({
+        updated_at: new Date().toISOString(),
+        pending_photo_review_at: null,
+      })
+      .eq("id", id)
+      .eq("business_id", business.businessId);
 
     let whatsapp: SendResult | null = null;
     let instagram: SendResult | null = null;

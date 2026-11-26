@@ -558,3 +558,90 @@ describe("getBusinessContext — topic scope and booking toggle", () => {
     expect(context).not.toContain("collect name, phone, service, and preferred date/time");
   });
 });
+
+describe("photos", () => {
+  it("always includes the never-comment-on-photos rule", async () => {
+    const context = await getBusinessContext(BUSINESS_ID, [user("hola")]);
+    expect(context).toContain("You can never see photos");
+    expect(context).not.toContain("invite the customer to send a photo");
+  });
+
+  it("allows inviting a photo only when photo hand-off is enabled", async () => {
+    setMocks({ business: { photo_handoff_enabled: true } });
+    const context = await getBusinessContext(BUSINESS_ID, [user("hola")]);
+    expect(context).toContain("invite the customer to send a photo");
+  });
+});
+
+describe("generatePhotoHandoffReply", () => {
+  const photoOnly = [user("[The customer sent a photo. You cannot see it and must not describe, assess, or comment on it.]")];
+
+  it("sends the owner's custom message verbatim without calling the model", async () => {
+    const { generatePhotoHandoffReply } = await import("@/lib/aiReceptionist");
+    const reply = await generatePhotoHandoffReply(BUSINESS_ID, photoOnly, "  Hola, lo revisamos  ");
+    expect(reply).toBe("Hola, lo revisamos");
+    expect(openaiCreateMock).not.toHaveBeenCalled();
+  });
+
+  it("Spanish conversation: sends the assessment template verbatim, no model call", async () => {
+    const { generatePhotoHandoffReply, DEFAULT_PHOTO_HANDOFF_MESSAGE } = await import("@/lib/aiReceptionist");
+    const reply = await generatePhotoHandoffReply(BUSINESS_ID, [user("Hola, ¿qué tal? Os envío una foto"), ...photoOnly]);
+    expect(reply).toBe(DEFAULT_PHOTO_HANDOFF_MESSAGE);
+    expect(openaiCreateMock).not.toHaveBeenCalled();
+  });
+
+  it("quote-based business (booking off): promises a presupuesto instead", async () => {
+    setMocks({ business: { booking_enabled: false } });
+    const { generatePhotoHandoffReply, DEFAULT_PHOTO_HANDOFF_MESSAGE_QUOTE } = await import("@/lib/aiReceptionist");
+    const reply = await generatePhotoHandoffReply(BUSINESS_ID, photoOnly);
+    expect(reply).toBe(DEFAULT_PHOTO_HANDOFF_MESSAGE_QUOTE);
+    expect(reply).toContain("presupuesto");
+  });
+
+  it("photo-only first message uses the business default language, not the placeholder's English", async () => {
+    const { generatePhotoHandoffReply, DEFAULT_PHOTO_HANDOFF_MESSAGE } = await import("@/lib/aiReceptionist");
+    expect(await generatePhotoHandoffReply(BUSINESS_ID, photoOnly)).toBe(DEFAULT_PHOTO_HANDOFF_MESSAGE);
+
+    const context = await getBusinessContext(BUSINESS_ID, photoOnly);
+    expect(context).toContain("Reply in Spanish");
+  });
+
+  it("other languages: asks the model to translate the template, giving it only text", async () => {
+    const { generatePhotoHandoffReply, DEFAULT_PHOTO_HANDOFF_MESSAGE } = await import("@/lib/aiReceptionist");
+    openaiCreateMock.mockResolvedValue({ output_text: "Thanks for the photo..." });
+    const reply = await generatePhotoHandoffReply(BUSINESS_ID, [
+      user("Hello, I would like some information about your treatments please"),
+      ...photoOnly,
+    ]);
+
+    expect(reply).toBe("Thanks for the photo...");
+    const call = openaiCreateMock.mock.calls[0][0];
+    expect(call.instructions).toContain(DEFAULT_PHOTO_HANDOFF_MESSAGE);
+    expect(call.instructions).toContain("not a professional");
+    expect(typeof call.input).toBe("string");
+  });
+
+  it("falls back to the template if the model call fails", async () => {
+    const { generatePhotoHandoffReply, DEFAULT_PHOTO_HANDOFF_MESSAGE } = await import("@/lib/aiReceptionist");
+    openaiCreateMock.mockRejectedValue(new Error("down"));
+    const reply = await generatePhotoHandoffReply(BUSINESS_ID, [
+      user("Hello, I would like some information about your treatments please"),
+    ]);
+    expect(reply).toBe(DEFAULT_PHOTO_HANDOFF_MESSAGE);
+  });
+});
+
+describe("photo rule matches whether anyone actually reviews photos", () => {
+  it("hand-off off + booking on: no promise of a review, no photo invite", async () => {
+    const context = await getBusinessContext(BUSINESS_ID, [user("hola")]);
+    expect(context).toContain("explain that you can't view photos");
+    expect(context).not.toContain("a member of the team reviews them");
+  });
+
+  it("hand-off off + booking off (quote-from-photo flow): team reviews photos", async () => {
+    setMocks({ business: { booking_enabled: false } });
+    const context = await getBusinessContext(BUSINESS_ID, [user("hola")]);
+    expect(context).toContain("a member of the team reviews them");
+    expect(context).not.toContain("explain that you can't view photos");
+  });
+});

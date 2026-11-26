@@ -33,6 +33,8 @@ async function setAiEnabled(context: RouteContext, aiEnabled: boolean) {
       .update({
         ai_enabled: aiEnabled,
         updated_at: new Date().toISOString(),
+        // Handing back to the AI means nobody is waiting on a photo review.
+        ...(aiEnabled ? { pending_photo_review_at: null } : {}),
       })
       .eq("id", id)
       .eq("business_id", business.businessId)

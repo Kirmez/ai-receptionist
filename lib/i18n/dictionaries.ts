@@ -91,6 +91,7 @@ export type Dictionary = {
     empty: string;
     loadError: string;
     open: string;
+    pendingReview: string;
   };
   conversationDetail: {
     anonymous: string;
@@ -109,6 +110,10 @@ export type Dictionary = {
     sending: string;
     couldNotUpdateTakeover: string;
     couldNotSendReply: string;
+    photoAlt: string;
+    photoUnavailable: string;
+    closePhoto: string;
+    pendingReviewBanner: string;
     couldNotUpdateStatus: string;
   };
   channels: {
@@ -143,6 +148,19 @@ export type Dictionary = {
     account: string;
     signedInTo: (name: string) => string;
     dashboardLanguage: string;
+  };
+  photoHandoff: {
+    heading: string;
+    enabledSubtitle: string;
+    disabledSubtitle: string;
+    enabledLabel: string;
+    enabledHelp: string;
+    messageLabel: string;
+    messageHelp: string;
+    messagePlaceholder: string;
+    save: string;
+    savedAlert: string;
+    saveErrorAlert: string;
   };
   businessForm: {
     heading: string;
@@ -421,6 +439,7 @@ const en: Dictionary = {
     empty: "No conversations yet.",
     loadError: "Could not load conversations.",
     open: "Open",
+    pendingReview: "📷 Pending review",
   },
   conversationDetail: {
     anonymous: "Anonymous conversation",
@@ -439,6 +458,10 @@ const en: Dictionary = {
     sending: "Sending...",
     couldNotUpdateTakeover: "Could not update takeover state.",
     couldNotSendReply: "Could not send reply.",
+    photoAlt: "Photo sent by the customer",
+    photoUnavailable: "📷 Photo received, but it could not be downloaded. Ask the customer to send it again.",
+    closePhoto: "Close",
+    pendingReviewBanner: "📷 The customer sent a photo and is waiting for a reply from your team. The AI is paused for this conversation.",
     couldNotUpdateStatus: "Could not update conversation status.",
   },
   channels: {
@@ -473,6 +496,22 @@ const en: Dictionary = {
     account: "Account",
     signedInTo: (name) => `Signed in to ${name}`,
     dashboardLanguage: "Dashboard language",
+  },
+  photoHandoff: {
+    heading: "Photo hand-off",
+    enabledSubtitle: "On — photos go to your team",
+    disabledSubtitle: "Off",
+    enabledLabel: "Hand photos to a human",
+    enabledHelp:
+      "When a customer sends a photo, the AI replies once saying it is an automated assistant and that a professional will review it, then pauses so your team can answer from Conversations. The AI never looks at or comments on photos.",
+    messageLabel: "Custom confirmation message (optional)",
+    messageHelp:
+      "Sent exactly as written. Leave empty to use the default message, adapted to your business and translated to the customer's language.",
+    messagePlaceholder:
+      "Gracias por la foto. Soy un asistente virtual, no un profesional, así que no puedo valorarla. Un miembro de nuestro equipo la revisará y te dará su valoración lo antes posible.",
+    save: "Save",
+    savedAlert: "Photo hand-off settings saved.",
+    saveErrorAlert: "Could not save photo hand-off settings.",
   },
   businessForm: {
     heading: "Business info",
@@ -770,6 +809,7 @@ const es: Dictionary = {
     empty: "Todavía no hay conversaciones.",
     loadError: "No se pudieron cargar las conversaciones.",
     open: "Abrir",
+    pendingReview: "📷 Pendiente de revisión",
   },
   conversationDetail: {
     anonymous: "Conversación anónima",
@@ -788,6 +828,10 @@ const es: Dictionary = {
     sending: "Enviando...",
     couldNotUpdateTakeover: "No se pudo actualizar el control de la conversación.",
     couldNotSendReply: "No se pudo enviar la respuesta.",
+    photoAlt: "Foto enviada por el cliente",
+    photoUnavailable: "📷 Foto recibida, pero no se pudo descargar. Pide al cliente que la vuelva a enviar.",
+    closePhoto: "Cerrar",
+    pendingReviewBanner: "📷 El cliente ha enviado una foto y espera respuesta de tu equipo. La IA está en pausa en esta conversación.",
     couldNotUpdateStatus: "No se pudo actualizar el estado de la conversación.",
   },
   channels: {
@@ -822,6 +866,22 @@ const es: Dictionary = {
     account: "Cuenta",
     signedInTo: (name) => `Sesión iniciada en ${name}`,
     dashboardLanguage: "Idioma del panel",
+  },
+  photoHandoff: {
+    heading: "Fotos al equipo",
+    enabledSubtitle: "Activado — las fotos pasan a tu equipo",
+    disabledSubtitle: "Desactivado",
+    enabledLabel: "Pasar las fotos a una persona",
+    enabledHelp:
+      "Cuando un cliente envía una foto, la IA responde una vez diciendo que es un asistente automático y que un profesional la revisará, y después se pausa para que tu equipo responda desde Conversaciones. La IA nunca mira ni comenta las fotos.",
+    messageLabel: "Mensaje de confirmación personalizado (opcional)",
+    messageHelp:
+      "Se envía tal cual. Déjalo vacío para usar el mensaje por defecto, adaptado a tu negocio y traducido al idioma del cliente.",
+    messagePlaceholder:
+      "Gracias por la foto. Soy un asistente virtual, no un profesional, así que no puedo valorarla. Un miembro de nuestro equipo la revisará y te dará su valoración lo antes posible.",
+    save: "Guardar",
+    savedAlert: "Ajustes de fotos guardados.",
+    saveErrorAlert: "No se pudieron guardar los ajustes de fotos.",
   },
   businessForm: {
     heading: "Información del negocio",

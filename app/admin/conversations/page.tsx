@@ -39,6 +39,7 @@ export default async function AdminConversationsPage() {
       channel,
       status,
       visitor_id,
+      pending_photo_review_at,
       created_at,
       updated_at,
       leads (
@@ -90,11 +91,20 @@ export default async function AdminConversationsPage() {
         lastActivityAt: lastMessage?.created_at || conversation.updated_at,
       };
     })
+    // Photos waiting for a human first, then most recent activity.
     .sort(
       (a, b) =>
+        Number(Boolean(b.pending_photo_review_at)) -
+          Number(Boolean(a.pending_photo_review_at)) ||
         new Date(b.lastActivityAt).getTime() -
-        new Date(a.lastActivityAt).getTime(),
+          new Date(a.lastActivityAt).getTime(),
     );
+
+  const pendingBadge = (
+    <span className="inline-flex shrink-0 items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
+      {t.conversations.pendingReview}
+    </span>
+  );
 
   return (
     <AdminLayout
@@ -139,7 +149,12 @@ export default async function AdminConversationsPage() {
                 {rows.map((conversation) => (
                   <tr key={conversation.id} className="hover:bg-pine-soft/40">
                     <td className="border-b px-4 py-3">
-                      {conversation.lead?.name || t.conversations.newVisitor}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span>
+                          {conversation.lead?.name || t.conversations.newVisitor}
+                        </span>
+                        {conversation.pending_photo_review_at && pendingBadge}
+                      </div>
                     </td>
                     <td className="border-b px-4 py-3">
                       {conversation.lead?.phone || "-"}
@@ -195,6 +210,10 @@ export default async function AdminConversationsPage() {
                     {t.channels[channelDictKey(conversation.channel)]}
                   </span>
                 </div>
+
+                {conversation.pending_photo_review_at && (
+                  <div className="mt-2">{pendingBadge}</div>
+                )}
 
                 <p className="mt-2 truncate text-sm text-pine/70">
                   {conversation.lastMessage
