@@ -64,7 +64,13 @@ export async function GET(req: NextRequest) {
     let sentEmail = false;
 
     if (b.phone) {
-      const res = await sendWhatsAppText(b.phone, text);
+      // Sent to the owner from the business's own WhatsApp number.
+      const res = await sendWhatsAppText({
+        businessId: b.id,
+        to: b.phone,
+        body: text,
+        purpose: "weekly_report",
+      });
       sentWhatsApp = res.ok;
     }
     if (b.email) {

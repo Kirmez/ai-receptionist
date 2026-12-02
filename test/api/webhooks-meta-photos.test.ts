@@ -181,7 +181,14 @@ describe("photo hand-off enabled", () => {
     expect(generateAiReplyMock).not.toHaveBeenCalled();
     expect(generatePhotoHandoffReplyMock).toHaveBeenCalledTimes(1);
     expect(sendWhatsAppTextMock).toHaveBeenCalledTimes(1);
-    expect(sendWhatsAppTextMock).toHaveBeenCalledWith("34612345678", "Handoff confirmation");
+    expect(sendWhatsAppTextMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        businessId: BUSINESS_ID,
+        to: "34612345678",
+        body: "Handoff confirmation",
+        purpose: "ai_reply",
+      }),
+    );
     expect(createAppointmentMock).not.toHaveBeenCalled();
   });
 

@@ -20,32 +20,112 @@ export type SendResult = {
   error?: string;
 };
 
-function config() {
-  return {
-    token: process.env.WHATSAPP_ACCESS_TOKEN,
-    phoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID,
-  };
+/** What a WhatsApp send is for — shows up in every log line. */
+export type WhatsAppSendPurpose =
+  | "ai_reply"
+  | "manual_reply"
+  | "reminder"
+  | "no_show_followup"
+  | "review_request"
+  | "weekly_report";
+
+/** Recipient as Meta logs/expects it: digits only, no "+". Logs keep the
+ * full number (the operator needs it to trace a delivery), same as the
+ * existing Instagram send logging keeps recipient ids. */
+function recipientDigits(to: string): string {
+  return to.replace(/^\+/, "").replace(/\D/g, "");
 }
 
-/** Send a plain WhatsApp text message to a phone number in E.164 (no '+'). */
-export async function sendWhatsAppText(
-  to: string,
-  body: string,
-): Promise<SendResult> {
-  const { token, phoneNumberId } = config();
+/**
+ * Send a plain WhatsApp text message FROM THE BUSINESS'S OWN NUMBER
+ * (businesses.whatsapp_phone_number_id).
+ *
+ * This used to send every message from one fixed sender number set in the
+ * environment, regardless of which business the conversation belonged to — so
+ * a reply to a customer who messaged one business's number was sent from
+ * another number (a different chat, or rejected by Meta asynchronously,
+ * with nothing logged). There is no fallback any more: if the business has
+ * no number configured, the send is refused and logged.
+ *
+ * @param expectedFromPhoneNumberId For replies to an inbound message: the
+ *   number the customer actually wrote to (webhook metadata.phone_number_id).
+ *   If it isn't this business's number, nothing is sent — a reply must come
+ *   from the number the customer messaged.
+ *
+ * The access token (WHATSAPP_ACCESS_TOKEN) is still shared: it must be a
+ * token (e.g. a system user's) with access to every business's number.
+ */
+export async function sendWhatsAppText(params: {
+  businessId: string;
+  to: string;
+  body: string;
+  purpose: WhatsAppSendPurpose;
+  expectedFromPhoneNumberId?: string | null;
+}): Promise<SendResult> {
+  const { businessId, to, body, purpose, expectedFromPhoneNumberId } = params;
+  const recipient = recipientDigits(to);
+  const logContext = { businessId, purpose, recipient };
 
-  if (!token || !phoneNumberId) {
-    console.warn(
-      `[notifications] WhatsApp not configured; skipped message to ${to}: ${body.slice(0, 80)}`,
-    );
-    return { ok: false, skipped: true };
+  const token = process.env.WHATSAPP_ACCESS_TOKEN;
+  if (!token) {
+    console.warn("[whatsapp send] skipped: WHATSAPP_ACCESS_TOKEN is not configured", logContext);
+    return { ok: false, skipped: true, error: "WhatsApp is not configured" };
   }
 
-  const recipient = to.replace(/^\+/, "").replace(/\D/g, "");
+  if (!recipient) {
+    console.error("[whatsapp send] skipped: no valid recipient phone number", { ...logContext, to });
+    return { ok: false, skipped: true, error: "No recipient phone number" };
+  }
+
+  let fromPhoneNumberId: string | null = null;
+  try {
+    const { data: business, error: businessError } = await supabaseAdmin
+      .from("businesses")
+      .select("whatsapp_phone_number_id")
+      .eq("id", businessId)
+      .maybeSingle();
+
+    if (businessError) {
+      console.error("[whatsapp send] error: could not load the business's WhatsApp number", {
+        ...logContext,
+        error: businessError,
+      });
+      return { ok: false, error: "Could not load business WhatsApp number" };
+    }
+
+    fromPhoneNumberId = business?.whatsapp_phone_number_id || null;
+  } catch (error) {
+    console.error("[whatsapp send] error: business lookup threw", { ...logContext, error });
+    return { ok: false, error: "Could not load business WhatsApp number" };
+  }
+
+  if (!fromPhoneNumberId) {
+    console.error(
+      "[whatsapp send] NOT SENT: this business has no WhatsApp number (businesses.whatsapp_phone_number_id) — refusing to send from another business's number",
+      logContext,
+    );
+    return { ok: false, skipped: true, error: "Business has no WhatsApp number" };
+  }
+
+  if (expectedFromPhoneNumberId && expectedFromPhoneNumberId !== fromPhoneNumberId) {
+    console.error(
+      "[whatsapp send] NOT SENT: the customer wrote to a different number than this business's — a reply must come from the number they messaged",
+      { ...logContext, businessPhoneNumberId: fromPhoneNumberId, customerWroteTo: expectedFromPhoneNumberId },
+    );
+    return { ok: false, skipped: true, error: "Sender number mismatch" };
+  }
+
+  const sendContext = { ...logContext, fromPhoneNumberId };
+  console.log("[whatsapp send] attempting", sendContext);
+
+  // fetch() has no built-in timeout — abort a stalled call so it shows up
+  // as a logged error instead of hanging the webhook/cron.
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10_000);
 
   try {
     const res = await fetch(
-      `https://graph.facebook.com/${GRAPH_VERSION}/${phoneNumberId}/messages`,
+      `https://graph.facebook.com/${GRAPH_VERSION}/${encodeURIComponent(fromPhoneNumberId)}/messages`,
       {
         method: "POST",
         headers: {
@@ -58,23 +138,42 @@ export async function sendWhatsAppText(
           type: "text",
           text: { preview_url: false, body },
         }),
+        signal: controller.signal,
       },
     );
 
     const data = await res.json().catch(() => ({}));
 
     if (!res.ok) {
-      const error =
-        data?.error?.message || `WhatsApp send failed (${res.status})`;
-      console.error("[notifications] WhatsApp error:", error);
+      const error = data?.error?.message || `WhatsApp send failed (${res.status})`;
+      // Full Meta error: code/subcode/type/fbtrace_id/error_data are what
+      // you need to look a failure up in Meta's docs or support.
+      console.error("[whatsapp send] error", { ...sendContext, httpStatus: res.status, metaError: data?.error ?? data });
       return { ok: false, error };
     }
 
-    return { ok: true, id: data?.messages?.[0]?.id };
+    const messageId = data?.messages?.[0]?.id;
+    // Accepted by Meta. Delivery itself is reported later via a "statuses"
+    // webhook (logged in app/api/webhooks/meta/route.ts) — a message can be
+    // accepted here and still fail to deliver.
+    console.log("[whatsapp send] accepted by Meta", {
+      ...sendContext,
+      messageId,
+      waId: data?.contacts?.[0]?.wa_id,
+      messageStatus: data?.messages?.[0]?.message_status,
+    });
+    return { ok: true, id: messageId };
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Send error";
-    console.error("[notifications] WhatsApp exception:", message);
+    const isAbort = error instanceof Error && error.name === "AbortError";
+    const message = isAbort
+      ? "WhatsApp send timed out after 10s"
+      : error instanceof Error
+        ? error.message
+        : "Send error";
+    console.error("[whatsapp send] error", { ...sendContext, error: message });
     return { ok: false, error: message };
+  } finally {
+    clearTimeout(timeout);
   }
 }
 

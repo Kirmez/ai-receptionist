@@ -38,7 +38,12 @@ export async function GET(req: NextRequest) {
     const svc = a.service ? ` for ${a.service}` : "";
     const body = `Hi${name}, a reminder of your appointment${svc} on ${a.appointment_date} at ${a.appointment_time}. Reply here if you need to reschedule.`;
 
-    const res = await sendWhatsAppText(a.client_phone, body);
+    const res = await sendWhatsAppText({
+      businessId: a.business_id,
+      to: a.client_phone,
+      body,
+      purpose: "reminder",
+    });
     if (res.ok || res.skipped) {
       await supabaseAdmin
         .from("appointments")

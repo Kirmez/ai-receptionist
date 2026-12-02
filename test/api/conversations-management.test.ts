@@ -165,7 +165,13 @@ describe("POST /api/conversations/[id]/reply (manual human-takeover reply)", () 
     const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(sendWhatsAppTextMock).toHaveBeenCalledWith("34612345678", "Hola");
+    // From the logged-in business's own number.
+    expect(sendWhatsAppTextMock).toHaveBeenCalledWith({
+      businessId: BUSINESS_ID,
+      to: "34612345678",
+      body: "Hola",
+      purpose: "manual_reply",
+    });
     expect(sendInstagramTextMock).not.toHaveBeenCalled();
     expect(body.whatsapp).toEqual({ ok: true });
   });

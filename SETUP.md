@@ -86,8 +86,14 @@ npm run dev      # http://localhost:3000
 ## 6. WhatsApp / Instagram (Meta Cloud API)
 
 1. Create an app at https://developers.facebook.com, add the **WhatsApp** product.
-2. Get a permanent access token + phone number id → set `WHATSAPP_ACCESS_TOKEN`
-   and `WHATSAPP_PHONE_NUMBER_ID`. Copy the App Secret → `META_APP_SECRET`.
+2. Get a permanent access token (a system user token with access to every
+   business's WhatsApp number) → set `WHATSAPP_ACCESS_TOKEN`. Copy the App
+   Secret → `META_APP_SECRET`.
+   Each business's own phone number id goes in
+   `businesses.whatsapp_phone_number_id` — inbound messages are routed by it
+   and every reply, reminder, follow-up and report is sent FROM it. There is
+   deliberately no global sender number: a business with no number set
+   sends nothing (and logs an error) rather than using another business's.
 3. Invent a verify token → `META_WEBHOOK_VERIFY_TOKEN`.
 4. In the app's Webhooks config, set the callback URL to
    `https://YOUR-DOMAIN/api/webhooks/meta` and the verify token from step 3,

@@ -41,53 +41,127 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("sendWhatsAppText", () => {
-  it("skips (not throws) when WhatsApp isn't configured", async () => {
-    delete process.env.WHATSAPP_ACCESS_TOKEN;
-    delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+describe("sendWhatsAppText — always from the business's own number", () => {
+  const LIMPIOLAB_NUMBER = "1397784373427394";
+  const OTHER_NUMBER = "1244507865404190";
 
-    const result = await sendWhatsAppText("+34612345678", "hello");
+  function graphOk() {
+    return vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ contacts: [{ wa_id: "34612345678" }], messages: [{ id: "wamid.123" }] }),
+    });
+  }
 
-    expect(result.ok).toBe(false);
-    expect(result.skipped).toBe(true);
+  beforeEach(() => {
+    process.env.WHATSAPP_ACCESS_TOKEN = "test-token";
+    mockState.current = createSupabaseAdminMock({
+      businesses: ok({ whatsapp_phone_number_id: LIMPIOLAB_NUMBER }),
+    });
   });
 
-  it("posts to the Graph API with the recipient and body when configured", async () => {
-    process.env.WHATSAPP_ACCESS_TOKEN = "test-token";
-    process.env.WHATSAPP_PHONE_NUMBER_ID = "123456";
-
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ messages: [{ id: "wamid.123" }] }),
-    });
+  it("sends from the business's own businesses.whatsapp_phone_number_id", async () => {
+    const fetchMock = graphOk();
     global.fetch = fetchMock as unknown as typeof fetch;
 
-    const result = await sendWhatsAppText("+34612345678", "Hola!");
+    const result = await sendWhatsAppText({ businessId: "limpiolab", to: "+34612345678", body: "Hola!", purpose: "ai_reply" });
 
-    expect(result.ok).toBe(true);
-    expect(result.id).toBe("wamid.123");
-
+    expect(result).toEqual({ ok: true, id: "wamid.123" });
     const [url, options] = fetchMock.mock.calls[0];
-    expect(url).toContain("123456/messages");
+    expect(url).toContain(`/${LIMPIOLAB_NUMBER}/messages`);
+    expect(url).not.toContain(OTHER_NUMBER);
     expect(options.headers.Authorization).toBe("Bearer test-token");
     const body = JSON.parse(options.body);
     expect(body.to).toBe("34612345678"); // leading + stripped
     expect(body.text.body).toBe("Hola!");
   });
 
-  it("returns an error result (not a throw) when the Graph API rejects the request", async () => {
-    process.env.WHATSAPP_ACCESS_TOKEN = "test-token";
-    process.env.WHATSAPP_PHONE_NUMBER_ID = "123456";
+  it("refuses to send (and logs) when the business has no WhatsApp number — no fallback", async () => {
+    mockState.current = createSupabaseAdminMock({ businesses: ok({ whatsapp_phone_number_id: null }) });
+    const fetchMock = graphOk();
+    global.fetch = fetchMock as unknown as typeof fetch;
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: false,
-      status: 400,
-      json: async () => ({ error: { message: "Invalid recipient" } }),
-    }) as unknown as typeof fetch;
+    const result = await sendWhatsAppText({ businessId: "demo", to: "+34612345678", body: "hi", purpose: "reminder" });
 
-    const result = await sendWhatsAppText("+34612345678", "hi");
-    expect(result.ok).toBe(false);
-    expect(result.error).toBe("Invalid recipient");
+    expect(result).toMatchObject({ ok: false, skipped: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(errorLog).toHaveBeenCalledWith(expect.stringContaining("no WhatsApp number"), expect.objectContaining({ businessId: "demo", purpose: "reminder" }));
+  });
+
+  it("refuses to reply from a number other than the one the customer wrote to", async () => {
+    const fetchMock = graphOk();
+    global.fetch = fetchMock as unknown as typeof fetch;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await sendWhatsAppText({
+      businessId: "limpiolab",
+      to: "+34612345678",
+      body: "hi",
+      purpose: "ai_reply",
+      expectedFromPhoneNumberId: OTHER_NUMBER,
+    });
+
+    expect(result).toMatchObject({ ok: false, skipped: true, error: "Sender number mismatch" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("replies when the customer wrote to this business's number", async () => {
+    global.fetch = graphOk() as unknown as typeof fetch;
+    const result = await sendWhatsAppText({
+      businessId: "limpiolab",
+      to: "34612345678",
+      body: "hi",
+      purpose: "ai_reply",
+      expectedFromPhoneNumberId: LIMPIOLAB_NUMBER,
+    });
+    expect(result.ok).toBe(true);
+  });
+
+  it("logs business, sender number, recipient and the full Meta error on failure", async () => {
+    const metaError = { message: "(#131030) Recipient phone number not in allowed list", type: "OAuthException", code: 131030, fbtrace_id: "AbC123" };
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 400, json: async () => ({ error: metaError }) }) as unknown as typeof fetch;
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await sendWhatsAppText({ businessId: "limpiolab", to: "+34612345678", body: "hi", purpose: "manual_reply" });
+
+    expect(result).toEqual({ ok: false, error: metaError.message });
+    expect(errorLog).toHaveBeenCalledWith("[whatsapp send] error", {
+      businessId: "limpiolab",
+      purpose: "manual_reply",
+      recipient: "34612345678",
+      fromPhoneNumberId: LIMPIOLAB_NUMBER,
+      httpStatus: 400,
+      metaError,
+    });
+  });
+
+  it("logs the Meta message id when accepted", async () => {
+    global.fetch = graphOk() as unknown as typeof fetch;
+    const infoLog = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await sendWhatsAppText({ businessId: "limpiolab", to: "+34612345678", body: "hi", purpose: "ai_reply" });
+
+    expect(infoLog).toHaveBeenCalledWith("[whatsapp send] accepted by Meta", expect.objectContaining({
+      businessId: "limpiolab",
+      fromPhoneNumberId: LIMPIOLAB_NUMBER,
+      recipient: "34612345678",
+      messageId: "wamid.123",
+    }));
+  });
+
+  it("skips (not throws) when the access token isn't configured", async () => {
+    delete process.env.WHATSAPP_ACCESS_TOKEN;
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const result = await sendWhatsAppText({ businessId: "limpiolab", to: "+34612345678", body: "hi", purpose: "ai_reply" });
+    expect(result).toMatchObject({ ok: false, skipped: true });
+  });
+
+  it("returns an error result (not a throw) on a network failure", async () => {
+    global.fetch = vi.fn().mockRejectedValue(new Error("socket hang up")) as unknown as typeof fetch;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = await sendWhatsAppText({ businessId: "limpiolab", to: "+34612345678", body: "hi", purpose: "ai_reply" });
+    expect(result).toEqual({ ok: false, error: "socket hang up" });
   });
 });
 

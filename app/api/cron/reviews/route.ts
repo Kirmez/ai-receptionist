@@ -57,7 +57,12 @@ export async function GET(req: NextRequest) {
     }
     const name = a.client_name ? ` ${a.client_name}` : "";
     const body = `Hi${name}, thank you for your visit! If you have a moment, we'd love a quick Google review: ${link}`;
-    const res = await sendWhatsAppText(a.client_phone, body);
+    const res = await sendWhatsAppText({
+      businessId: a.business_id,
+      to: a.client_phone,
+      body,
+      purpose: "review_request",
+    });
     if (res.ok || res.skipped) {
       await supabaseAdmin
         .from("appointments")

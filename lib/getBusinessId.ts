@@ -41,13 +41,19 @@ export async function resolveRequestedBusinessId(
 
 /**
  * Resolve the business for a WhatsApp webhook by the phone number id Meta
- * delivers in the payload. Falls back to the default business so a single
- * connected number keeps working before you store per-tenant number ids.
+ * delivers in the payload (the number the customer wrote to), matched
+ * against businesses.whatsapp_phone_number_id.
+ *
+ * Strict — returns null when no business owns the number. It used to fall
+ * back to the default business, which (now that every business can have
+ * its own number) meant one business's AI answering a message sent to
+ * another number. Same rule as resolveBusinessIdByInstagramAccountId:
+ * callers log and drop the message.
  */
 export async function resolveBusinessIdByPhoneNumberId(
   phoneNumberId: string | null | undefined,
-): Promise<string> {
-  if (!phoneNumberId) return getDefaultBusinessId();
+): Promise<string | null> {
+  if (!phoneNumberId) return null;
 
   // Lazy import to keep this module usable in edge contexts if needed.
   const { supabaseAdmin } = await import("@/lib/supabaseAdmin");
@@ -57,7 +63,7 @@ export async function resolveBusinessIdByPhoneNumberId(
     .eq("whatsapp_phone_number_id", phoneNumberId)
     .maybeSingle();
 
-  return data?.id || getDefaultBusinessId();
+  return data?.id ?? null;
 }
 
 /**

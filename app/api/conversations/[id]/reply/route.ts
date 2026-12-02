@@ -74,10 +74,14 @@ export async function POST(req: NextRequest, context: RouteContext) {
     let instagram: SendResult | null = null;
 
     if (conversation.channel === "whatsapp") {
-      whatsapp = await sendWhatsAppText(
-        conversation.visitor_id,
-        parsed.data.content,
-      );
+      // From this business's own number (the conversation is already
+      // scoped to business.businessId above).
+      whatsapp = await sendWhatsAppText({
+        businessId: business.businessId,
+        to: conversation.visitor_id,
+        body: parsed.data.content,
+        purpose: "manual_reply",
+      });
     } else if (conversation.channel === "instagram") {
       console.log("[instagram send] attempting reply (manual takeover)", {
         conversationId: id,

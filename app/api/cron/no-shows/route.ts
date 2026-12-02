@@ -44,7 +44,12 @@ export async function GET(req: NextRequest) {
     if (!a.client_phone) continue;
     const name = a.client_name ? ` ${a.client_name}` : "";
     const body = `Hi${name}, we missed you at your appointment. Would you like to rebook? Just reply with a preferred day and time and we'll sort it out.`;
-    const res = await sendWhatsAppText(a.client_phone, body);
+    const res = await sendWhatsAppText({
+      businessId: a.business_id,
+      to: a.client_phone,
+      body,
+      purpose: "no_show_followup",
+    });
     if (res.ok) sent++;
   }
 

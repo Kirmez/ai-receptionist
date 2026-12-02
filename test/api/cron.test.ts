@@ -104,8 +104,12 @@ describe("GET /api/cron/no-shows", () => {
     expect(body.flagged).toBe(1);
     expect(body.sent).toBe(1);
     expect(sendWhatsAppTextMock).toHaveBeenCalledWith(
-      "+34612345678",
-      expect.stringContaining("Laura"),
+      expect.objectContaining({
+        businessId: "biz-1",
+        to: "+34612345678",
+        body: expect.stringContaining("Laura"),
+        purpose: "no_show_followup",
+      }),
     );
 
     const writes = mockState.current.writes("appointments");
@@ -149,8 +153,12 @@ describe("GET /api/cron/reminders", () => {
 
     expect(body.sent).toBe(1);
     expect(sendWhatsAppTextMock).toHaveBeenCalledWith(
-      "+34612345678",
-      expect.stringContaining("2027-06-10"),
+      expect.objectContaining({
+        businessId: "biz-1",
+        to: "+34612345678",
+        body: expect.stringContaining("2027-06-10"),
+        purpose: "reminder",
+      }),
     );
 
     const writes = mockState.current.writes("appointments");
@@ -193,8 +201,12 @@ describe("GET /api/cron/reviews", () => {
 
     expect(body.sent).toBe(1);
     expect(sendWhatsAppTextMock).toHaveBeenCalledWith(
-      "+34612345678",
-      expect.stringContaining("https://g.page/r/example/review"),
+      expect.objectContaining({
+        businessId: "biz-1",
+        to: "+34612345678",
+        body: expect.stringContaining("https://g.page/r/example/review"),
+        purpose: "review_request",
+      }),
     );
   });
 
@@ -241,7 +253,12 @@ describe("GET /api/cron/weekly-report", () => {
       { business: "Beauty Clinic Madrid", sentWhatsApp: true, sentEmail: true },
     ]);
 
-    const whatsappText = sendWhatsAppTextMock.mock.calls[0][1] as string;
+    expect(sendWhatsAppTextMock.mock.calls[0][0]).toMatchObject({
+      businessId: "biz-1",
+      to: "+34600000000",
+      purpose: "weekly_report",
+    });
+    const whatsappText = sendWhatsAppTextMock.mock.calls[0][0].body as string;
     expect(whatsappText).toContain("New leads: 3");
     expect(whatsappText).toContain("Appointments booked: 4");
     expect(whatsappText).toContain("Completed: 2");

@@ -266,10 +266,26 @@ export async function handlePayload(payload: any) {
 
     for (const change of entry?.changes || []) {
       const value = change?.value;
+      const phoneNumberId = value?.metadata?.phone_number_id as string | undefined;
+
+      // Delivery reports for messages we sent. A send can be accepted by
+      // Meta (HTTP 200) and still fail to deliver — this is the only place
+      // that failure is reported, so it must be logged.
+      logWhatsAppStatuses(phoneNumberId, value?.statuses);
+
       if (!value?.messages) continue;
 
-      const phoneNumberId = value?.metadata?.phone_number_id as string | undefined;
+      // Strict: only the business that owns this number. Never fall back to
+      // another business — its AI would answer and its number would reply.
       const businessId = await resolveBusinessIdByPhoneNumberId(phoneNumberId);
+
+      if (!businessId) {
+        console.error(
+          "[whatsapp webhook] no business has this phone number id (businesses.whatsapp_phone_number_id) — dropping message rather than guessing",
+          { phoneNumberId, messageIds: (value.messages as WhatsAppMessage[]).map((m) => m.id) },
+        );
+        continue;
+      }
 
       // Sender profile names: contacts[] = [{ wa_id, profile: { name } }].
       const profileNames = new Map<string, string>();
@@ -284,12 +300,22 @@ export async function handlePayload(payload: any) {
 
       for (const message of value.messages as WhatsAppMessage[]) {
         const profileName = profileNames.get(message.from) ?? null;
+
+        console.log("[whatsapp webhook] received message", {
+          phoneNumberId,
+          from: message.from,
+          messageId: message.id,
+          type: message.type,
+        });
+        console.log("[whatsapp webhook] resolved business:", businessId);
+
         if (message.type === "text" && message.text?.body) {
           await handleInboundMessage({
             businessId,
             channel: "whatsapp",
             externalVisitorId: message.from,
             profileName,
+            whatsappPhoneNumberId: phoneNumberId,
             text: message.text.body,
             externalMessageId: message.id,
           });
@@ -301,6 +327,7 @@ export async function handlePayload(payload: any) {
             channel: "whatsapp",
             externalVisitorId: message.from,
             profileName,
+            whatsappPhoneNumberId: phoneNumberId,
             text: message.image.caption || "",
             externalMessageId: message.id,
             image: {
@@ -311,6 +338,11 @@ export async function handlePayload(payload: any) {
               },
               caption: message.image.caption || null,
             },
+          });
+        } else {
+          console.log("[whatsapp webhook] skipped: unsupported message type", {
+            messageId: message.id,
+            type: message.type,
           });
         }
       }
@@ -327,6 +359,7 @@ export async function handleInboundMessage({
   externalMessageId,
   image,
   profileName,
+  whatsappPhoneNumberId,
 }: {
   businessId: string;
   channel: InboundChannel;
@@ -339,6 +372,9 @@ export async function handleInboundMessage({
   image?: InboundImage;
   /** WhatsApp only: the sender's profile name (contacts[].profile.name). */
   profileName?: string | null;
+  /** WhatsApp only: the business number the customer wrote to
+   * (metadata.phone_number_id). The reply is sent from exactly this number. */
+  whatsappPhoneNumberId?: string | null;
   /** WhatsApp: wamid. Instagram: mid. Reused as the wa_message_id
    * idempotency column for both — the column name is a WhatsApp-era
    * leftover, but Meta's message ids are globally unique regardless of
@@ -551,7 +587,12 @@ export async function handleInboundMessage({
       .eq("id", businessId)
       .maybeSingle();
 
-    if (handoffBusiness?.photo_handoff_enabled !== true) return;
+    if (handoffBusiness?.photo_handoff_enabled !== true) {
+      console.log(`${logTag} skipped reply: photo saved, photo hand-off is off for this business`, {
+        conversationId,
+      });
+      return;
+    }
 
     await handOffPhotoToHuman({
       businessId,
@@ -560,12 +601,18 @@ export async function handleInboundMessage({
       conversationId,
       externalVisitorId,
       aiWasEnabled: aiEnabled,
+      whatsappPhoneNumberId,
     });
     return;
   }
 
   // A human has taken over this conversation — leave it for them to reply.
-  if (!aiEnabled) return;
+  if (!aiEnabled) {
+    console.log(`${logTag} skipped reply: a team member has taken over this conversation`, {
+      conversationId,
+    });
+    return;
+  }
 
   // 4) Load history as a transcript.
   const messages = await loadTranscriptForAi(conversationId);
@@ -597,6 +644,7 @@ export async function handleInboundMessage({
     conversationId,
     externalVisitorId,
     reply,
+    whatsappPhoneNumberId,
   });
 }
 
@@ -635,12 +683,14 @@ async function persistAndSendReply({
   conversationId,
   externalVisitorId,
   reply,
+  whatsappPhoneNumberId,
 }: {
   businessId: string;
   channel: InboundChannel;
   conversationId: string;
   externalVisitorId: string;
   reply: string;
+  whatsappPhoneNumberId?: string | null;
 }) {
   await supabaseAdmin.from("conversation_messages").insert({
     conversation_id: conversationId,
@@ -649,7 +699,28 @@ async function persistAndSendReply({
   });
 
   if (channel === "whatsapp") {
-    await sendWhatsAppText(externalVisitorId, reply);
+    console.log("[whatsapp webhook] attempting reply", {
+      businessId,
+      conversationId,
+      recipient: externalVisitorId,
+      fromPhoneNumberId: whatsappPhoneNumberId,
+    });
+    const result = await sendWhatsAppText({
+      businessId,
+      to: externalVisitorId,
+      body: reply,
+      purpose: "ai_reply",
+      expectedFromPhoneNumberId: whatsappPhoneNumberId,
+    });
+    if (result.ok) {
+      console.log("[whatsapp webhook] reply sent", { conversationId, messageId: result.id });
+    } else {
+      console.error("[whatsapp webhook] reply NOT sent", {
+        conversationId,
+        skipped: Boolean(result.skipped),
+        error: result.error,
+      });
+    }
   } else {
     const result = await sendInstagramText(businessId, externalVisitorId, reply);
     if (!result.ok && !result.skipped) {
@@ -693,6 +764,7 @@ async function handOffPhotoToHuman({
   conversationId,
   externalVisitorId,
   aiWasEnabled,
+  whatsappPhoneNumberId,
 }: {
   businessId: string;
   business: { photo_handoff_message: string | null };
@@ -700,6 +772,7 @@ async function handOffPhotoToHuman({
   conversationId: string;
   externalVisitorId: string;
   aiWasEnabled: boolean;
+  whatsappPhoneNumberId?: string | null;
 }) {
   // Already in human mode: just make sure it's labelled — no AI reply.
   if (!aiWasEnabled) {
@@ -738,6 +811,7 @@ async function handOffPhotoToHuman({
     conversationId,
     externalVisitorId,
     reply,
+    whatsappPhoneNumberId,
   });
 
   await flagNeedsHuman({ businessId, conversationId, reason: "photo" });
@@ -1034,4 +1108,35 @@ async function generateBookingAwareReply({
   }
 
   return reply;
+}
+
+type WhatsAppStatus = {
+  id?: string;
+  status?: string;
+  recipient_id?: string;
+  timestamp?: string;
+  errors?: { code?: number; title?: string; message?: string; error_data?: { details?: string } }[];
+};
+
+/**
+ * Logs WhatsApp delivery reports (value.statuses[]). "failed" is logged as
+ * an error with Meta's full error — e.g. 131047 (more than 24h since the
+ * customer's last message), 131026 (undeliverable), 131030 (recipient not
+ * in an allowed list) — since nothing else surfaces those failures.
+ */
+function logWhatsAppStatuses(phoneNumberId: string | undefined, statuses: unknown) {
+  if (!Array.isArray(statuses)) return;
+  for (const status of statuses as WhatsAppStatus[]) {
+    const context = {
+      fromPhoneNumberId: phoneNumberId,
+      recipient: status.recipient_id,
+      messageId: status.id,
+      status: status.status,
+    };
+    if (status.status === "failed") {
+      console.error("[whatsapp status] delivery FAILED", { ...context, errors: status.errors });
+    } else {
+      console.log("[whatsapp status]", context);
+    }
+  }
 }

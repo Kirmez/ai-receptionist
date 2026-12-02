@@ -98,7 +98,7 @@ vi.mock("@/lib/getBusinessId", () => ({
   resolveBusinessIdByInstagramAccountId: resolveBusinessIdByInstagramAccountIdMock,
 }));
 
-const { handleInboundMessage, POST, GET } = await import(
+const { handleInboundMessage, handlePayload, POST, GET } = await import(
   "@/app/api/webhooks/meta/route"
 );
 
@@ -208,8 +208,12 @@ describe("handleInboundMessage — channel-based reply dispatch", () => {
     });
 
     expect(sendWhatsAppTextMock).toHaveBeenCalledWith(
-      "34612345678",
-      "AI reply text",
+      expect.objectContaining({
+        businessId: BUSINESS_ID,
+        to: "34612345678",
+        body: "AI reply text",
+        purpose: "ai_reply",
+      }),
     );
     expect(sendInstagramTextMock).not.toHaveBeenCalled();
   });
@@ -660,7 +664,9 @@ describe("POST /api/webhooks/meta — signature verification", () => {
   it("accepts a WhatsApp payload signed with META_APP_SECRET and processes it", async () => {
     const res = await POST(signedPostRequest(whatsappPayload(), WHATSAPP_SECRET));
     expect(res.status).toBe(200);
-    expect(sendWhatsAppTextMock).toHaveBeenCalledWith("34612345678", "AI reply text");
+    expect(sendWhatsAppTextMock).toHaveBeenCalledWith(
+      expect.objectContaining({ businessId: "biz-1", to: "34612345678", body: "AI reply text", purpose: "ai_reply" }),
+    );
   });
 
   it("accepts an Instagram payload signed with INSTAGRAM_APP_SECRET and processes it", async () => {
@@ -695,5 +701,80 @@ describe("POST /api/webhooks/meta — signature verification", () => {
     expect(res.status).toBe(200);
     expect(sendInstagramTextMock).not.toHaveBeenCalled();
     expect(generateAiReplyMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("handlePayload — WhatsApp multi-tenant routing", () => {
+  const NUMBERS: Record<string, string> = {
+    "1397784373427394": "limpiolab",
+    "1202681886264712": "clinic",
+  };
+  const waChange = (phoneNumberId: string, from: string, id: string) => ({
+    value: {
+      metadata: { phone_number_id: phoneNumberId },
+      contacts: [{ wa_id: from, profile: { name: "Test" } }],
+      messages: [{ id, from, type: "text", text: { body: "Hola" } }],
+    },
+  });
+
+  it("each business answers its own number, and the reply must come from that number", async () => {
+    resolveBusinessIdByPhoneNumberIdMock.mockImplementation(async (id: string) => NUMBERS[id] ?? null);
+
+    await handlePayload({
+      entry: [
+        { changes: [waChange("1397784373427394", "34600000001", "wamid.L"), waChange("1202681886264712", "34600000001", "wamid.C")] },
+      ],
+    });
+
+    const sends = sendWhatsAppTextMock.mock.calls.map(([args]) => ({
+      businessId: args.businessId,
+      expectedFromPhoneNumberId: args.expectedFromPhoneNumberId,
+    }));
+    expect(sends).toEqual([
+      { businessId: "limpiolab", expectedFromPhoneNumberId: "1397784373427394" },
+      { businessId: "clinic", expectedFromPhoneNumberId: "1202681886264712" },
+    ]);
+  });
+
+  it("a message to a number no business owns is dropped (no fallback business)", async () => {
+    resolveBusinessIdByPhoneNumberIdMock.mockResolvedValue(null);
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await handlePayload({ entry: [{ changes: [waChange("9999999999", "34600000001", "wamid.X")] }] });
+
+    expect(generateAiReplyMock).not.toHaveBeenCalled();
+    expect(sendWhatsAppTextMock).not.toHaveBeenCalled();
+    expect(mockState.current.writes("conversation_messages")).toHaveLength(0);
+    expect(errorLog).toHaveBeenCalledWith(expect.stringContaining("no business has this phone number id"), expect.anything());
+    errorLog.mockRestore();
+  });
+
+  it("logs a failed delivery report with Meta's full error", async () => {
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+    const errors = [{ code: 131047, title: "Re-engagement message", message: "More than 24 hours have passed" }];
+
+    await handlePayload({
+      entry: [
+        {
+          changes: [
+            {
+              value: {
+                metadata: { phone_number_id: "1202681886264712" },
+                statuses: [{ id: "wamid.out", status: "failed", recipient_id: "34600000001", errors }],
+              },
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(errorLog).toHaveBeenCalledWith("[whatsapp status] delivery FAILED", {
+      fromPhoneNumberId: "1202681886264712",
+      recipient: "34600000001",
+      messageId: "wamid.out",
+      status: "failed",
+      errors,
+    });
+    errorLog.mockRestore();
   });
 });
