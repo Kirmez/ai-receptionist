@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { logAdminAction } from "@/lib/auditLog";
+import { safeError } from "@/lib/logSafe";
 
 export async function POST() {
   const business = await getCurrentBusiness();
@@ -29,7 +30,7 @@ export async function POST() {
     .eq("id", business.businessId);
 
   if (error) {
-    console.error("Instagram disconnect error:", error);
+    console.error("Instagram disconnect error:", safeError(error));
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 import { ATTACHMENTS_BUCKET } from "@/lib/inboundMedia";
+import { safeError } from "@/lib/logSafe";
 
 export const runtime = "nodejs";
 
@@ -54,7 +55,7 @@ export async function GET(_req: NextRequest, context: RouteContext) {
     .createSignedUrl(message.attachment_path, SIGNED_URL_TTL_SECONDS);
 
   if (error || !signed?.signedUrl) {
-    console.error("[attachments] signed URL error:", error);
+    console.error("[attachments] signed URL error:", safeError(error));
     return NextResponse.json({ error: "Could not load file" }, { status: 500 });
   }
 

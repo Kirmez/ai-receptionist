@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { safeError } from "@/lib/logSafe";
 
 const PatchSchema = z.object({
   notes: z.string().max(2000).optional(),
@@ -60,7 +61,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
     .single();
 
   if (error) {
-    console.error("Onboarding update error:", error);
+    console.error("Onboarding update error:", safeError(error));
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 

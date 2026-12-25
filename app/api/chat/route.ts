@@ -30,6 +30,7 @@ import {
   clearPendingBooking,
 } from "@/lib/pendingBooking";
 import { z } from "zod";
+import { safeError } from "@/lib/logSafe";
 
 export const runtime = "nodejs";
 
@@ -178,7 +179,7 @@ export async function POST(req: NextRequest) {
           .eq("id", conversationId)
           .eq("business_id", businessId);
         if (contactError) {
-          console.error("[chat] contact update error:", contactError);
+          console.error("[chat] contact update error:", safeError(contactError));
         }
       }
     }
@@ -673,7 +674,7 @@ export async function POST(req: NextRequest) {
     );
     return NextResponse.json({ reply });
   } catch (error) {
-    console.error("Chat API error:", error);
+    console.error("Chat API error:", safeError(error));
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Chat error" },
       { status: 500 },

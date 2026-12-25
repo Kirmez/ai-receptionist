@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { toZonedTime, fromZonedTime } from "date-fns-tz";
+import { safeError } from "@/lib/logSafe";
 
 type AvailabilityInput = {
   businessId: string;
@@ -109,7 +110,7 @@ export async function checkAppointmentAvailability({
     .maybeSingle();
 
   if (closedDateError) {
-    console.error("Closed date lookup error:", closedDateError);
+    console.error("Closed date lookup error:", safeError(closedDateError));
 
     return {
       available: false,
@@ -181,6 +182,8 @@ export async function checkAppointmentAvailability({
 
   const endDate = new Date(startDate.getTime() + durationMinutes * 60 * 1000);
 
+  // TODO: this loads all pending/confirmed appointments the business has ever
+  // had. Limit it to a date range around the requested day.
   const { data: appointments, error } = await supabaseAdmin
     .from("appointments")
     .select("id, starts_at, duration_minutes, status")
@@ -189,7 +192,7 @@ export async function checkAppointmentAvailability({
     .in("status", ["pending", "confirmed"]);
 
   if (error) {
-    console.error("Availability helper error:", error);
+    console.error("Availability helper error:", safeError(error));
 
     return {
       available: false,

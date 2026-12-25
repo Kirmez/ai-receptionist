@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { z } from "zod";
+import { safeError } from "@/lib/logSafe";
 
 const ResetPasswordSchema = z.object({
   password: z.string().min(8).max(200),
@@ -69,7 +70,7 @@ export async function POST(req: NextRequest) {
   });
 
   if (updateError) {
-    console.error("[reset-password] updateUser error:", updateError);
+    console.error("[reset-password] updateUser error:", safeError(updateError));
     return NextResponse.json(
       { error: "Could not update password. Please request a new reset link." },
       { status: 400 },

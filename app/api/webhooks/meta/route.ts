@@ -21,6 +21,7 @@ import {
   PHOTO_MESSAGE_PLACEHOLDER,
   type InboundImageSource,
 } from "@/lib/inboundMedia";
+import { withMessageMemoryLog } from "@/lib/memoryLog";
 import { isBookingEnabled } from "@/lib/bookingEnabled";
 import {
   createAppointment,
@@ -51,6 +52,7 @@ import {
   setPendingBooking,
   clearPendingBooking,
 } from "@/lib/pendingBooking";
+import { hashId, maskId, redactText, safeError, safeMetaError } from "@/lib/logSafe";
 
 export const runtime = "nodejs";
 
@@ -74,21 +76,6 @@ export async function GET(req: NextRequest) {
   const verifyTokenReceived = params.get("hub.verify_token");
   const challengeParam = params.get("hub.challenge");
 
-  // TEMPORARY diagnostic logging — remove once the "Forbidden" handshake
-  // issue is resolved. Prints the exact literal values Meta sent alongside
-  // the exact literal value of META_WEBHOOK_VERIFY_TOKEN in this
-  // environment, so a mismatch (different value, trailing whitespace, wrong
-  // env var name in Render, etc.) is visible directly rather than guessed
-  // at. Not a secret — Meta itself transmits this value in cleartext as a
-  // URL query param, so logging it server-side adds no new exposure.
-  console.log("[meta webhook] GET verification handshake:", {
-    "hub.mode": mode,
-    "hub.verify_token received": JSON.stringify(verifyTokenReceived),
-    "META_WEBHOOK_VERIFY_TOKEN configured": JSON.stringify(
-      process.env.META_WEBHOOK_VERIFY_TOKEN,
-    ),
-  });
-
   const challenge = verifyMetaWebhookChallenge(
     mode,
     verifyTokenReceived,
@@ -96,13 +83,11 @@ export async function GET(req: NextRequest) {
   );
 
   if (challenge === null) {
-    console.error(
-      "[meta webhook] GET verification failed — returning Forbidden",
-    );
+    console.error("[meta webhook] verify failed");
     return new NextResponse("Forbidden", { status: 403 });
   }
 
-  console.log("[meta webhook] GET verification succeeded");
+  console.log("[meta webhook] verify ok");
   return new NextResponse(challenge, {
     status: 200,
     headers: { "Content-Type": "text/plain" },
@@ -147,7 +132,6 @@ export async function POST(req: NextRequest) {
       "[meta webhook] signature verification failed against both META_APP_SECRET and INSTAGRAM_APP_SECRET — rejecting with 403",
       {
         hasSignatureHeader: Boolean(signature),
-        signatureHeaderPrefix: signature?.slice(0, 15) ?? null,
       },
     );
     return new NextResponse("Forbidden", { status: 403 });
@@ -166,7 +150,7 @@ export async function POST(req: NextRequest) {
   try {
     await handlePayload(payload);
   } catch (error) {
-    console.error("[meta webhook] processing error:", error);
+    console.error("[meta webhook] processing error:", safeError(error));
   }
 
   return NextResponse.json({ received: true });
@@ -223,6 +207,7 @@ export async function handlePayload(payload: any) {
         !senderId ||
         !messageId
       ) {
+        await logUnsupportedInstagramMessage(event);
         continue;
       }
 
@@ -230,10 +215,10 @@ export async function handlePayload(payload: any) {
       // instead of inferred — if recipientId and entryId ever differ, that
       // confirms entry.id can't be trusted for this integration.
       console.log("[instagram webhook] received message", {
-        senderId,
+        sender: maskId(senderId),
         recipientId,
         entryId,
-        messageId,
+        messageHash: hashId(messageId),
       });
 
       const businessId =
@@ -249,19 +234,24 @@ export async function handlePayload(payload: any) {
 
       console.log("[instagram webhook] resolved business:", businessId);
 
-      await handleInboundMessage({
-        businessId,
-        channel: "instagram",
-        externalVisitorId: senderId,
-        text: messageText || "",
-        externalMessageId: messageId,
-        image: imageAttachment
-          ? {
-              source: { channel: "instagram", url: imageAttachment.payload!.url! },
-              caption: messageText || null,
-            }
-          : undefined,
-      });
+      await withMessageMemoryLog(
+        { channel: "instagram", type: imageAttachment ? "image" : "text", businessId },
+        (media) =>
+          handleInboundMessage({
+            businessId,
+            channel: "instagram",
+            externalVisitorId: senderId,
+            text: messageText || "",
+            externalMessageId: messageId,
+            image: imageAttachment
+              ? {
+                  source: { channel: "instagram", url: imageAttachment.payload!.url! },
+                  caption: messageText || null,
+                }
+              : undefined,
+            media,
+          }),
+      );
     }
 
     for (const change of entry?.changes || []) {
@@ -282,7 +272,7 @@ export async function handlePayload(payload: any) {
       if (!businessId) {
         console.error(
           "[whatsapp webhook] no business has this phone number id (businesses.whatsapp_phone_number_id) — dropping message rather than guessing",
-          { phoneNumberId, messageIds: (value.messages as WhatsAppMessage[]).map((m) => m.id) },
+          { phoneNumberId, messageHashes: (value.messages as WhatsAppMessage[]).map((m) => hashId(m.id)) },
         );
         continue;
       }
@@ -303,51 +293,81 @@ export async function handlePayload(payload: any) {
 
         console.log("[whatsapp webhook] received message", {
           phoneNumberId,
-          from: message.from,
-          messageId: message.id,
+          from: maskId(message.from),
+          messageHash: hashId(message.id),
           type: message.type,
         });
         console.log("[whatsapp webhook] resolved business:", businessId);
 
-        if (message.type === "text" && message.text?.body) {
-          await handleInboundMessage({
-            businessId,
-            channel: "whatsapp",
-            externalVisitorId: message.from,
-            profileName,
-            whatsappPhoneNumberId: phoneNumberId,
-            text: message.text.body,
-            externalMessageId: message.id,
-          });
-        } else if (message.type === "image" && message.image?.id) {
-          // Previously skipped like every other non-text type (no reply,
-          // nothing saved).
-          await handleInboundMessage({
-            businessId,
-            channel: "whatsapp",
-            externalVisitorId: message.from,
-            profileName,
-            whatsappPhoneNumberId: phoneNumberId,
-            text: message.image.caption || "",
-            externalMessageId: message.id,
-            image: {
-              source: {
+        await withMessageMemoryLog(
+          { channel: "whatsapp", type: message.type, businessId },
+          async (media) => {
+            if (message.type === "text" && message.text?.body) {
+              await handleInboundMessage({
+                businessId,
                 channel: "whatsapp",
-                mediaId: message.image.id,
-                mimeType: message.image.mime_type,
-              },
-              caption: message.image.caption || null,
-            },
-          });
-        } else {
-          console.log("[whatsapp webhook] skipped: unsupported message type", {
-            messageId: message.id,
-            type: message.type,
-          });
-        }
+                externalVisitorId: message.from,
+                profileName,
+                whatsappPhoneNumberId: phoneNumberId,
+                text: message.text.body,
+                externalMessageId: message.id,
+              });
+            } else if (message.type === "image" && message.image?.id) {
+              // Previously skipped like every other non-text type (no reply,
+              // nothing saved).
+              await handleInboundMessage({
+                businessId,
+                channel: "whatsapp",
+                externalVisitorId: message.from,
+                profileName,
+                whatsappPhoneNumberId: phoneNumberId,
+                text: message.image.caption || "",
+                externalMessageId: message.id,
+                image: {
+                  source: {
+                    channel: "whatsapp",
+                    mediaId: message.image.id,
+                    mimeType: message.image.mime_type,
+                  },
+                  caption: message.image.caption || null,
+                },
+                media,
+              });
+            } else {
+              console.log("[whatsapp webhook] skipped: unsupported message type", {
+                messageHash: hashId(message.id),
+                type: message.type,
+              });
+            }
+          },
+        );
       }
     }
   }
+}
+
+/** Instagram's attachment types, in the same words WhatsApp uses. */
+const INSTAGRAM_TYPE_NAMES: Record<string, string> = { file: "document" };
+
+/**
+ * Diagnostics only: voice notes, files, stickers etc. are ignored on
+ * Instagram, but still get their memory line. Skips echoes and non-message
+ * events (read receipts, reactions), and never throws.
+ */
+async function logUnsupportedInstagramMessage(event: any): Promise<void> {
+  const message = event?.message;
+  if (!message?.mid || message.is_echo) return;
+
+  const attachment = message.attachments?.[0];
+  const type =
+    attachment?.payload?.sticker_id !== undefined
+      ? "sticker"
+      : (INSTAGRAM_TYPE_NAMES[attachment?.type] ?? attachment?.type ?? "unknown");
+  const businessId = await resolveBusinessIdByInstagramAccountId(
+    event?.recipient?.id,
+  ).catch(() => null);
+
+  await withMessageMemoryLog({ channel: "instagram", type, businessId }, async () => {});
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
@@ -360,6 +380,7 @@ export async function handleInboundMessage({
   image,
   profileName,
   whatsappPhoneNumberId,
+  media,
 }: {
   businessId: string;
   channel: InboundChannel;
@@ -370,6 +391,8 @@ export async function handleInboundMessage({
   /** Set when the customer sent a photo. The image is stored for the
    * dashboard but never sent to the AI model. */
   image?: InboundImage;
+  /** Diagnostics: gets the photo's size once it's downloaded. */
+  media?: { bytes?: number };
   /** WhatsApp only: the sender's profile name (contacts[].profile.name). */
   profileName?: string | null;
   /** WhatsApp only: the business number the customer wrote to
@@ -397,7 +420,7 @@ export async function handleInboundMessage({
     .maybeSingle();
 
   if (alreadyProcessed) {
-    console.log(`${logTag} duplicate delivery, skipping:`, externalMessageId);
+    console.log(`${logTag} duplicate delivery, skipping:`, hashId(externalMessageId));
     return;
   }
 
@@ -463,7 +486,7 @@ export async function handleInboundMessage({
     .maybeSingle();
 
   if (leadError) {
-    console.error(`${logTag} lead upsert error:`, leadError);
+    console.error(`${logTag} lead upsert error:`, safeError(leadError));
   }
 
   // 4) Create the conversation, or bring its contact details up to date.
@@ -495,7 +518,7 @@ export async function handleInboundMessage({
       .single();
 
     if (error || !created) {
-      console.error(`${logTag} conversation create error:`, error);
+      console.error(`${logTag} conversation create error:`, safeError(error));
       return;
     }
     conversationIdOrNull = created.id as string;
@@ -518,7 +541,7 @@ export async function handleInboundMessage({
         .eq("id", conversationIdOrNull)
         .eq("business_id", businessId);
       if (contactError) {
-        console.error(`${logTag} contact update error:`, contactError);
+        console.error(`${logTag} contact update error:`, safeError(contactError));
       }
     }
   }
@@ -544,6 +567,7 @@ export async function handleInboundMessage({
         source: image.source,
       })
     : null;
+  if (media && storedImage) media.bytes = storedImage.sizeBytes;
 
   // 3b) Persist the inbound user message. wa_message_id doubles as the
   // idempotency key here — if a concurrent redelivery slipped past the
@@ -568,10 +592,10 @@ export async function handleInboundMessage({
     if (insertError.code === "23505") {
       console.log(
         `${logTag} duplicate delivery caught at insert, skipping:`,
-        externalMessageId,
+        hashId(externalMessageId),
       );
     } else {
-      console.error(`${logTag} inbound message insert error:`, insertError);
+      console.error(`${logTag} inbound message insert error:`, safeError(insertError));
     }
     return;
   }
@@ -649,6 +673,10 @@ export async function handleInboundMessage({
 }
 
 /**
+ * TODO: this loads the whole conversation with no limit. Load only the most
+ * recent messages (as /api/chat does with MAX_HISTORY_MESSAGES) before long
+ * conversations start to cost memory and OpenAI tokens.
+ *
  * Conversation history as the AI sees it. Photo messages become a text
  * placeholder ("the customer sent a photo, you cannot see it") plus any
  * caption — the image itself never reaches the model.
@@ -702,7 +730,7 @@ async function persistAndSendReply({
     console.log("[whatsapp webhook] attempting reply", {
       businessId,
       conversationId,
-      recipient: externalVisitorId,
+      recipient: maskId(externalVisitorId),
       fromPhoneNumberId: whatsappPhoneNumberId,
     });
     const result = await sendWhatsAppText({
@@ -713,18 +741,18 @@ async function persistAndSendReply({
       expectedFromPhoneNumberId: whatsappPhoneNumberId,
     });
     if (result.ok) {
-      console.log("[whatsapp webhook] reply sent", { conversationId, messageId: result.id });
+      console.log("[whatsapp webhook] reply sent", { conversationId, messageHash: hashId(result.id) });
     } else {
       console.error("[whatsapp webhook] reply NOT sent", {
         conversationId,
         skipped: Boolean(result.skipped),
-        error: result.error,
+        error: redactText(result.error ?? ""),
       });
     }
   } else {
     const result = await sendInstagramText(businessId, externalVisitorId, reply);
     if (!result.ok && !result.skipped) {
-      console.error("[instagram send] error:", result.error);
+      console.error("[instagram send] error:", redactText(result.error ?? ""));
     }
   }
 }
@@ -790,7 +818,7 @@ async function handOffPhotoToHuman({
     .select("id");
 
   if (flipError) {
-    console.error("[photo handoff] takeover update error:", flipError);
+    console.error("[photo handoff] takeover update error:", safeError(flipError));
     return;
   }
 
@@ -1129,12 +1157,15 @@ function logWhatsAppStatuses(phoneNumberId: string | undefined, statuses: unknow
   for (const status of statuses as WhatsAppStatus[]) {
     const context = {
       fromPhoneNumberId: phoneNumberId,
-      recipient: status.recipient_id,
-      messageId: status.id,
+      recipient: maskId(status.recipient_id),
+      messageHash: hashId(status.id),
       status: status.status,
     };
     if (status.status === "failed") {
-      console.error("[whatsapp status] delivery FAILED", { ...context, errors: status.errors });
+      console.error("[whatsapp status] delivery FAILED", {
+        ...context,
+        errors: (status.errors ?? []).map(safeMetaError),
+      });
     } else {
       console.log("[whatsapp status]", context);
     }

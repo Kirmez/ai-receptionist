@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { safeError } from "@/lib/logSafe";
 
 const CreateBusinessSchema = z.object({
   name: z.string().trim().min(1),
@@ -121,7 +122,7 @@ export async function POST(req: NextRequest) {
     .single();
 
   if (createError || !created) {
-    console.error("Business create error:", createError);
+    console.error("Business create error:", safeError(createError));
     return NextResponse.json(
       { error: createError?.message || "Could not create business" },
       { status: 500 },
@@ -145,7 +146,7 @@ export async function POST(req: NextRequest) {
     .insert(workingHoursRows);
 
   if (hoursError) {
-    console.error("Working hours create error:", hoursError);
+    console.error("Working hours create error:", safeError(hoursError));
     return NextResponse.json(
       {
         error: `Business created, but working hours setup failed: ${hoursError.message}`,
@@ -191,7 +192,7 @@ async function linkOwnerByEmail(
       perPage,
     });
     if (error) {
-      console.error("listUsers error while linking owner:", error);
+      console.error("listUsers error while linking owner:", safeError(error));
       return `error: could not look up existing users (${error.message})`;
     }
 
@@ -217,7 +218,7 @@ async function linkOwnerByEmail(
       await supabaseAdmin.auth.admin.inviteUserByEmail(email);
 
     if (inviteError || !invited?.user) {
-      console.error("inviteUserByEmail error:", inviteError);
+      console.error("inviteUserByEmail error:", safeError(inviteError));
       return `error: could not invite ${email} (${inviteError?.message || "unknown error"})`;
     }
 
@@ -234,7 +235,7 @@ async function linkOwnerByEmail(
     });
 
   if (memberError) {
-    console.error("business_members insert error:", memberError);
+    console.error("business_members insert error:", safeError(memberError));
     return `error: account ${outcome === "invited" ? "invited" : "found"} but could not be linked (${memberError.message})`;
   }
 

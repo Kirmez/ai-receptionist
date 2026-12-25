@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
+import { safeError } from "@/lib/logSafe";
 
 const CreateVariantSchema = z.object({
   name: z.string().min(1),
@@ -60,7 +61,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       .single();
 
     if (error) {
-      console.error("Create service variant error:", error);
+      console.error("Create service variant error:", safeError(error));
 
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
@@ -70,7 +71,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       variant: data,
     });
   } catch (error) {
-    console.error("Service variant API error:", error);
+    console.error("Service variant API error:", safeError(error));
 
     return NextResponse.json(
       {

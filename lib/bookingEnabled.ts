@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { safeError } from "@/lib/logSafe";
 
 /**
  * Whether this business takes appointment bookings through the AI
@@ -14,7 +15,7 @@ export async function isBookingEnabled(businessId: string): Promise<boolean> {
     .maybeSingle();
 
   if (error) {
-    console.error("[bookingEnabled] lookup error:", error);
+    console.error("[bookingEnabled] lookup error:", safeError(error));
   }
 
   return data?.booking_enabled !== false;

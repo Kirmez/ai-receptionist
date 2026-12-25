@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
+import { safeError } from "@/lib/logSafe";
 
 const WorkingHourSchema = z.object({
   weekday: z.number().int().min(0).max(6),
@@ -61,7 +62,7 @@ export async function PUT(req: NextRequest, context: RouteContext) {
       .select("*");
 
     if (error) {
-      console.error("Working hours update error:", error);
+      console.error("Working hours update error:", safeError(error));
 
       return NextResponse.json(
         { error: error.message },
@@ -74,7 +75,7 @@ export async function PUT(req: NextRequest, context: RouteContext) {
       working_hours: data,
     });
   } catch (error) {
-    console.error("Working hours API error:", error);
+    console.error("Working hours API error:", safeError(error));
 
     return NextResponse.json(
       {

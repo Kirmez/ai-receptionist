@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { extractLeadFromText } from "@/lib/extractLead";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rateLimit";
+import { safeError } from "@/lib/logSafe";
 
 const MAX_TEXT_LENGTH = 4000;
 
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest) {
       isLead: Boolean(lead.phone),
     });
   } catch (error) {
-    console.error("Extract lead error:", error);
+    console.error("Extract lead error:", safeError(error));
 
     return NextResponse.json(
       { error: "Could not extract lead" },

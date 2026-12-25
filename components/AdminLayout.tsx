@@ -7,6 +7,7 @@ import { LocaleProvider } from "@/lib/i18n/LocaleContext";
 import { getDictionary, type Locale } from "@/lib/i18n/dictionaries";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { safeError } from "@/lib/logSafe";
 
 type ActivePage = "leads" | "appointments" | "conversations" | "settings";
 
@@ -33,7 +34,7 @@ async function loadNeedsHumanCount(): Promise<number> {
 
     return count ?? 0;
   } catch (error) {
-    console.error("[AdminLayout] needs-human count error:", error);
+    console.error("[AdminLayout] needs-human count error:", safeError(error));
     return 0;
   }
 }

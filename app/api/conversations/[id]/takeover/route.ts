@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 import { clearNeedsHuman, flagNeedsHuman } from "@/lib/needsHuman";
+import { safeError } from "@/lib/logSafe";
 
 type RouteContext = {
   params: Promise<{
@@ -67,7 +68,7 @@ async function setAiEnabled(context: RouteContext, aiEnabled: boolean) {
       conversation: data,
     });
   } catch (error) {
-    console.error("Conversation takeover error:", error);
+    console.error("Conversation takeover error:", safeError(error));
 
     return NextResponse.json(
       { error: "Could not update conversation takeover state" },

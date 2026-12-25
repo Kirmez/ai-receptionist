@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
+import { safeError } from "@/lib/logSafe";
 
 const UpdateVariantSchema = z.object({
   name: z.string().min(1),
@@ -78,7 +79,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       .single();
 
     if (error) {
-      console.error("Update service variant error:", error);
+      console.error("Update service variant error:", safeError(error));
 
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
@@ -88,7 +89,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       variant: data,
     });
   } catch (error) {
-    console.error("Update service variant API error:", error);
+    console.error("Update service variant API error:", safeError(error));
 
     return NextResponse.json(
       {
@@ -122,7 +123,7 @@ export async function DELETE(_: Request, context: RouteContext) {
       .eq("id", id);
 
     if (error) {
-      console.error("Delete service variant error:", error);
+      console.error("Delete service variant error:", safeError(error));
 
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
@@ -131,7 +132,7 @@ export async function DELETE(_: Request, context: RouteContext) {
       success: true,
     });
   } catch (error) {
-    console.error("Delete service variant API error:", error);
+    console.error("Delete service variant API error:", safeError(error));
 
     return NextResponse.json(
       {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
+import { safeError } from "@/lib/logSafe";
 
 const UpdateFaqSchema = z.object({
   question: z.string().min(1),
@@ -46,7 +47,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       .single();
 
     if (error) {
-      console.error("Update FAQ error:", error);
+      console.error("Update FAQ error:", safeError(error));
 
       return NextResponse.json(
         { error: error.message },
@@ -59,7 +60,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       faq: data,
     });
   } catch (error) {
-    console.error("Update FAQ API error:", error);
+    console.error("Update FAQ API error:", safeError(error));
 
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Update FAQ error" },
@@ -85,7 +86,7 @@ export async function DELETE(_: Request, context: RouteContext) {
       .eq("business_id", business.businessId);
 
     if (error) {
-      console.error("Delete FAQ error:", error);
+      console.error("Delete FAQ error:", safeError(error));
 
       return NextResponse.json(
         { error: error.message },
@@ -97,7 +98,7 @@ export async function DELETE(_: Request, context: RouteContext) {
       success: true,
     });
   } catch (error) {
-    console.error("Delete FAQ API error:", error);
+    console.error("Delete FAQ API error:", safeError(error));
 
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Delete FAQ error" },

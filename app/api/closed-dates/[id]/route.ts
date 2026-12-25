@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
+import { safeError } from "@/lib/logSafe";
 
 type RouteContext = {
   params: Promise<{
@@ -25,14 +26,14 @@ export async function DELETE(_: Request, context: RouteContext) {
       .eq("business_id", business.businessId);
 
     if (error) {
-      console.error("Delete closed date error:", error);
+      console.error("Delete closed date error:", safeError(error));
 
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("Delete closed date API error:", error);
+    console.error("Delete closed date API error:", safeError(error));
 
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Delete closed date error" },

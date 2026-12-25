@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { decryptSecret } from "@/lib/crypto";
+import { redactText, safeError } from "@/lib/logSafe";
 
 const GRAPH_VERSION = "v21.0";
 
@@ -48,7 +49,7 @@ export async function fetchInstagramProfile(
     } catch (decryptError) {
       console.error(
         "[instagram profile] failed to decrypt access token:",
-        decryptError,
+        safeError(decryptError),
       );
       return null;
     }
@@ -75,7 +76,7 @@ export async function fetchInstagramProfile(
       if (!res.ok) {
         console.warn(
           "[instagram profile] lookup failed:",
-          data?.error?.message || `status ${res.status}`,
+          redactText(data?.error?.message || `status ${res.status}`),
         );
       }
       return null;
@@ -89,7 +90,7 @@ export async function fetchInstagramProfile(
     const isAbort = error instanceof Error && error.name === "AbortError";
     console.warn(
       "[instagram profile] lookup error:",
-      isAbort ? "timed out after 8s" : error instanceof Error ? error.message : error,
+      isAbort ? "timed out after 8s" : safeError(error),
     );
     return null;
   }

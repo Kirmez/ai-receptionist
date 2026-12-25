@@ -3,6 +3,7 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 import { logAdminAction } from "@/lib/auditLog";
+import { safeError } from "@/lib/logSafe";
 
 const StatusSchema = z.object({
   status: z.enum(["pending", "confirmed", "cancelled", "completed"]),
@@ -50,7 +51,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
       .eq("business_id", business.businessId);
 
     if (error) {
-      console.error("Update appointment status error:", error);
+      console.error("Update appointment status error:", safeError(error));
 
       return NextResponse.json(
         { error: "Could not update appointment status" },
@@ -70,7 +71,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
       success: true,
     });
   } catch (error) {
-    console.error("Appointment status API error:", error);
+    console.error("Appointment status API error:", safeError(error));
 
     return NextResponse.json(
       { error: "Appointment status error" },

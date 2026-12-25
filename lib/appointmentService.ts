@@ -5,6 +5,7 @@ import {
   type AvailabilityResult,
 } from "@/lib/checkAppointmentAvailability";
 import { fromZonedTime } from "date-fns-tz";
+import { safeError } from "@/lib/logSafe";
 
 /**
  * Booking + availability logic shared by the website chat, the WhatsApp
@@ -118,7 +119,7 @@ export async function checkClosedDate(
     .maybeSingle();
 
   if (error) {
-    console.error("[appointmentService] closed date lookup error:", error);
+    console.error("[appointmentService] closed date lookup error:", safeError(error));
     return { closed: false, reason: null };
   }
 
@@ -357,7 +358,7 @@ export async function createAppointment(
         reason: "duplicate",
       };
     }
-    console.error("[appointmentService] create error:", error);
+    console.error("[appointmentService] create error:", safeError(error));
     return { ok: false, status: 500, error: "Could not create appointment" };
   }
 

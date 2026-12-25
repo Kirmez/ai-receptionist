@@ -1,4 +1,10 @@
-import { google } from "googleapis";
+// Only the Calendar API. Importing the "googleapis" root loads all of its
+// 300+ APIs, and the server preloads every route at startup, so that memory
+// would be held permanently.
+import {
+  auth as googleAuth,
+  calendar as createCalendar,
+} from "googleapis/build/src/apis/calendar";
 
 const clientEmail = process.env.GOOGLE_CLIENT_EMAIL;
 const privateKey = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, "\n");
@@ -11,13 +17,13 @@ if (!privateKey) {
   throw new Error("Missing GOOGLE_PRIVATE_KEY");
 }
 
-const auth = new google.auth.JWT({
+const auth = new googleAuth.JWT({
   email: clientEmail,
   key: privateKey,
   scopes: ["https://www.googleapis.com/auth/calendar"],
 });
 
-export const calendar = google.calendar({
+export const calendar = createCalendar({
   version: "v3",
   auth,
 });

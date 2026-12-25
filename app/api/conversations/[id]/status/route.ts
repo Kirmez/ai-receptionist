@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
+import { safeError } from "@/lib/logSafe";
 
 const StatusSchema = z.object({
   status: z.enum(["open", "handled", "closed"]),
@@ -53,7 +54,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       conversation: data,
     });
   } catch (error) {
-    console.error("Conversation status error:", error);
+    console.error("Conversation status error:", safeError(error));
 
     return NextResponse.json(
       { error: "Could not update conversation status" },

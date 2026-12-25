@@ -102,6 +102,9 @@ export default async function AdminConversationsPage({
   >();
 
   if (conversationIds.length > 0) {
+    // TODO: this loads every message of every listed conversation just to
+    // show the last one. Fetch only the latest message per conversation (e.g.
+    // a database view or function), and paginate the conversations.
     const { data: recentMessages } = await supabaseAdmin
       .from("conversation_messages")
       .select("conversation_id, content, created_at")

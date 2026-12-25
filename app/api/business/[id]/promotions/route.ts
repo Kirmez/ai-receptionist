@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
+import { safeError } from "@/lib/logSafe";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -46,13 +47,13 @@ export async function GET(_req: NextRequest, context: RouteContext) {
       .order("starts_at", { ascending: false });
 
     if (error) {
-      console.error("List promotions error:", error);
+      console.error("List promotions error:", safeError(error));
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
     return NextResponse.json({ success: true, promotions: data });
   } catch (error) {
-    console.error("Promotions API error:", error);
+    console.error("Promotions API error:", safeError(error));
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Promotions error" },
       { status: 500 },
@@ -115,13 +116,13 @@ export async function POST(req: NextRequest, context: RouteContext) {
       .single();
 
     if (error) {
-      console.error("Create promotion error:", error);
+      console.error("Create promotion error:", safeError(error));
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
     return NextResponse.json({ success: true, promotion: data });
   } catch (error) {
-    console.error("Promotions API error:", error);
+    console.error("Promotions API error:", safeError(error));
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Promotions error" },
       { status: 500 },

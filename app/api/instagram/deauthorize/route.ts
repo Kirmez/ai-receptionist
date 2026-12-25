@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { parseSignedRequest } from "@/lib/verifyMetaSignature";
 import { extractSignedRequest } from "@/lib/extractSignedRequest";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { safeError } from "@/lib/logSafe";
 
 /**
  * Meta calls this when a user removes the app's access from their Instagram
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest) {
     if (error) {
       console.error(
         "[instagram deauthorize] failed to clear business row:",
-        error,
+        safeError(error),
       );
     }
   }

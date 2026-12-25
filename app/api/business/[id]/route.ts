@@ -3,6 +3,7 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 import { logAdminAction } from "@/lib/auditLog";
+import { safeError } from "@/lib/logSafe";
 
 // name is optional so a settings section that only edits its own fields
 // (e.g. photo hand-off) can PATCH without resending the business name; an
@@ -101,7 +102,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       .single();
 
     if (error) {
-      console.error("Business update error:", error);
+      console.error("Business update error:", safeError(error));
 
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
@@ -119,7 +120,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       business: data,
     });
   } catch (error) {
-    console.error("Business API error:", error);
+    console.error("Business API error:", safeError(error));
 
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Business error" },

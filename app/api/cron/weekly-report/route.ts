@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isAuthorizedCron } from "@/lib/cronAuth";
 import { sendWhatsAppText } from "@/lib/notifications";
 import { sendEmail } from "@/lib/email";
+import { safeError } from "@/lib/logSafe";
 
 export const runtime = "nodejs";
 
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest) {
     .eq("is_active", true);
 
   if (error) {
-    console.error("[cron/weekly-report]", error);
+    console.error("[cron/weekly-report]", safeError(error));
     return NextResponse.json({ error: "Query failed" }, { status: 500 });
   }
 

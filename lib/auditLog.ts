@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { safeError } from "@/lib/logSafe";
 
 /**
  * Records who did what, for sensitive admin actions (appointment status
@@ -33,6 +34,6 @@ export async function logAdminAction({
   });
 
   if (error) {
-    console.error("[audit log] failed to record action:", action, error);
+    console.error("[audit log] failed to record action:", action, safeError(error));
   }
 }

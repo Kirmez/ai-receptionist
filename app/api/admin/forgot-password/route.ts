@@ -3,6 +3,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { z } from "zod";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rateLimit";
 import { getSiteOrigin } from "@/lib/siteOrigin";
+import { safeError } from "@/lib/logSafe";
 
 const ForgotPasswordSchema = z.object({
   email: z.string().trim().min(1).max(320),
@@ -82,7 +83,7 @@ export async function POST(req: NextRequest) {
   // Log failures for diagnostics, but never let them change the response —
   // that would re-introduce the enumeration leak GENERIC_RESPONSE avoids.
   if (error) {
-    console.error("[forgot-password] resetPasswordForEmail error:", error);
+    console.error("[forgot-password] resetPasswordForEmail error:", safeError(error));
   }
 
   const res = NextResponse.json(GENERIC_RESPONSE);

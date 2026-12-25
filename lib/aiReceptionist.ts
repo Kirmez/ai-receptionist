@@ -11,6 +11,7 @@ import {
 import { stripPhotoPlaceholder } from "@/lib/inboundMedia";
 import type { AiSignal } from "@/lib/needsHuman";
 import type { ChatMessage } from "@/types/chat";
+import { safeError } from "@/lib/logSafe";
 
 /**
  * AI receptionist reply generation, shared by the website chat route and the
@@ -165,7 +166,7 @@ export async function getBusinessContext(
     .single();
 
   if (businessError || !business) {
-    console.error("[aiReceptionist] business load error:", businessError);
+    console.error("[aiReceptionist] business load error:", safeError(businessError));
     throw new Error("Could not load business");
   }
 
@@ -192,7 +193,7 @@ export async function getBusinessContext(
     .order("name", { ascending: true });
 
   if (servicesError) {
-    console.error("[aiReceptionist] services load error:", servicesError);
+    console.error("[aiReceptionist] services load error:", safeError(servicesError));
   }
 
   // Keep each service's variants in the order they were added (entry order
@@ -217,7 +218,7 @@ export async function getBusinessContext(
     .eq("is_active", true);
 
   if (promotionsError) {
-    console.error("[aiReceptionist] promotions load error:", promotionsError);
+    console.error("[aiReceptionist] promotions load error:", safeError(promotionsError));
   }
 
   // businesses.booking_enabled (migration 0024). Anything but an explicit
@@ -240,7 +241,7 @@ export async function getBusinessContext(
     .order("created_at", { ascending: true });
 
   if (faqsError) {
-    console.error("[aiReceptionist] FAQ load error:", faqsError);
+    console.error("[aiReceptionist] FAQ load error:", safeError(faqsError));
     throw new Error("Could not load FAQs");
   }
 
@@ -254,7 +255,7 @@ export async function getBusinessContext(
     .eq("business_id", businessId);
 
   if (workingHoursError) {
-    console.error("[aiReceptionist] working hours load error:", workingHoursError);
+    console.error("[aiReceptionist] working hours load error:", safeError(workingHoursError));
   }
 
   const openingHoursSummary = formatWorkingHoursSummary(workingHours || []);
@@ -760,7 +761,7 @@ removing anything:
 
     return response.output_text?.trim() || template;
   } catch (error) {
-    console.error("[aiReceptionist] photo hand-off reply failed:", error);
+    console.error("[aiReceptionist] photo hand-off reply failed:", safeError(error));
     return template;
   }
 }

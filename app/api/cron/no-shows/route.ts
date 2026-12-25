@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isAuthorizedCron } from "@/lib/cronAuth";
 import { sendWhatsAppText } from "@/lib/notifications";
+import { safeError } from "@/lib/logSafe";
 
 export const runtime = "nodejs";
 
@@ -27,7 +28,7 @@ export async function GET(req: NextRequest) {
     .lt("starts_at", cutoff.toISOString());
 
   if (error) {
-    console.error("[cron/no-shows]", error);
+    console.error("[cron/no-shows]", safeError(error));
     return NextResponse.json({ error: "Query failed" }, { status: 500 });
   }
 

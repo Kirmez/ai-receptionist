@@ -3,6 +3,7 @@ import { z } from "zod";
 import { resolveRequestedBusinessId } from "@/lib/getBusinessId";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rateLimit";
+import { safeError } from "@/lib/logSafe";
 
 export const runtime = "nodejs";
 
@@ -114,7 +115,7 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (error) {
-      console.error("Create conversation error:", error);
+      console.error("Create conversation error:", safeError(error));
 
       return NextResponse.json(
         { error: error.message },
@@ -127,7 +128,7 @@ export async function POST(req: NextRequest) {
       conversation,
     });
   } catch (error) {
-    console.error("Conversation API error:", error);
+    console.error("Conversation API error:", safeError(error));
 
     return NextResponse.json(
       {

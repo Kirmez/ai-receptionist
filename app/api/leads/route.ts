@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { normalizePhone } from "@/lib/normalizePhone";
 import { resolveRequestedBusinessId } from "@/lib/getBusinessId";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rateLimit";
+import { safeError } from "@/lib/logSafe";
 
 export const runtime = "nodejs";
 
@@ -63,7 +64,7 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (error) {
-      console.error("Supabase error:", error);
+      console.error("Supabase error:", safeError(error));
       return NextResponse.json(
         { error: "Could not save lead" },
         { status: 500 },
@@ -75,7 +76,7 @@ export async function POST(req: NextRequest) {
       lead,
     });
   } catch (error) {
-    console.error("Lead API error:", error);
+    console.error("Lead API error:", safeError(error));
     return NextResponse.json({ error: "Lead error" }, { status: 500 });
   }
 }

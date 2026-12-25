@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
+import { safeError } from "@/lib/logSafe";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -66,13 +67,13 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       .single();
 
     if (error) {
-      console.error("Update promotion error:", error);
+      console.error("Update promotion error:", safeError(error));
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
     return NextResponse.json({ success: true, promotion: data });
   } catch (error) {
-    console.error("Update promotion API error:", error);
+    console.error("Update promotion API error:", safeError(error));
     return NextResponse.json(
       {
         error: error instanceof Error ? error.message : "Update promotion error",
@@ -99,13 +100,13 @@ export async function DELETE(_: Request, context: RouteContext) {
       .eq("business_id", business.businessId);
 
     if (error) {
-      console.error("Delete promotion error:", error);
+      console.error("Delete promotion error:", safeError(error));
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("Delete promotion API error:", error);
+    console.error("Delete promotion API error:", safeError(error));
     return NextResponse.json(
       {
         error: error instanceof Error ? error.message : "Delete promotion error",

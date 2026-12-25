@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { notifyNeedsHuman } from "@/lib/notifyNeedsHuman";
+import { safeError } from "@/lib/logSafe";
 
 /**
  * One "needs human" label per conversation (migration 0026), for every
@@ -72,7 +73,7 @@ export async function flagNeedsHuman(params: {
     .select("id, channel, visitor_id");
 
   if (error) {
-    console.error("[needs human] flag error:", error);
+    console.error("[needs human] flag error:", safeError(error));
     return false;
   }
 
@@ -110,7 +111,7 @@ export async function clearNeedsHuman(params: {
     .eq("id", params.conversationId)
     .eq("business_id", params.businessId);
 
-  if (error) console.error("[needs human] clear error:", error);
+  if (error) console.error("[needs human] clear error:", safeError(error));
 }
 
 /**

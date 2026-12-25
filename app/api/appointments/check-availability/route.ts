@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { checkAppointmentAvailability } from "@/lib/checkAppointmentAvailability";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
+import { safeError } from "@/lib/logSafe";
 
 const AvailabilitySchema = z.object({
   appointment_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -53,7 +54,7 @@ export async function POST(req: NextRequest) {
         : result.error || "This time slot is not available",
     });
   } catch (error) {
-    console.error("Availability API error:", error);
+    console.error("Availability API error:", safeError(error));
 
     return NextResponse.json(
       {

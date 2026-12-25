@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { sendEmail } from "@/lib/email";
 import type { NeedsHumanReason } from "@/lib/needsHuman";
+import { redactText, safeError } from "@/lib/logSafe";
 
 /**
  * Emails the business when a conversation becomes flagged "needs human".
@@ -101,9 +102,9 @@ export async function notifyNeedsHuman(params: {
     );
 
     if (!result.ok && !result.skipped) {
-      console.error("[needs human] notification email failed:", result.error);
+      console.error("[needs human] notification email failed:", redactText(result.error ?? ""));
     }
   } catch (error) {
-    console.error("[needs human] notification error:", error);
+    console.error("[needs human] notification error:", safeError(error));
   }
 }

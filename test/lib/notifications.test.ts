@@ -129,7 +129,7 @@ describe("sendWhatsAppText — always from the business's own number", () => {
     expect(errorLog).toHaveBeenCalledWith("[whatsapp send] error", {
       businessId: "limpiolab",
       purpose: "manual_reply",
-      recipient: "34612345678",
+      recipient: "…678",
       fromPhoneNumberId: LIMPIOLAB_NUMBER,
       httpStatus: 400,
       metaError,
@@ -145,8 +145,8 @@ describe("sendWhatsAppText — always from the business's own number", () => {
     expect(infoLog).toHaveBeenCalledWith("[whatsapp send] accepted by Meta", expect.objectContaining({
       businessId: "limpiolab",
       fromPhoneNumberId: LIMPIOLAB_NUMBER,
-      recipient: "34612345678",
-      messageId: "wamid.123",
+      recipient: "…678",
+      messageHash: expect.stringMatching(/^[0-9a-f]{12}$/),
     }));
   });
 

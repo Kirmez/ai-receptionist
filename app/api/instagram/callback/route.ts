@@ -7,6 +7,7 @@ import {
   getSiteOrigin,
 } from "@/lib/instagramOAuthState";
 import { logAdminAction } from "@/lib/auditLog";
+import { safeError, safeMetaError } from "@/lib/logSafe";
 
 function redirectToSettings(
   req: NextRequest,
@@ -83,15 +84,9 @@ export async function GET(req: NextRequest) {
       code,
     });
 
-    // Never log the full form: it contains client_secret. Redact it before
-    // printing, but keep code/redirect_uri visible verbatim since those are
-    // what we're actually diagnosing here.
-    const redactedForm = new URLSearchParams(shortLivedForm);
-    redactedForm.set("client_secret", "[redacted]");
-    console.log(
-      "[instagram oauth] token exchange form body:",
-      redactedForm.toString(),
-    );
+    // Never log the form itself: it contains client_secret and the
+    // one-time authorization code.
+    console.log("[instagram oauth] exchanging code", { redirectUri });
 
     const shortLivedRes = await fetch(
       "https://api.instagram.com/oauth/access_token",
@@ -102,7 +97,7 @@ export async function GET(req: NextRequest) {
     if (!shortLivedRes.ok || !shortLivedData.access_token) {
       console.error(
         "Instagram short-lived token exchange failed:",
-        shortLivedData,
+        safeMetaError(shortLivedData?.error ?? shortLivedData),
       );
       return redirectToSettings(req, { instagram_error: "token_exchange" });
     }
@@ -125,7 +120,7 @@ export async function GET(req: NextRequest) {
     if (!longLivedRes.ok || !longLivedData.access_token) {
       console.error(
         "Instagram long-lived token exchange failed:",
-        longLivedData,
+        safeMetaError(longLivedData?.error ?? longLivedData),
       );
       return redirectToSettings(req, { instagram_error: "token_exchange" });
     }
@@ -147,7 +142,7 @@ export async function GET(req: NextRequest) {
     const profileData = await profileRes.json();
 
     if (!profileRes.ok || !profileData.user_id) {
-      console.error("Instagram profile fetch failed:", profileData);
+      console.error("Instagram profile fetch failed:", safeMetaError(profileData?.error ?? profileData));
       return redirectToSettings(req, { instagram_error: "profile_fetch" });
     }
 
@@ -166,7 +161,7 @@ export async function GET(req: NextRequest) {
       .eq("id", business.businessId);
 
     if (error) {
-      console.error("Failed to save Instagram connection:", error);
+      console.error("Failed to save Instagram connection:", safeError(error));
       return redirectToSettings(req, { instagram_error: "save_failed" });
     }
 
@@ -180,7 +175,7 @@ export async function GET(req: NextRequest) {
 
     return redirectToSettings(req, { instagram_connected: "1" });
   } catch (error) {
-    console.error("Instagram OAuth callback error:", error);
+    console.error("Instagram OAuth callback error:", safeError(error));
     return redirectToSettings(req, { instagram_error: "unknown" });
   }
 }

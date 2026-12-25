@@ -10,6 +10,7 @@
 
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { decryptSecret } from "@/lib/crypto";
+import { hashId, maskId, redactText, safeError, safeMetaError } from "@/lib/logSafe";
 
 const GRAPH_VERSION = "v21.0";
 
@@ -29,9 +30,8 @@ export type WhatsAppSendPurpose =
   | "review_request"
   | "weekly_report";
 
-/** Recipient as Meta logs/expects it: digits only, no "+". Logs keep the
- * full number (the operator needs it to trace a delivery), same as the
- * existing Instagram send logging keeps recipient ids. */
+/** Recipient as Meta expects it: digits only, no "+". Never log it in full
+ * (see lib/logSafe.ts). */
 function recipientDigits(to: string): string {
   return to.replace(/^\+/, "").replace(/\D/g, "");
 }
@@ -64,7 +64,7 @@ export async function sendWhatsAppText(params: {
 }): Promise<SendResult> {
   const { businessId, to, body, purpose, expectedFromPhoneNumberId } = params;
   const recipient = recipientDigits(to);
-  const logContext = { businessId, purpose, recipient };
+  const logContext = { businessId, purpose, recipient: maskId(recipient) };
 
   const token = process.env.WHATSAPP_ACCESS_TOKEN;
   if (!token) {
@@ -73,7 +73,7 @@ export async function sendWhatsAppText(params: {
   }
 
   if (!recipient) {
-    console.error("[whatsapp send] skipped: no valid recipient phone number", { ...logContext, to });
+    console.error("[whatsapp send] skipped: no valid recipient phone number", logContext);
     return { ok: false, skipped: true, error: "No recipient phone number" };
   }
 
@@ -88,14 +88,14 @@ export async function sendWhatsAppText(params: {
     if (businessError) {
       console.error("[whatsapp send] error: could not load the business's WhatsApp number", {
         ...logContext,
-        error: businessError,
+        error: safeError(businessError),
       });
       return { ok: false, error: "Could not load business WhatsApp number" };
     }
 
     fromPhoneNumberId = business?.whatsapp_phone_number_id || null;
   } catch (error) {
-    console.error("[whatsapp send] error: business lookup threw", { ...logContext, error });
+    console.error("[whatsapp send] error: business lookup threw", { ...logContext, error: safeError(error) });
     return { ok: false, error: "Could not load business WhatsApp number" };
   }
 
@@ -148,7 +148,7 @@ export async function sendWhatsAppText(params: {
       const error = data?.error?.message || `WhatsApp send failed (${res.status})`;
       // Full Meta error: code/subcode/type/fbtrace_id/error_data are what
       // you need to look a failure up in Meta's docs or support.
-      console.error("[whatsapp send] error", { ...sendContext, httpStatus: res.status, metaError: data?.error ?? data });
+      console.error("[whatsapp send] error", { ...sendContext, httpStatus: res.status, metaError: safeMetaError(data?.error) });
       return { ok: false, error };
     }
 
@@ -158,8 +158,7 @@ export async function sendWhatsAppText(params: {
     // accepted here and still fail to deliver.
     console.log("[whatsapp send] accepted by Meta", {
       ...sendContext,
-      messageId,
-      waId: data?.contacts?.[0]?.wa_id,
+      messageHash: hashId(messageId),
       messageStatus: data?.messages?.[0]?.message_status,
     });
     return { ok: true, id: messageId };
@@ -170,7 +169,7 @@ export async function sendWhatsAppText(params: {
       : error instanceof Error
         ? error.message
         : "Send error";
-    console.error("[whatsapp send] error", { ...sendContext, error: message });
+    console.error("[whatsapp send] error", { ...sendContext, error: redactText(message) });
     return { ok: false, error: message };
   } finally {
     clearTimeout(timeout);
@@ -199,7 +198,7 @@ export async function sendInstagramText(
 ): Promise<SendResult> {
   console.log("[instagram send] attempting reply", {
     businessId,
-    recipientId,
+    recipient: maskId(recipientId),
     humanAgent: Boolean(options?.humanAgent),
   });
 
@@ -222,7 +221,7 @@ export async function sendInstagramText(
       !business?.instagram_access_token
     ) {
       console.warn(
-        `[instagram send] business ${businessId} has no connected Instagram account; skipped message to ${recipientId}: ${body.slice(0, 80)}`,
+        `[instagram send] business ${businessId} has no connected Instagram account; skipped message to ${maskId(recipientId)}`,
       );
       return { ok: false, skipped: true };
     }
@@ -233,7 +232,7 @@ export async function sendInstagramText(
     } catch (decryptError) {
       console.error(
         "[instagram send] error: failed to decrypt access token:",
-        decryptError,
+        safeError(decryptError),
       );
       return { ok: false, error: "Could not decrypt Instagram access token" };
     }
@@ -286,13 +285,13 @@ export async function sendInstagramText(
     if (!res.ok) {
       const errorMessage =
         data?.error?.message || `Instagram send failed (${res.status})`;
-      console.error("[instagram send] error:", errorMessage);
+      console.error("[instagram send] error:", redactText(errorMessage));
       return { ok: false, error: errorMessage };
     }
 
     console.log("[instagram send] reply sent", {
-      recipientId,
-      messageId: data?.message_id,
+      recipient: maskId(recipientId),
+      messageHash: hashId(data?.message_id),
     });
     return { ok: true, id: data?.message_id };
   } catch (error) {
@@ -302,9 +301,7 @@ export async function sendInstagramText(
       : error instanceof Error
         ? error.message
         : "Send error";
-    console.error("[instagram send] error:", message, {
-      stack: error instanceof Error ? error.stack : undefined,
-    });
+    console.error("[instagram send] error:", isAbort ? message : safeError(error));
     return { ok: false, error: message };
   }
 }

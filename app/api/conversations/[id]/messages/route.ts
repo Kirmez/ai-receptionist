@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rateLimit";
+import { safeError } from "@/lib/logSafe";
 
 const MessageSchema = z.object({
   role: z.enum(["user", "assistant"]),
@@ -42,7 +43,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
       .maybeSingle();
 
     if (conversationError) {
-      console.error("Conversation validation error:", conversationError);
+      console.error("Conversation validation error:", safeError(conversationError));
 
       return NextResponse.json(
         { error: "Could not validate conversation" },
@@ -72,7 +73,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
       messages: messages || [],
     });
   } catch (error) {
-    console.error("Load messages error:", error);
+    console.error("Load messages error:", safeError(error));
 
     return NextResponse.json(
       { error: "Could not load conversation messages" },
@@ -109,7 +110,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       .maybeSingle();
 
     if (conversationError) {
-      console.error("Conversation validation error:", conversationError);
+      console.error("Conversation validation error:", safeError(conversationError));
 
       return NextResponse.json(
         { error: "Could not validate conversation" },
@@ -165,7 +166,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       message,
     });
   } catch (error) {
-    console.error("Save message error:", error);
+    console.error("Save message error:", safeError(error));
 
     return NextResponse.json(
       { error: "Could not save conversation message" },

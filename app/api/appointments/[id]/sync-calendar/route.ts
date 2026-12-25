@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { calendar, getCalendarId } from "@/lib/googleCalendar";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
+import { safeError } from "@/lib/logSafe";
 
 type RouteContext = {
   params: Promise<{
@@ -116,7 +117,7 @@ export async function POST(_: Request, context: RouteContext) {
       google_calendar_event_id: googleEventId,
     });
   } catch (error) {
-    console.error("Sync calendar error:", error);
+    console.error("Sync calendar error:", safeError(error));
 
     return NextResponse.json(
       {

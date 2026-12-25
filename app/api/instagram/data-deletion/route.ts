@@ -4,6 +4,7 @@ import { parseSignedRequest } from "@/lib/verifyMetaSignature";
 import { extractSignedRequest } from "@/lib/extractSignedRequest";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSiteOrigin } from "@/lib/instagramOAuthState";
+import { safeError } from "@/lib/logSafe";
 
 /**
  * Meta calls this when a user requests their data be deleted. Clears the
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
     if (businessError) {
       console.error(
         "[instagram data-deletion] failed to clear business row:",
-        businessError,
+        safeError(businessError),
       );
     }
 
@@ -68,7 +69,7 @@ export async function POST(req: NextRequest) {
     if (findError) {
       console.error(
         "[instagram data-deletion] failed to find conversations:",
-        findError,
+        safeError(findError),
       );
     }
 
@@ -83,7 +84,7 @@ export async function POST(req: NextRequest) {
       if (messagesError) {
         console.error(
           "[instagram data-deletion] failed to delete messages:",
-          messagesError,
+          safeError(messagesError),
         );
       }
 
@@ -95,7 +96,7 @@ export async function POST(req: NextRequest) {
       if (conversationsError) {
         console.error(
           "[instagram data-deletion] failed to delete conversations:",
-          conversationsError,
+          safeError(conversationsError),
         );
       }
     }
@@ -114,7 +115,7 @@ export async function POST(req: NextRequest) {
   if (insertError) {
     console.error(
       "[instagram data-deletion] failed to record confirmation:",
-      insertError,
+      safeError(insertError),
     );
   }
 

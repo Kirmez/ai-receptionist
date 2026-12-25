@@ -770,8 +770,8 @@ describe("handlePayload — WhatsApp multi-tenant routing", () => {
 
     expect(errorLog).toHaveBeenCalledWith("[whatsapp status] delivery FAILED", {
       fromPhoneNumberId: "1202681886264712",
-      recipient: "34600000001",
-      messageId: "wamid.out",
+      recipient: "…001",
+      messageHash: expect.stringMatching(/^[0-9a-f]{12}$/),
       status: "failed",
       errors,
     });

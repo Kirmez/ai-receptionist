@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
+import { safeError } from "@/lib/logSafe";
 
 const UpdateLanguageSchema = z.object({
   ui_language: z.enum(["en", "es"]),
@@ -35,13 +36,13 @@ export async function PATCH(req: NextRequest) {
       .eq("business_id", business.businessId);
 
     if (error) {
-      console.error("Update dashboard language error:", error);
+      console.error("Update dashboard language error:", safeError(error));
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("Language API error:", error);
+    console.error("Language API error:", safeError(error));
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Language error" },
       { status: 500 },

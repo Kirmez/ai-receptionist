@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 import { clearNeedsHuman } from "@/lib/needsHuman";
+import { safeError } from "@/lib/logSafe";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -36,7 +37,7 @@ export async function POST(_req: NextRequest, context: RouteContext) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("Resolve conversation error:", error);
+    console.error("Resolve conversation error:", safeError(error));
     return NextResponse.json({ error: "Could not resolve conversation" }, { status: 500 });
   }
 }

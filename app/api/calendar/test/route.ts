@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { calendar, getCalendarId } from "@/lib/googleCalendar";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
+import { safeError } from "@/lib/logSafe";
 
 export async function GET() {
   try {
@@ -37,7 +38,7 @@ export async function GET() {
       },
     });
   } catch (error) {
-    console.error("Google Calendar test error:", error);
+    console.error("Google Calendar test error:", safeError(error));
 
     return NextResponse.json(
       {

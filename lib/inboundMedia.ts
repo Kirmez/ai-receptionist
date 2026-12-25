@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { hashId, safeError } from "@/lib/logSafe";
 
 /**
  * Inbound customer photos (WhatsApp image messages, Instagram image
@@ -39,6 +40,42 @@ async function fetchWithTimeout(url: string, init?: RequestInit) {
   }
 }
 
+/**
+ * Reads the body while enforcing MAX_BYTES, so an oversized file is dropped
+ * as soon as it's known to be too big instead of after it's all in memory.
+ */
+async function readImageBytes(res: Response): Promise<ArrayBuffer> {
+  const declaredSize = Number(res.headers.get("content-length")) || 0;
+  if (declaredSize > MAX_BYTES) {
+    await res.body?.cancel();
+    throw new Error(`Image too large (${declaredSize} bytes)`);
+  }
+  if (!res.body) return res.arrayBuffer();
+
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BYTES) {
+      await reader.cancel();
+      throw new Error(`Image too large (over ${MAX_BYTES} bytes)`);
+    }
+    chunks.push(value);
+  }
+
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes.buffer;
+}
+
 function normalizeMime(raw: string | null | undefined): string {
   return (raw || "").split(";")[0].trim().toLowerCase();
 }
@@ -75,7 +112,7 @@ async function downloadWhatsAppMedia(
   }
 
   return {
-    bytes: await fileRes.arrayBuffer(),
+    bytes: await readImageBytes(fileRes),
     mimeType: normalizeMime(meta.mime_type || hintedMime || fileRes.headers.get("content-type")),
   };
 }
@@ -96,7 +133,7 @@ async function downloadInstagramMedia(url: string): Promise<DownloadedImage> {
   }
 
   return {
-    bytes: await res.arrayBuffer(),
+    bytes: await readImageBytes(res),
     mimeType: normalizeMime(res.headers.get("content-type")),
   };
 }
@@ -135,15 +172,12 @@ export async function storeInboundImage(params: {
   conversationId: string;
   externalMessageId: string;
   source: InboundImageSource;
-}): Promise<{ path: string; mimeType: string } | null> {
+}): Promise<{ path: string; mimeType: string; sizeBytes: number } | null> {
   try {
     const image = await downloadInboundImage(params.source);
 
     if (!EXTENSION_BY_MIME[image.mimeType]) {
       throw new Error(`Unsupported image type: ${image.mimeType || "unknown"}`);
-    }
-    if (image.bytes.byteLength > MAX_BYTES) {
-      throw new Error(`Image too large (${image.bytes.byteLength} bytes)`);
     }
 
     const path = buildAttachmentPath(
@@ -159,12 +193,12 @@ export async function storeInboundImage(params: {
 
     if (error) throw new Error(`Storage upload failed: ${error.message}`);
 
-    return { path, mimeType: image.mimeType };
+    return { path, mimeType: image.mimeType, sizeBytes: image.bytes.byteLength };
   } catch (error) {
     console.error("[inbound media] could not store image:", {
       channel: params.source.channel,
-      externalMessageId: params.externalMessageId,
-      error: error instanceof Error ? error.message : error,
+      messageHash: hashId(params.externalMessageId),
+      error: safeError(error),
     });
     return null;
   }

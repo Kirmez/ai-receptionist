@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { safeError } from "@/lib/logSafe";
 
 export type ServiceForMatching = {
   name: string;
@@ -89,7 +90,7 @@ export async function matchServiceFromConversation(
     .eq("is_active", true);
 
   if (error || !services) {
-    if (error) console.error("[matchService] services load error:", error);
+    if (error) console.error("[matchService] services load error:", safeError(error));
     return NO_MATCH;
   }
 

@@ -8,6 +8,7 @@ import {
   sendInstagramText,
   type SendResult,
 } from "@/lib/notifications";
+import { redactText, safeError } from "@/lib/logSafe";
 
 const ReplySchema = z.object({
   content: z.string().trim().min(1),
@@ -93,7 +94,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
         { humanAgent: true },
       );
       if (!instagram.ok && !instagram.skipped) {
-        console.error("[instagram send] error:", instagram.error);
+        console.error("[instagram send] error:", redactText(instagram.error ?? ""));
       }
     }
 
@@ -104,7 +105,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       instagram,
     });
   } catch (error) {
-    console.error("Manual reply error:", error);
+    console.error("Manual reply error:", safeError(error));
 
     return NextResponse.json(
       { error: "Could not send reply" },

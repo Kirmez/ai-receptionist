@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
+import { safeError } from "@/lib/logSafe";
 
 const CreateFaqSchema = z.object({
   question: z.string().min(1),
@@ -50,7 +51,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       .single();
 
     if (error) {
-      console.error("Create FAQ error:", error);
+      console.error("Create FAQ error:", safeError(error));
 
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
@@ -60,7 +61,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       faq: data,
     });
   } catch (error) {
-    console.error("FAQ API error:", error);
+    console.error("FAQ API error:", safeError(error));
 
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "FAQ error" },

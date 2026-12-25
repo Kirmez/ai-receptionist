@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rateLimit";
+import { safeError } from "@/lib/logSafe";
 
 const LinkLeadSchema = z.object({
   lead_id: z.string().uuid(),
@@ -37,7 +38,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       .maybeSingle();
 
     if (conversationError) {
-      console.error("Conversation validation error:", conversationError);
+      console.error("Conversation validation error:", safeError(conversationError));
 
       return NextResponse.json(
         { error: "Could not validate conversation" },
@@ -60,7 +61,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       .maybeSingle();
 
     if (leadError) {
-      console.error("Lead validation error:", leadError);
+      console.error("Lead validation error:", safeError(leadError));
 
       return NextResponse.json(
         { error: "Could not validate lead" },
@@ -91,7 +92,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       conversation: data,
     });
   } catch (error) {
-    console.error("Link lead error:", error);
+    console.error("Link lead error:", safeError(error));
 
     return NextResponse.json(
       { error: "Could not link lead to conversation" },

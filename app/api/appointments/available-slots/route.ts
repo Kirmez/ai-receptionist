@@ -4,6 +4,7 @@ import { isMatch } from "date-fns";
 import { getAvailableSlots } from "@/lib/appointmentService";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rateLimit";
+import { safeError } from "@/lib/logSafe";
 
 export const runtime = "nodejs";
 
@@ -48,7 +49,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(result);
   } catch (error) {
-    console.error("Available slots API error:", error);
+    console.error("Available slots API error:", safeError(error));
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Available slots error" },
       { status: 500 },

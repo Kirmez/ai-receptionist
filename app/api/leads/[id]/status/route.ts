@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
+import { safeError } from "@/lib/logSafe";
 
 const LeadStatusSchema = z.object({
   status: z.enum(["new", "contacted", "booked", "cancelled", "completed"]),
@@ -44,7 +45,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       .single();
 
     if (error) {
-      console.error("Update lead status error:", error);
+      console.error("Update lead status error:", safeError(error));
 
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
@@ -54,7 +55,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       lead: data,
     });
   } catch (error) {
-    console.error("Lead status API error:", error);
+    console.error("Lead status API error:", safeError(error));
 
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Lead status error" },

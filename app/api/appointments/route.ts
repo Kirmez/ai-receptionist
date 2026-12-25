@@ -4,6 +4,7 @@ import { isMatch } from "date-fns";
 import { createAppointment } from "@/lib/appointmentService";
 import { getCurrentBusiness } from "@/lib/getCurrentBusiness";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rateLimit";
+import { safeError } from "@/lib/logSafe";
 
 export const runtime = "nodejs";
 
@@ -66,7 +67,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, appointment: result.appointment });
   } catch (error) {
-    console.error("Appointment API error:", error);
+    console.error("Appointment API error:", safeError(error));
     return NextResponse.json({ error: "Appointment error" }, { status: 500 });
   }
 }

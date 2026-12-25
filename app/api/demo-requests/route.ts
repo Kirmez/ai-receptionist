@@ -3,6 +3,7 @@ import { z } from "zod";
 import { sendEmail } from "@/lib/email";
 import { CONTACT_EMAIL } from "@/constants/landing";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rateLimit";
+import { safeError } from "@/lib/logSafe";
 
 export const runtime = "nodejs";
 
@@ -59,7 +60,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("Demo request API error:", error);
+    console.error("Demo request API error:", safeError(error));
     return NextResponse.json(
       { error: "Could not process demo request" },
       { status: 500 },
