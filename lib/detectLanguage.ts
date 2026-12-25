@@ -92,6 +92,7 @@ const FUNCTION_WORDS: Record<string, string[]> = {
     "available", "today", "tomorrow",
     "have", "there", "you", "your", "open", "hours", "prices", "treatments",
     "hello", "hi", "hey",
+    "interested", "looking", "the", "my",
   ],
   es: [
     "qué", "que", "cómo", "como", "cuánto", "cuanto", "cuánta", "cuanta",
@@ -102,6 +103,8 @@ const FUNCTION_WORDS: Record<string, string[]> = {
     "tenéis", "teneis", "hacéis", "haceis", "estáis", "estais",
     "ofrecéis", "ofreceis", "abierto", "abiertos", "abierta",
     "hola", "buenas", "buenos",
+    "interesa", "interesan", "interesada", "interesado", "quería", "quisiera",
+    "gustaría", "reservar",
   ],
   ru: [
     "что", "как", "когда", "где", "почему", "сколько", "кто",
@@ -165,13 +168,13 @@ function detectFunctionWordLanguage(text: string): string | null {
   return topCount > runnerUpCount ? topCode : null;
 }
 
-// Explicit "speak in X" / "habla en X" / "по-английски" requests lock the
-// conversation to X until the customer asks for another language. The
+// Explicit "speak in X" / "habla en X" / "по-английски" requests set the
+// conversation's language to X. The
 // carrier sentence is often in a DIFFERENT language than the one requested
 // ("habla en inglés" is Spanish asking for English), so these are matched
 // on the language NAME, not on the sentence's own language. Names are
 // matched as whole words so "manicura francesa" (a French manicure) or
-// "russo" inside another word can't lock a conversation by accident.
+// "russo" inside another word can't switch a conversation by accident.
 const LANGUAGE_KEYWORDS: Record<string, string[]> = {
   en: ["english", "inglés", "ingles", "anglais", "englisch", "inglese", "inglês", "английски", "английском", "английский"],
   es: ["spanish", "español", "espanol", "espagnol", "spanisch", "spagnolo", "espanhol", "испански", "испанском", "испанский"],
@@ -202,62 +205,127 @@ function detectExplicitLanguageRequest(text: string): string | null {
   return null;
 }
 
-/** "Laura Martínez García", "John Smith": every word capitalized and only
- * a few of them — almost certainly a name, which has no language of its
- * own (statistical detection would otherwise read it as Spanish, etc.). */
+// Words that say nothing about which language to reply in: people use "ok",
+// "thanks" or "perfecto" in any conversation. A message made only of these
+// never switches the language.
+const NEUTRAL_WORDS = new Set([
+  "ok", "okay", "okey", "vale", "yes", "yep", "sí", "si", "no", "oui", "ja", "sim",
+  "perfect", "perfecto", "perfecta", "perfetto", "perfeito", "parfait", "perfekt",
+  "great", "good", "cool", "nice", "genial", "bien", "bueno", "claro", "super", "súper", "top",
+  "thanks", "thank", "you", "very", "much", "so", "a", "lot", "please",
+  "gracias", "muchas", "mil", "por", "favor",
+  "merci", "beaucoup", "danke", "grazie", "mille", "obrigado", "obrigada",
+]);
+
+const NAME_PARTICLES = new Set(["de", "del", "la", "las", "los", "da", "di", "do", "dos", "van", "von", "y", "e"]);
+
+/** From this many words that aren't neutral, a message is treated as a real
+ * sentence. One or two ("Botox?", "Lifting facial") are typically treatment
+ * names, which are the same in every language. */
+const MIN_SENTENCE_WORDS = 3;
+
+/** Below this, statistics are too easily fooled by a name typed in lowercase
+ * ("ana garcía lópez") or a longer treatment name, so the model decides. */
+const MIN_STATISTICAL_WORDS = 4;
+
+/** "Laura Martínez García", "John Smith", "María de la Cruz": every word
+ * capitalized (bar name particles) and only a few of them — almost certainly
+ * a name, which has no language of its own (statistical detection would
+ * otherwise read it as Spanish, etc.). */
 function looksLikeName(text: string): boolean {
   const words = text.match(/\p{L}+/gu) || [];
-  return words.length > 0 && words.length <= 4 && words.every((w) => /^\p{Lu}/u.test(w));
+  const capitalized = words.filter((w) => /^\p{Lu}/u.test(w));
+  if (capitalized.length === 0 || capitalized.length > 4) return false;
+  if (capitalized.length === words.length) return true;
+  return (
+    capitalized.length >= 2 &&
+    words.every((w) => /^\p{Lu}/u.test(w) || NAME_PARTICLES.has(w))
+  );
 }
 
-/** Language of a single message, or null if it has no clear language
- * content (numbers, phone, name, emoji, "ok", "yes", ...). */
-function detectMessageLanguage(text: string): string | null {
+/**
+ * What one message says about the language:
+ * - a language code: clear.
+ * - "unsure": a real sentence, but detection isn't confident. The model
+ *   reads it and decides.
+ * - null: nothing to go on (numbers, phone, time, name, emoji, "ok",
+ *   "thanks", a treatment name).
+ */
+function readMessageLanguage(text: string): string | "unsure" | null {
+  const explicit = detectExplicitLanguageRequest(text);
+  if (explicit) return explicit;
+
+  const words = text.toLowerCase().match(/\p{L}+/gu) || [];
+  const contentWords = words.filter((word) => !NEUTRAL_WORDS.has(word));
+  if (contentWords.length === 0) return null;
+
   const functionWordMatch = detectFunctionWordLanguage(text);
   if (functionWordMatch) return functionWordMatch;
 
   // Script/punctuation signals: Cyrillic is only ever Russian among the
-  // supported languages, and ¿ / ¡ are only used in Spanish.
+  // supported languages, and ¿ / ¡ and "vosotros" verb endings
+  // ("aceptáis", "hacéis") are only used in Spanish.
   if ((text.match(/[Ѐ-ӿ]/g) || []).length >= 2) return "ru";
-  if (/[¿¡]/.test(text)) return "es";
+  if (/[¿¡]/.test(text) || words.some((word) => /\p{L}{2}[áé]is$/u.test(word))) return "es";
 
-  if (looksLikeName(text)) return null;
+  if (contentWords.length < MIN_SENTENCE_WORDS || looksLikeName(text)) return null;
 
-  return detectStatisticalLanguage(text);
+  if (contentWords.length < MIN_STATISTICAL_WORDS) return "unsure";
+  return detectStatisticalLanguage(text) ?? "unsure";
 }
 
+export type ConversationLanguage = {
+  /** Best known language: use it for fixed texts. */
+  language: string;
+  /** The message that should decide is a real sentence whose language we
+   * couldn't identify: tell the model to reply in that sentence's language,
+   * with `language` as the fallback. */
+  modelDecides: boolean;
+};
+
 /**
- * Resolve the language this conversation should reply in right now.
- * Deterministic, code-level — never left to the model's own judgment; the
- * AI is told "Reply in <this>". Rules (tested in
+ * Resolve the language this conversation should reply in right now, on every
+ * channel (website chat, WhatsApp, Instagram). Decided in code whenever
+ * possible: the AI is told "Reply in <this>". Rules (tested in
  * test/lib/languageRules.test.ts, which runs in CI):
  *
- * 1. If the customer has ever explicitly asked for a language, the most
- *    recent such request wins — locked until they ask for another.
- * 2. Otherwise the most recent customer message with clear language
- *    content wins, even if short ("How much?", "Сколько стоит?").
- *    Ambiguous messages are skipped, so the established language stays.
- * 3. Only if nothing anywhere is detectable: fallbackLanguage (the
- *    widget's toggle or the business's default_language).
+ * 1. The most recent customer message with language content decides, even if
+ *    short ("How much?", "Сколько стоит?"). Ambiguous ones are skipped, so
+ *    the current language stays.
+ * 2. If that message explicitly asks for a language ("habla en inglés"),
+ *    the requested one is used rather than the one it's written in. It
+ *    stays until the customer clearly writes in another language — it's
+ *    not a permanent lock, or one "do you speak English?" would leave the
+ *    conversation stuck in English.
+ * 3. If that message is a real sentence but detection isn't confident, the
+ *    model decides from the sentence itself (modelDecides).
+ * 4. Only if nothing anywhere is detectable: fallbackLanguage (the
+ *    business's default_language).
  *
  * Only USER messages count — the AI's own replies (booking confirmations,
  * hand-off messages, etc.) never influence the language.
  */
+export function resolveConversationLanguage(
+  messages: ChatMessage[],
+  fallbackLanguage?: string,
+): ConversationLanguage {
+  let modelDecides = false;
+
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].role !== "user") continue;
+
+    const language = readMessageLanguage(messages[i].content);
+    if (language === "unsure") modelDecides = true;
+    else if (language) return { language, modelDecides };
+  }
+
+  return { language: fallbackLanguage || "es", modelDecides };
+}
+
+/** The language alone, for fixed texts the model doesn't write. */
 export function establishConversationLanguage(
   messages: ChatMessage[],
   fallbackLanguage?: string,
 ): string {
-  const userMessages = messages.filter((message) => message.role === "user");
-
-  for (let i = userMessages.length - 1; i >= 0; i--) {
-    const explicit = detectExplicitLanguageRequest(userMessages[i].content);
-    if (explicit) return explicit;
-  }
-
-  for (let i = userMessages.length - 1; i >= 0; i--) {
-    const detected = detectMessageLanguage(userMessages[i].content);
-    if (detected) return detected;
-  }
-
-  return fallbackLanguage || "es";
+  return resolveConversationLanguage(messages, fallbackLanguage).language;
 }

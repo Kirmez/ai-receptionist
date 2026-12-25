@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { establishConversationLanguage } from "@/lib/detectLanguage";
+import { establishConversationLanguage, resolveConversationLanguage } from "@/lib/detectLanguage";
 import type { ChatMessage } from "@/types/chat";
 
 /**
@@ -12,8 +12,8 @@ import type { ChatMessage } from "@/types/chat";
  *     has clear language content, even if short.
  *  2. Ambiguous latest message (numbers, phone, name, emoji, "ok") → keep
  *     the established language.
- *  3. An explicit "speak in X" request locks to X until they ask for
- *     another language.
+ *  3. An explicit "speak in X" request switches to X, until the customer
+ *     clearly writes in another language.
  *  4. default_language (the fallback) only when nothing can be detected.
  */
 
@@ -76,6 +76,47 @@ describe("rule 1 — switch to the latest message's language", () => {
   });
 });
 
+describe("full sentences are never treated as unclear", () => {
+  it.each([
+    ["Me interesa una limpieza facial", "es"],
+    ["I'm interested in fillers", "en"],
+    ["Quiero una cita mañana", "es"],
+    ["Хочу записаться", "ru"],
+    ["Can I book for tomorrow?", "en"],
+    ["Aceptáis tarjeta", "es"],
+    ["My skin feels dry lately", "en"],
+  ])("'%s' → %s, as a first message and mid-conversation", (text, expected) => {
+    for (const other of ["es", "en", "ru", "fr"].filter((l) => l !== expected)) {
+      expect(resolveConversationLanguage([u(text)], other)).toEqual({ language: expected, modelDecides: false });
+    }
+    for (const start of ["¿Cuánto cuesta el botox?", "How much is the filler?", "Сколько стоит пилинг?"]) {
+      expect(replay([start, text]).at(-1)).toBe(expected);
+    }
+  });
+
+  it.each(["Tratamiento para manchas", "Skin cleansing please, face only", "Busco algo para arrugas"])(
+    "'%s' is either identified or left to the model, never ignored",
+    (text) => {
+      const result = resolveConversationLanguage([u("Сколько стоит пилинг?"), u(text)], "es");
+      expect(result.modelDecides || result.language !== "ru").toBe(true);
+    },
+  );
+
+  it.each(["ana garcía lópez", "ácido hialurónico labios"])(
+    "'%s' could be a name or treatment: code doesn't switch, the model checks",
+    (text) => {
+      expect(resolveConversationLanguage([u("How much is the filler?"), u(text)], "es")).toEqual({ language: "en", modelDecides: true });
+    },
+  );
+
+  it("an unsure sentence still decides after an 'ok'; a later clear one takes over", () => {
+    const unsure = u("Tratamiento para manchas");
+    expect(resolveConversationLanguage([u("How much?"), unsure], "es")).toEqual({ language: "en", modelDecides: true });
+    expect(resolveConversationLanguage([u("How much?"), unsure, u("ok")], "es").modelDecides).toBe(true);
+    expect(resolveConversationLanguage([unsure, u("Сколько стоит?")], "es")).toEqual({ language: "ru", modelDecides: false });
+  });
+});
+
 describe("rule 2 — ambiguous messages keep the established language", () => {
   it("start in English (business default Spanish), then a phone number → stays English", () => {
     expect(replay(["How much does botox cost?", "612 345 678"], "es")).toEqual(["en", "en"]);
@@ -88,25 +129,46 @@ describe("rule 2 — ambiguous messages keep the established language", () => {
     },
   );
 
+  it.each([
+    "ok perfect", "Botox?", "Lifting facial", "Perfecto, thanks", "Vale ok", "Hyaluronic",
+    "Laura", "laura", "John Smith", "María de la Cruz", "17:30",
+    "gracias", "¡Gracias!", "Muchas gracias", "thanks", "Thank you", "Thank you very much", "120€", "👍",
+  ])("'%s' keeps the current language, whatever it is", (text) => {
+    for (const [start, lang] of [
+      ["¿Cuánto cuesta el botox?", "es"],
+      ["How much is the filler?", "en"],
+      ["Сколько стоит пилинг?", "ru"],
+      ["Combien coûte le laser?", "fr"],
+    ]) {
+      expect(resolveConversationLanguage([u(start), a("…"), u(text)], "es")).toEqual({ language: lang, modelDecides: false });
+    }
+    expect(resolveConversationLanguage([u(text)], "de")).toEqual({ language: "de", modelDecides: false });
+  });
+
   it.each(["ok", "👍", "612345678", "John Smith", "yes"])("'%s' does not switch away from Russian", (text) => {
     expect(replay(["Сколько стоит ботокс?", text]).at(-1)).toBe("ru");
   });
 });
 
-describe("rule 3 — explicit request locks the language", () => {
+describe("rule 3 — explicit request switches the language", () => {
   it("'Habla en inglés, por favor' → English, then 'sí' → stays English", () => {
     expect(replay(["¿Cuánto cuesta el botox?", "Habla en inglés, por favor", "sí"])).toEqual(["es", "en", "en"]);
   });
 
-  it("stays locked even when later messages are clearly in another language", () => {
+  it.each([
+    "Do you speak English?",
+    "Please answer in English",
+    "¿Puedes responder en inglés?",
+    "Можете отвечать на английском?",
+  ])("'%s' doesn't leave the conversation stuck in English", (request) => {
     expect(
-      replay(["Hola", "Please answer in English", "¿Cuánto cuesta el botox?", "Сколько стоит?"]),
-    ).toEqual(["es", "en", "en", "en"]);
+      replay([request, "ok", "¿Cuánto cuesta el botox?", "👍", "Сколько стоит?", "How much?"]),
+    ).toEqual(["en", "en", "es", "es", "ru", "en"]);
   });
 
-  it("a new explicit request replaces the lock", () => {
+  it("a new explicit request replaces the previous one", () => {
     expect(
-      replay(["Please answer in English", "¿Cuánto cuesta?", "Ahora háblame en español", "How much?"]),
+      replay(["Please answer in English", "ok", "Now answer in Spanish please", "ok"]),
     ).toEqual(["en", "en", "es", "es"]);
   });
 
@@ -114,12 +176,12 @@ describe("rule 3 — explicit request locks the language", () => {
     ["¿Puedes hacerme la manicura francesa?", "es"],
     ["Quiero hablar con una persona", "es"],
     ["Can you speak to the doctor for me?", "en"],
-  ])("'%s' is not a language request (no lock)", (text, lang) => {
+  ])("'%s' is not a language request", (text, lang) => {
     expect(replay([text, "How much?"])).toEqual([lang, "en"]);
   });
 
   it("Russian request for English", () => {
-    expect(replay(["Сколько стоит?", "Говорите по-английски, пожалуйста", "Сколько стоит пилинг?"])).toEqual(["ru", "en", "en"]);
+    expect(replay(["Сколько стоит?", "Говорите по-английски, пожалуйста", "ok"])).toEqual(["ru", "en", "en"]);
   });
 });
 

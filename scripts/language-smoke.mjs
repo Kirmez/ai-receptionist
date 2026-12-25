@@ -18,7 +18,8 @@
  *   (or set SMOKE_BASE_URL / SMOKE_BUSINESS_ID)
  *
  * It also checks that the AI speaks as the business: "our team", never
- * "your team". Run only those checks with --only voice.
+ * "your team". Run only those checks with --only voice, or only the short
+ * language check with --only chat.
  *
  * Exits 1 if any reply is in the wrong language or voice.
  */
@@ -153,6 +154,18 @@ await scenario(
   ["Combien coûte le peeling ?"],
   ["fr"],
   [u("¿Cuánto cuesta el Botox?"), a("Ahora mismo tenemos un 20% de descuento en Botox: serían 200 € en lugar de 250 €.")],
+);
+
+await scenario("chat: new conversation (es)", ["Hola, ¿qué tratamientos tenéis?"], ["es"]);
+await scenario("chat: new conversation (ru)", ["Здравствуйте, какие у вас есть услуги?"], ["ru"]);
+await scenario("chat: new conversation (en)", ["Hi, what treatments do you have?"], ["en"]);
+await scenario("chat: full sentence (es)", ["Me interesa una limpieza facial", "Perfecto, thanks"], ["es", "es"]);
+await scenario("chat: full sentence (en)", ["I'm interested in fillers", "ok perfect"], ["en", "en"]);
+await scenario("chat: the model decides (es)", ["Tratamiento para manchas"], ["es"], [u("How much is the filler?"), a("It depends on the area. Which one do you have in mind?")]);
+await scenario(
+  "chat: not stuck in English after asking for it",
+  ["Do you speak English?", "¿Cuánto cuesta el botox?", "ok", "Сколько стоит пилинг?", "How much is it?"],
+  ["en", "es", "es", "ru", "en"],
 );
 
 for (const [lang, person, unknown] of [

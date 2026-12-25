@@ -160,7 +160,8 @@ describe("POST /api/chat — human takeover", () => {
   it.each([
     [["Hola, ¿qué tal?", "Is anyone there?"], "Our team will be with you shortly."],
     [["Is anyone there?", "Есть кто-нибудь?"], "Сотрудник нашей команды скоро вам ответит."],
-    [["Please answer in English", "¿Hola?"], "Our team will be with you shortly."],
+    [["Please answer in English", "ok"], "Our team will be with you shortly."],
+    [["Please answer in English", "¿Hola?"], "Un miembro de nuestro equipo te responderá en breve."],
   ])("the fixed human-mode reply follows the language rules: %j", async (texts, expected) => {
     mockState.current = createSupabaseAdminMock({
       conversations: ok({ ai_enabled: false }),
@@ -171,6 +172,26 @@ describe("POST /api/chat — human takeover", () => {
       chatRequest({ messages: userMessages(...texts), conversation_id: CONVERSATION_ID }),
     );
     expect((await res.json()).reply).toBe(expected);
+  });
+});
+
+describe("POST /api/chat — language", () => {
+  it("ignores the widget's ES/EN button: no fallback language reaches the AI, as on WhatsApp", async () => {
+    process.env.USE_MOCK_AI = "false";
+    await POST(chatRequest({ messages: userMessages("Botox"), language: "en" }));
+    expect(generateAiReplyMock).toHaveBeenCalledTimes(1);
+    expect(generateAiReplyMock.mock.calls[0][2]).toBeUndefined();
+  });
+
+  it("an unclear message in human mode uses the business default, not the button", async () => {
+    mockState.current = createSupabaseAdminMock({
+      conversations: ok({ ai_enabled: false }),
+      businesses: ok({ default_language: "es" }),
+    });
+    const res = await POST(
+      chatRequest({ messages: userMessages("ok"), language: "en", conversation_id: CONVERSATION_ID }),
+    );
+    expect((await res.json()).reply).toBe("Un miembro de nuestro equipo te responderá en breve.");
   });
 });
 

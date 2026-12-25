@@ -152,6 +152,16 @@ describe("POST /api/extract-lead", () => {
     expect(body.lead.service).toBe("botox");
   });
 
+  it.each([
+    [["Сколько стоит пилинг?", "612345678"], "Наша команда"],
+    [["How much is it?", "612345678"], "Our team"],
+    [["612345678"], "Nuestro equipo"], // unclear → business default
+  ])("confirms in the conversation's language: %j", async (history, expected) => {
+    mockState.current = createSupabaseAdminMock({ businesses: ok({ default_language: "es" }) });
+    const res = await extractLeadPOST(req("POST", { text: "612345678", history }));
+    expect((await res.json()).confirmation).toContain(expected);
+  });
+
   it("reports isLead: false when no phone number is found", async () => {
     const res = await extractLeadPOST(
       req("POST", { text: "¿Cuáles son vuestros horarios?" }),

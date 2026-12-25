@@ -1,7 +1,7 @@
 import { openai } from "@/lib/openai";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { formatWorkingHoursSummary } from "@/lib/formatWorkingHours";
-import { establishConversationLanguage } from "@/lib/detectLanguage";
+import { resolveConversationLanguage } from "@/lib/detectLanguage";
 import {
   findActivePromotionForService,
   applyPromotionDiscount,
@@ -150,9 +150,8 @@ function languageName(code: string): string {
  * the model's own judgment.
  * @param fallbackLanguage Only used when NO message anywhere in the
  * conversation gives a confident language signal — i.e. genuinely the first
- * message of a brand new conversation. Callers pass their best hint: the
- * widget's explicit es/en toggle for website chat, or nothing for WhatsApp
- * (business's own default_language, loaded below, covers that case).
+ * message of a brand new conversation. No channel passes one today: the
+ * business's own default_language, loaded below, covers that case.
  */
 export async function getBusinessContext(
   businessId: string,
@@ -176,7 +175,7 @@ export async function getBusinessContext(
   const customerWords = messages
     .map((m) => ({ ...m, content: stripPhotoPlaceholder(m.content) }))
     .filter((m) => m.content.length > 0);
-  const resolvedLanguage = establishConversationLanguage(
+  const { language: resolvedLanguage, modelDecides } = resolveConversationLanguage(
     customerWords,
     effectiveFallback,
   );
@@ -281,7 +280,7 @@ ${servicesText}
 FAQs (hours, parking, policies, and other non-pricing questions):
 ${faqText || "No FAQs available."}
 
-Language (already determined for you — do not re-detect it yourself):
+${modelDecides ? modelDecidesLanguageRules(resolvedLanguageName) : `Language (already determined for you — do not re-detect it yourself):
 - Reply in ${resolvedLanguageName} for this entire message. This was
   already resolved deterministically from the whole conversation so far
   (including any explicit request to switch language, like "speak in
@@ -293,7 +292,7 @@ Language (already determined for you — do not re-detect it yourself):
   language.
 - Do not switch languages on your own judgment based on the latest message.
   If the client actually switches language, the system will detect it and
-  update this instruction on their next message.
+  update this instruction on their next message.`}
 
 Voice (critical — applies to every message, in every language):
 - You speak on behalf of ${business.name}, as part of it: "we", "us", "our".
@@ -357,6 +356,20 @@ Rules:
   type, degree of laxity, anatomy, and goals, and that a medical
   evaluation is needed to recommend the most suitable treatment.
 ${bookingEnabled ? bookingRules() : noBookingRules(business.name)}`;
+}
+
+/** Used when the customer wrote a real sentence but code couldn't tell its
+ * language with confidence (see resolveConversationLanguage). */
+function modelDecidesLanguageRules(currentLanguageName: string): string {
+  return `Language (critical):
+- Reply in the language the customer's latest message is written in, for
+  this entire message. Look only at the customer's own words, not at your
+  earlier replies or at the language of the data above.
+- If the latest message has no language of its own (only a name, number,
+  time, price, emoji, treatment or brand name, or a word like "ok",
+  "thanks" or "gracias"), use the language of the customer's most recent
+  full sentence instead.
+- If you still can't tell, reply in ${currentLanguageName}.`;
 }
 
 function noBookingRules(businessName: string): string {
@@ -525,11 +538,9 @@ export type BookingOutcome =
  * Generate a reply for a conversation transcript.
  *
  * @param fallbackLanguage Never forces a reply language — see the
- * "Language" rule in getBusinessContext. Pass the website widget's
- * explicit es/en toggle here if you have one; omit it for channels with
- * no such signal (e.g. WhatsApp), where the business's own
- * default_language (loaded inside getBusinessContext) is the only
- * fallback.
+ * "Language" rule in getBusinessContext. Normally omitted, so the
+ * business's own default_language (loaded inside getBusinessContext) is
+ * the fallback on every channel.
  */
 export type AiReplyResult = { reply: string; signal: AiSignal };
 
@@ -728,14 +739,16 @@ export async function generatePhotoHandoffReply(
 
   // Same resolution getBusinessContext uses, so the hand-off is in the
   // language the rest of the conversation is in.
-  const language = establishConversationLanguage(
+  const { language, modelDecides } = resolveConversationLanguage(
     messages
       .map((m) => ({ ...m, content: stripPhotoPlaceholder(m.content) }))
       .filter((m) => m.content.length > 0),
     settings?.default_language || "es",
   );
 
-  if (language === "es" || process.env.USE_MOCK_AI === "true") return template;
+  if ((language === "es" && !modelDecides) || process.env.USE_MOCK_AI === "true") {
+    return template;
+  }
 
   try {
     const instructions = await getBusinessContext(businessId, messages);

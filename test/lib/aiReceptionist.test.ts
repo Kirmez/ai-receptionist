@@ -170,6 +170,21 @@ describe("getBusinessContext", () => {
     expect(context).toMatch(/Reply in English/i);
   });
 
+  it("lets the model decide the language of a sentence code isn't sure about", async () => {
+    const context = await getBusinessContext(BUSINESS_ID, [user("Tratamiento para manchas")]);
+    expect(context).toContain("Reply in the language the customer's latest message is written in");
+    expect(context).toContain("If you still can't tell, reply in Spanish");
+    expect(context).not.toContain("do not re-detect it yourself");
+  });
+
+  it("does not leave it to the model when the language is clear or the message is ambiguous", async () => {
+    for (const text of ["I'm interested in fillers", "ok"]) {
+      const context = await getBusinessContext(BUSINESS_ID, [user(text)]);
+      expect(context).toContain("do not re-detect it yourself");
+      expect(context).not.toContain("Reply in the language the customer's latest");
+    }
+  });
+
   it("falls back to the business's default_language with no signal in the conversation", async () => {
     setMocks({ business: { default_language: "es" } });
     const context = await getBusinessContext(BUSINESS_ID, [user("👍")]);
@@ -619,6 +634,12 @@ describe("generatePhotoHandoffReply", () => {
     expect(call.instructions).toContain(DEFAULT_PHOTO_HANDOFF_MESSAGE);
     expect(call.instructions).toContain("not a professional");
     expect(typeof call.input).toBe("string");
+  });
+
+  it("unsure language: asks the model instead of assuming Spanish", async () => {
+    const { generatePhotoHandoffReply } = await import("@/lib/aiReceptionist");
+    openaiCreateMock.mockResolvedValue({ output_text: "translated" });
+    expect(await generatePhotoHandoffReply(BUSINESS_ID, [user("Tratamiento para manchas"), ...photoOnly])).toBe("translated");
   });
 
   it("falls back to the template if the model call fails", async () => {

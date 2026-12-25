@@ -59,10 +59,6 @@ const ChatRequestSchema = z.object({
     .max(500),
   conversation_id: z.string().uuid().optional(),
   business_id: z.string().uuid().optional(),
-  // A fallback hint only (e.g. the widget's language toggle) — never forces
-  // a reply language, see generateAiReply/getBusinessContext. Not limited to
-  // es/en: any short language-code-ish string is accepted.
-  language: z.string().min(2).max(10).optional(),
 });
 
 function detectService(messages: ChatMessage[]): string {
@@ -116,6 +112,10 @@ export async function POST(req: NextRequest) {
     // the reply text plus a structured needs-human signal (customer asked
     // for a person / AI unsure / complaint), which is applied to the
     // conversation before the reply is returned.
+    //
+    // No fallback language is ever passed (undefined below), exactly like
+    // the WhatsApp/Instagram webhook: the language comes from the customer's
+    // messages, else from the business's default_language.
     const generateAiReply = async (
       ...args: Parameters<typeof generateAiReplyDetailed>
     ): Promise<string> => {
@@ -141,8 +141,7 @@ export async function POST(req: NextRequest) {
 
       if (conversation && conversation.ai_enabled === false) {
         // Fixed text, but still in the conversation's language — same rules
-        // as AI replies, falling back to the widget toggle, then the
-        // business's default_language.
+        // as AI replies, falling back to the business's default_language.
         const { data: languageSettings } = await supabaseAdmin
           .from("businesses")
           .select("default_language")
@@ -150,7 +149,7 @@ export async function POST(req: NextRequest) {
           .maybeSingle();
         const language = establishConversationLanguage(
           messages,
-          parsed.data.language || languageSettings?.default_language || "es",
+          languageSettings?.default_language || "es",
         );
 
         return NextResponse.json({
@@ -199,7 +198,7 @@ export async function POST(req: NextRequest) {
       const reply = await generateAiReply(
         businessId,
         messages,
-        parsed.data.language,
+        undefined,
       );
       return NextResponse.json({ reply });
     }
@@ -281,7 +280,7 @@ export async function POST(req: NextRequest) {
         const reply = await generateAiReply(
           businessId,
           messages,
-          parsed.data.language,
+          undefined,
           null,
           null,
           null,
@@ -301,7 +300,7 @@ export async function POST(req: NextRequest) {
         const reply = await generateAiReply(
           businessId,
           messages,
-          parsed.data.language,
+          undefined,
           null,
           null,
           null,
@@ -321,7 +320,7 @@ export async function POST(req: NextRequest) {
       const reply = await generateAiReply(
         businessId,
         messages,
-        parsed.data.language,
+        undefined,
         null,
         null,
         null,
@@ -350,7 +349,7 @@ export async function POST(req: NextRequest) {
       const reply = await generateAiReply(
         businessId,
         messages,
-        parsed.data.language,
+        undefined,
         null,
         null,
         null,
@@ -372,7 +371,7 @@ export async function POST(req: NextRequest) {
       const reply = await generateAiReply(
         businessId,
         messages,
-        parsed.data.language,
+        undefined,
         null,
         null,
         null,
@@ -494,7 +493,7 @@ export async function POST(req: NextRequest) {
         const reply = await generateAiReply(
           businessId,
           messages,
-          parsed.data.language,
+          undefined,
           null,
           null,
           null,
@@ -523,7 +522,7 @@ export async function POST(req: NextRequest) {
         const reply = await generateAiReply(
           businessId,
           messages,
-          parsed.data.language,
+          undefined,
           null,
           null,
           {
@@ -550,7 +549,7 @@ export async function POST(req: NextRequest) {
         const reply = await generateAiReply(
           businessId,
           messages,
-          parsed.data.language,
+          undefined,
           null,
           schedulingGapWarning,
         );
@@ -596,7 +595,7 @@ export async function POST(req: NextRequest) {
         const reply = await generateAiReply(
           businessId,
           messages,
-          parsed.data.language,
+          undefined,
           null,
           null,
           null,
@@ -661,7 +660,7 @@ export async function POST(req: NextRequest) {
     const reply = await generateAiReply(
       businessId,
       messages,
-      parsed.data.language,
+      undefined,
       existingAppointment
         ? {
             date: existingAppointment.appointment_date,

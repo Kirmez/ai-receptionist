@@ -29,6 +29,7 @@ const translations: Record<
     saving: string;
     minimize: string;
     openChat: string;
+    newChat: string;
   }
 > = {
   es: {
@@ -47,6 +48,7 @@ const translations: Record<
     saving: "Guardando...",
     minimize: "Minimizar chat",
     openChat: "Abrir chat",
+    newChat: "Nuevo chat",
   },
   en: {
     headerTitle: "Clinic Assistant",
@@ -64,6 +66,7 @@ const translations: Record<
     saving: "Saving...",
     minimize: "Minimize chat",
     openChat: "Open chat",
+    newChat: "New chat",
   },
 };
 
@@ -110,7 +113,14 @@ export default function ChatWidget({
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ text: userText }),
+        body: JSON.stringify({
+          text: userText,
+          business_id: businessId,
+          history: [
+            ...messages.filter((msg) => msg.role === "user").map((msg) => msg.content),
+            userText,
+          ],
+        }),
       });
 
       const extractData = await extractRes.json();
@@ -175,8 +185,7 @@ export default function ChatWidget({
         ...currentMessages,
         {
           role: "assistant",
-          content:
-            "Perfect, I saved your contact details. Our team will contact you soon.",
+          content: extractData.confirmation,
         },
       ]);
     } catch (error) {
@@ -295,6 +304,18 @@ export default function ChatWidget({
     initializeConversation();
   }, [businessId]);
 
+  /** Starts from scratch: a new visitor id means the next message opens a new
+   * conversation, with none of the old one's history or language. The old
+   * conversation stays in the dashboard. */
+  function startNewChat() {
+    const newVisitorId = crypto.randomUUID();
+    localStorage.setItem("ai_receptionist_visitor_id", newVisitorId);
+    setVisitorId(newVisitorId);
+    setConversationId(null);
+    setMessages([{ role: "assistant", content: t.greeting }]);
+    setInput("");
+  }
+
   /** Creates the conversation on first actual use (the visitor's first
    * message) rather than eagerly on mount — see initializeConversation's
    * comment above. Safe to call every time: returns the existing id once
@@ -382,7 +403,6 @@ export default function ChatWidget({
           messages: newMessages,
           conversation_id: targetConversationId,
           business_id: businessId,
-          language,
         }),
       });
 
@@ -534,6 +554,15 @@ export default function ChatWidget({
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={startNewChat}
+            disabled={initializing || loading}
+            className="rounded-md px-2 py-1 text-xs font-medium text-gray-300 transition hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {t.newChat}
+          </button>
+
           <div className="flex gap-1 rounded-lg bg-white/10 p-1">
             <button
               type="button"
