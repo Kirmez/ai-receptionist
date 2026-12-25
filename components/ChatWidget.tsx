@@ -176,7 +176,7 @@ export default function ChatWidget({
         {
           role: "assistant",
           content:
-            "Perfect, I saved your contact details. The clinic will contact you soon.",
+            "Perfect, I saved your contact details. Our team will contact you soon.",
         },
       ]);
     } catch (error) {

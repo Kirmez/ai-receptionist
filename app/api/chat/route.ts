@@ -275,7 +275,7 @@ export async function POST(req: NextRequest) {
       if (result.ok) {
         if (process.env.USE_MOCK_AI === "true") {
           return NextResponse.json({
-            reply: `Perfect, your appointment has been created for ${pendingBooking.date} at ${pendingBooking.time}. The clinic will contact you to confirm.`,
+            reply: `Perfect, your appointment has been created for ${pendingBooking.date} at ${pendingBooking.time}. Our team will contact you to confirm.`,
           });
         }
         const reply = await generateAiReply(
@@ -295,7 +295,7 @@ export async function POST(req: NextRequest) {
         if (process.env.USE_MOCK_AI === "true") {
           return NextResponse.json({
             reply:
-              "You already have an active appointment from this conversation. The clinic will contact you to confirm it.",
+              "You already have an active appointment from this conversation. Our team will contact you to confirm it.",
           });
         }
         const reply = await generateAiReply(

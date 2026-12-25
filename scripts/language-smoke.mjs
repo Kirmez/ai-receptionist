@@ -17,7 +17,10 @@
  *   node scripts/language-smoke.mjs --base-url http://localhost:3000 --business-id <uuid>
  *   (or set SMOKE_BASE_URL / SMOKE_BUSINESS_ID)
  *
- * Exits 1 if any reply is in the wrong language.
+ * It also checks that the AI speaks as the business: "our team", never
+ * "your team". Run only those checks with --only voice.
+ *
+ * Exits 1 if any reply is in the wrong language or voice.
  */
 import { francAll } from "franc-min";
 
@@ -83,10 +86,16 @@ async function chat(messages) {
 
 const results = [];
 
+// The AI speaks as the business, so staff are "our team", never "your team".
+const YOUR_TEAM_RE =
+  /(?<!\p{L})(?:your (?:team|staff)|(?:tu|vuestro|su) equipo|ваш\p{L}* (?:команд|сотрудник|специалист)\p{L}*|votre équipe|(?:ihr|euer|dein)\p{L}* team)(?!\p{L})/iu;
+const ONLY = arg("only");
+
 /** Plays `turns` (user messages) one by one, sending the growing history,
  * and checks each AI reply against `expected[i]` (null = don't check).
  * `prefix` is earlier history (e.g. a booking confirmation). */
 async function scenario(name, turns, expected, prefix = []) {
+  if (ONLY && !name.startsWith(ONLY)) return;
   console.log(`\n▶ ${name}`);
   const history = [...prefix];
   for (const m of prefix) console.log(`   ${m.role === "user" ? "Customer" : "AI (earlier)"}: ${m.content}`);
@@ -96,11 +105,13 @@ async function scenario(name, turns, expected, prefix = []) {
     history.push(a(reply));
     const got = replyLanguage(reply);
     const want = expected[i];
-    const pass = want === null || got === want;
-    results.push({ name: `${name} #${i + 1}`, pass, want, got });
+    const wrongVoice = reply.match(YOUR_TEAM_RE)?.[0];
+    const pass = (want === null || got === want) && !wrongVoice;
+    if (wrongVoice) console.log(`   ✗ says "${wrongVoice}" instead of "our team"`);
+    results.push({ name: `${name} #${i + 1}`, pass, want, got, wrongVoice });
     console.log(`   Customer: ${turns[i]}`);
     console.log(`   AI      : ${reply.replace(/\s+/g, " ")}`);
-    if (want !== null) console.log(`   ${pass ? "✓" : "✗"} expected ${NAMES[want] || want}, got ${NAMES[got] || got}`);
+    if (want !== null) console.log(`   ${got === want ? "✓" : "✗"} expected ${NAMES[want] || want}, got ${NAMES[got] || got}`);
   }
 }
 
@@ -144,9 +155,18 @@ await scenario(
   [u("¿Cuánto cuesta el Botox?"), a("Ahora mismo tenemos un 20% de descuento en Botox: serían 200 € en lugar de 250 €.")],
 );
 
+for (const [lang, person, unknown] of [
+  ["ru", "Могу я поговорить с человеком?", "У вас есть детская комната?"],
+  ["es", "¿Puedo hablar con una persona?", "¿Tenéis sala para niños?"],
+  ["en", "Can I speak to a person?", "Do you have a children's play area?"],
+]) {
+  await scenario(`voice: ask for a person (${lang})`, [person], [lang]);
+  await scenario(`voice: question the AI can't answer (${lang})`, [unknown], [lang]);
+}
+
 const failed = results.filter((r) => !r.pass);
-console.log(`\n${results.length - failed.length}/${results.length} replies in the expected language`);
+console.log(`\n${results.length - failed.length}/${results.length} replies in the expected language and voice`);
 if (failed.length) {
-  for (const f of failed) console.log(`  ✗ ${f.name}: expected ${f.want}, got ${f.got}`);
+  for (const f of failed) console.log(`  ✗ ${f.name}: ${f.wrongVoice ? `says "${f.wrongVoice}"` : `expected ${f.want}, got ${f.got}`}`);
   process.exit(1);
 }

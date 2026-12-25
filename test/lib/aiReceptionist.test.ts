@@ -635,14 +635,63 @@ describe("photo rule matches whether anyone actually reviews photos", () => {
   it("hand-off off + booking on: no promise of a review, no photo invite", async () => {
     const context = await getBusinessContext(BUSINESS_ID, [user("hola")]);
     expect(context).toContain("explain that you can't view photos");
-    expect(context).not.toContain("a member of the team reviews them");
+    expect(context).not.toContain("a member of our team reviews them");
   });
 
   it("hand-off off + booking off (quote-from-photo flow): team reviews photos", async () => {
     setMocks({ business: { booking_enabled: false } });
     const context = await getBusinessContext(BUSINESS_ID, [user("hola")]);
-    expect(context).toContain("a member of the team reviews them");
+    expect(context).toContain("a member of our team reviews them");
     expect(context).not.toContain("explain that you can't view photos");
+  });
+});
+
+describe("voice: the AI speaks as the business", () => {
+  const OUTSIDER = /\byour (own )?(team|staff)\b|\b(tu|vuestro|su) equipo\b|ваш\S* (команд|сотрудник)|\b(a member of )?the team\b|\ba team member\b/i;
+  // The rule itself is the one place allowed to name the wrong form.
+  const withoutRule = (text: string) => text.replace(/Never say "your team"/g, "");
+
+  it.each([
+    ["Russian", "Могу я поговорить с человеком?"],
+    ["Spanish", "¿Puedo hablar con una persona?"],
+    ["English", "Can I speak to a person?"],
+  ])("hand-off question in %s: told to say 'our team', nothing says otherwise", async (language, question) => {
+    const { generateAiReplyDetailed } = await import("@/lib/aiReceptionist");
+    await generateAiReplyDetailed(BUSINESS_ID, [user(question)]);
+    const { instructions } = openaiCreateMock.mock.calls[0][0];
+    expect(instructions).toContain(`Reply in ${language}`);
+    expect(instructions).toContain("You speak on behalf of Beauty Clinic Madrid");
+    expect(instructions).toContain("наша команда");
+    expect(instructions).toMatch(/a member of\s+our team will reply here soon/);
+    expect(withoutRule(instructions)).not.toMatch(OUTSIDER);
+  });
+
+  it.each([
+    ["booking on, photo hand-off on", { photo_handoff_enabled: true }],
+    ["booking off", { booking_enabled: false }],
+  ])("no outsider wording with %s", async (_name, business) => {
+    setMocks({ business });
+    const context = await getBusinessContext(BUSINESS_ID, [user("hola")]);
+    expect(withoutRule(context)).not.toMatch(OUTSIDER);
+  });
+
+  it.each([
+    { type: "booked", date: "2026-12-28", time: "11:00" } as const,
+    { type: "duplicate" } as const,
+  ])("booking message ($type) says our team will be in touch", async (outcome) => {
+    const { generateAiReplyDetailed } = await import("@/lib/aiReceptionist");
+    await generateAiReplyDetailed(BUSINESS_ID, [user("sí")], undefined, null, null, null, null, outcome);
+    const { instructions } = openaiCreateMock.mock.calls[0][0];
+    expect(instructions).toMatch(/our team will (contact them|be in touch)/);
+    expect(withoutRule(instructions)).not.toMatch(OUTSIDER);
+  });
+
+  it("the photo translation prompt also carries the rule", async () => {
+    const { generatePhotoHandoffReply } = await import("@/lib/aiReceptionist");
+    await generatePhotoHandoffReply(BUSINESS_ID, [user("Сколько стоит пилинг?")]);
+    const { instructions } = openaiCreateMock.mock.calls[0][0];
+    expect(instructions).toContain("наша команда");
+    expect(withoutRule(instructions)).not.toMatch(OUTSIDER);
   });
 });
 
