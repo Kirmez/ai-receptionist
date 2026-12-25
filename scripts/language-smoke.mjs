@@ -38,7 +38,7 @@ if (!BUSINESS_ID) {
   process.exit(2);
 }
 
-const NAMES = { es: "Spanish", en: "English", ru: "Russian", fr: "French" };
+const NAMES = { es: "Spanish", en: "English", ru: "Russian", fr: "French", uk: "Ukrainian" };
 const FRANC = { spa: "es", eng: "en", rus: "ru", fra: "fr", por: "pt", ita: "it", deu: "de" };
 
 // Very common short words per language. Counting these is more reliable
@@ -54,7 +54,7 @@ const STOPWORDS = {
 
 /** Language of an AI reply. */
 function replyLanguage(text) {
-  if ((text.match(/[Ѐ-ӿ]/g) || []).length > 10) return "ru";
+  if ((text.match(/[Ѐ-ӿ]/g) || []).length > 10) return /[іїєґ]/i.test(text) ? "uk" : "ru";
 
   const tokens = text.toLowerCase().match(/\p{L}+/gu) || [];
   const scores = Object.entries(STOPWORDS)
@@ -158,6 +158,7 @@ await scenario(
 
 await scenario("chat: new conversation (es)", ["Hola, ¿qué tratamientos tenéis?"], ["es"]);
 await scenario("chat: new conversation (ru)", ["Здравствуйте, какие у вас есть услуги?"], ["ru"]);
+await scenario("chat: new conversation (uk)", ["Добрий день, хочу записатися"], ["uk"]);
 await scenario("chat: new conversation (en)", ["Hi, what treatments do you have?"], ["en"]);
 await scenario("chat: full sentence (es)", ["Me interesa una limpieza facial", "Perfecto, thanks"], ["es", "es"]);
 await scenario("chat: full sentence (en)", ["I'm interested in fillers", "ok perfect"], ["en", "en"]);

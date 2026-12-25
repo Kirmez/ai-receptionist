@@ -8,6 +8,7 @@ const MESSAGES: Record<string, string> = {
   es: "Perfecto, he guardado tus datos de contacto. Nuestro equipo te contactará pronto.",
   en: "Perfect, I saved your contact details. Our team will contact you soon.",
   ru: "Отлично, ваши контактные данные сохранены. Наша команда скоро с вами свяжется.",
+  uk: "Чудово, ваші контактні дані збережено. Наша команда незабаром з вами зв'яжеться.",
   fr: "Parfait, j'ai enregistré vos coordonnées. Notre équipe vous contactera bientôt.",
   de: "Perfekt, ich habe Ihre Kontaktdaten gespeichert. Unser Team wird sich bald bei Ihnen melden.",
   it: "Perfetto, ho salvato i tuoi dati di contatto. Il nostro team ti contatterà presto.",

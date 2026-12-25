@@ -117,6 +117,49 @@ describe("full sentences are never treated as unclear", () => {
   });
 });
 
+describe("Cyrillic is not always Russian", () => {
+  const resolve = (...texts: string[]) => resolveConversationLanguage(texts.map(u), "es");
+
+  it.each([
+    ["Добрий день, хочу записатися", "uk"],
+    ["Скільки коштує ботокс?", "uk"],
+    ["Чи є вільний час завтра?", "uk"],
+    ["Привіт", "uk"],
+    ["Здравствуйте, хочу записаться", "ru"],
+    ["Хочу записаться", "ru"],
+    ["Привет, сколько стоит чистка?", "ru"],
+  ])("'%s' → %s, also right after another language", (text, language) => {
+    for (const texts of [[text], ["How much is it?", text], ["Сколько стоит?", text], ["Скільки коштує?", text]]) {
+      expect(resolve(...texts)).toEqual({ language, modelDecides: false });
+    }
+  });
+
+  it.each([
+    ["Bulgarian", "Здравейте, искам да запиша час"],
+    ["Bulgarian", "Как мога да запиша час"],
+    ["Serbian", "Добар дан, где се налазите"],
+    ["Belarusian", "Добры дзень, хачу запісацца"],
+    ["Russian", "Нужна чистка лица"],
+  ])("%s sentence '%s' is left to the model", (_language, text) => {
+    expect(resolve(text).modelDecides).toBe(true);
+    expect(resolve("How much is it?", text).modelDecides).toBe(true);
+  });
+
+  it.each(["спасибо", "Спасибо большое", "ок", "Анна", "Анна Иванова", "Дякую", "да"])(
+    "unclear '%s' keeps the current language, or Russian in a new chat",
+    (text) => {
+      expect(resolve("How much is it?", text)).toEqual({ language: "en", modelDecides: false });
+      expect(resolve("Скільки коштує?", text)).toEqual({ language: "uk", modelDecides: false });
+      expect(resolve(text)).toEqual({ language: "ru", modelDecides: false });
+    },
+  );
+
+  it("switches to and from Ukrainian on request", () => {
+    expect(resolve("Говоріть українською, будь ласка", "ок").language).toBe("uk");
+    expect(resolve("Hello", "Can you answer in Ukrainian?").language).toBe("uk");
+  });
+});
+
 describe("rule 2 — ambiguous messages keep the established language", () => {
   it("start in English (business default Spanish), then a phone number → stays English", () => {
     expect(replay(["How much does botox cost?", "612 345 678"], "es")).toEqual(["en", "en"]);

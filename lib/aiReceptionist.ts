@@ -133,6 +133,7 @@ const LANGUAGE_NAMES: Record<string, string> = {
   es: "Spanish",
   en: "English",
   ru: "Russian",
+  uk: "Ukrainian",
   fr: "French",
   de: "German",
   it: "Italian",
@@ -297,7 +298,7 @@ ${modelDecides ? modelDecidesLanguageRules(resolvedLanguageName) : `Language (al
 Voice (critical — applies to every message, in every language):
 - You speak on behalf of ${business.name}, as part of it: "we", "us", "our".
 - When you mention staff, say "our team" in the reply language: "nuestro
-  equipo" (Spanish), "наша команда" (Russian, in the right case), "notre
+  equipo" (Spanish), "наша команда" (Russian and Ukrainian, in the right case), "notre
   équipe" (French), "unser Team" (German), "il nostro team" (Italian),
   "a nossa equipa" (Portuguese). Never say "your team": staff work for
   the business, not for the customer.
@@ -364,10 +365,11 @@ function modelDecidesLanguageRules(currentLanguageName: string): string {
   return `Language (critical):
 - Reply in the language the customer's latest message is written in, for
   this entire message. Look only at the customer's own words, not at your
-  earlier replies or at the language of the data above.
+  earlier replies or at the language of the data above. Cyrillic text is
+  not always Russian: it can be Ukrainian, Bulgarian, Serbian, etc.
 - If the latest message has no language of its own (only a name, number,
   time, price, emoji, treatment or brand name, or a word like "ok",
-  "thanks" or "gracias"), use the language of the customer's most recent
+  "thanks", "gracias" or "спасибо"), use the language of the customer's most recent
   full sentence instead.
 - If you still can't tell, reply in ${currentLanguageName}.`;
 }

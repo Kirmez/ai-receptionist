@@ -5,7 +5,17 @@ import { useEffect, useState } from "react";
 type Message = {
   role: "user" | "assistant";
   content: string;
+  /** A notice shown by the widget itself (e.g. "please wait"), not part of
+   * the conversation: never sent to the AI or saved. */
+  isNotice?: boolean;
 };
+
+/** A failed request to our API. Only the status matters to the visitor. */
+class RequestError extends Error {
+  constructor(readonly status: number) {
+    super(`Request failed (${status})`);
+  }
+}
 
 type Language = "es" | "en";
 
@@ -30,6 +40,10 @@ const translations: Record<
     minimize: string;
     openChat: string;
     newChat: string;
+    tooManyMessages: string;
+    genericError: string;
+    phoneRequired: string;
+    leadSaved: string;
   }
 > = {
   es: {
@@ -49,6 +63,11 @@ const translations: Record<
     minimize: "Minimizar chat",
     openChat: "Abrir chat",
     newChat: "Nuevo chat",
+    tooManyMessages:
+      "Has enviado muchos mensajes seguidos. Espera un momento y vuelve a intentarlo.",
+    genericError: "Ha habido un problema. Inténtalo de nuevo.",
+    phoneRequired: "El teléfono es obligatorio.",
+    leadSaved: "Contacto guardado correctamente.",
   },
   en: {
     headerTitle: "Clinic Assistant",
@@ -67,6 +86,11 @@ const translations: Record<
     minimize: "Minimize chat",
     openChat: "Open chat",
     newChat: "New chat",
+    tooManyMessages:
+      "You've sent a lot of messages in a row. Please wait a moment and try again.",
+    genericError: "Something went wrong. Please try again.",
+    phoneRequired: "Phone is required.",
+    leadSaved: "Contact saved successfully.",
   },
 };
 
@@ -106,6 +130,15 @@ export default function ChatWidget({
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [initializing, setInitializing] = useState(true);
 
+  /** The real conversation, without the widget's own notices. */
+  const conversationMessages = messages.filter((message) => !message.isNotice);
+
+  function errorText(error: unknown): string {
+    return error instanceof RequestError && error.status === 429
+      ? t.tooManyMessages
+      : t.genericError;
+  }
+
   async function tryAutoSaveLead(userText: string, targetConversationId: string) {
     try {
       const extractRes = await fetch("/api/extract-lead", {
@@ -117,7 +150,7 @@ export default function ChatWidget({
           text: userText,
           business_id: businessId,
           history: [
-            ...messages.filter((msg) => msg.role === "user").map((msg) => msg.content),
+            ...conversationMessages.filter((msg) => msg.role === "user").map((msg) => msg.content),
             userText,
           ],
         }),
@@ -132,7 +165,7 @@ export default function ChatWidget({
       const extractedLead = extractData.lead;
 
       const message = [
-        ...messages,
+        ...conversationMessages,
         { role: "user" as const, content: userText },
       ]
         .map((msg) => `${msg.role}: ${msg.content}`)
@@ -340,7 +373,7 @@ export default function ChatWidget({
 
     if (!res.ok) {
       console.error("Could not create conversation:", data);
-      return null;
+      throw new RequestError(res.status);
     }
 
     const id = data.conversation.id as string;
@@ -378,22 +411,22 @@ export default function ChatWidget({
 
     if (!text || loading || initializing) return;
 
-    const targetConversationId = await ensureConversationId();
-    if (!targetConversationId) return;
-
     const newMessages: Message[] = [
-      ...messages,
+      ...conversationMessages,
       { role: "user", content: text },
     ];
 
     setMessages(newMessages);
-    await saveConversationMessage("user", text, targetConversationId);
     setInput("");
     setLoading(true);
 
-    tryAutoSaveLead(text, targetConversationId);
-
     try {
+      const targetConversationId = await ensureConversationId();
+      if (!targetConversationId) throw new Error("No conversation");
+
+      await saveConversationMessage("user", text, targetConversationId);
+      tryAutoSaveLead(text, targetConversationId);
+
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: {
@@ -410,10 +443,11 @@ export default function ChatWidget({
 
       if (!res.ok) {
         console.error("Chat API error response:", data);
-        throw new Error(data.error || "Chat request failed");
+        throw new RequestError(res.status);
       }
 
-      const assistantReply = data.reply || "Sorry, I could not answer.";
+      if (!data.reply) throw new Error("Empty reply");
+      const assistantReply: string = data.reply;
 
       setMessages([
         ...newMessages,
@@ -431,7 +465,8 @@ export default function ChatWidget({
         ...newMessages,
         {
           role: "assistant",
-          content: "Something went wrong. Check the terminal error.",
+          content: errorText(error),
+          isNotice: true,
         },
       ]);
     } finally {
@@ -441,13 +476,13 @@ export default function ChatWidget({
 
   async function saveLead() {
     if (!leadPhone.trim()) {
-      alert("Phone is required.");
+      alert(t.phoneRequired);
       return;
     }
 
     setLeadSaving(true);
 
-    const message = messages
+    const message = conversationMessages
       .map((msg) => `${msg.role}: ${msg.content}`)
       .join("\n");
 
@@ -471,7 +506,7 @@ export default function ChatWidget({
 
       if (!res.ok) {
         console.error("Lead save error:", data);
-        throw new Error(data.error || "Could not save lead");
+        throw new RequestError(res.status);
       }
 
       if (visitorId && data.lead?.id) {
@@ -503,7 +538,7 @@ export default function ChatWidget({
         }
       }
 
-      alert("Lead saved successfully.");
+      alert(t.leadSaved);
 
       setLeadName("");
       setLeadPhone("");
@@ -511,7 +546,7 @@ export default function ChatWidget({
       setLeadPreferredDate("");
     } catch (error) {
       console.error("Lead request failed:", error);
-      alert("Could not save lead. Check terminal.");
+      alert(errorText(error));
     } finally {
       setLeadSaving(false);
     }

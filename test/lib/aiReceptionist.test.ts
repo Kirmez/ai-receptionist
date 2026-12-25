@@ -170,6 +170,14 @@ describe("getBusinessContext", () => {
     expect(context).toMatch(/Reply in English/i);
   });
 
+  it.each([
+    ["Добрий день, хочу записатися", "Reply in Ukrainian for this entire message"],
+    ["Здравствуйте, хочу записаться", "Reply in Russian for this entire message"],
+    ["Здравейте, искам да запиша час", "Cyrillic text is\n  not always Russian"],
+  ])("Cyrillic '%s' → '%s'", async (text, instruction) => {
+    expect(await getBusinessContext(BUSINESS_ID, [user(text)])).toContain(instruction);
+  });
+
   it("lets the model decide the language of a sentence code isn't sure about", async () => {
     const context = await getBusinessContext(BUSINESS_ID, [user("Tratamiento para manchas")]);
     expect(context).toContain("Reply in the language the customer's latest message is written in");

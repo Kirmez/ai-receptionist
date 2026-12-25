@@ -9,6 +9,7 @@ const MESSAGES: Record<string, string> = {
   es: "Un miembro de nuestro equipo te responderá en breve.",
   en: "Our team will be with you shortly.",
   ru: "Сотрудник нашей команды скоро вам ответит.",
+  uk: "Співробітник нашої команди незабаром вам відповість.",
   fr: "Un membre de notre équipe va vous répondre sous peu.",
   de: "Ein Mitglied unseres Teams wird Ihnen in Kürze antworten.",
   it: "Un membro del nostro team ti risponderà a breve.",
