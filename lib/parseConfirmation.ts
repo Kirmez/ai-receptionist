@@ -1,3 +1,6 @@
+import { isUkrainianConversation } from "@/lib/detectLanguage";
+import type { ChatMessage } from "@/types/chat";
+
 /**
  * Detects a bare "yes"/"no" reply confirming or declining a pending
  * appointment proposal (see lib/pendingBooking.ts). Deliberately anchored
@@ -11,7 +14,7 @@
  * philosophy as lib/detectLanguage.ts's language-switching thresholds.
  *
  * Covers the languages lib/detectLanguage.ts can establish for a
- * conversation (en, es, ru, fr, de, it, pt).
+ * conversation (en, es, ru, uk, fr, de, it, pt).
  */
 const TRAILING = /[\s.!¡?¿,]*$/;
 
@@ -35,13 +38,28 @@ const NEGATIVE_WORDS =
   "non|annuler|" +
   "nein|abbrechen|" +
   "no|annulla|" +
-  "нет|отмена";
+  "нет|отмена|" +
+  "ні(?:[\\s,.!]+дякую)?";
 
 const AFFIRMATIVE_PATTERN = anchored(AFFIRMATIVE_WORDS);
 const NEGATIVE_PATTERN = anchored(NEGATIVE_WORDS);
 
-export function isAffirmativeConfirmation(text: string): boolean {
-  return AFFIRMATIVE_PATTERN.test(text.trim());
+/**
+ * "Так" is "yes" in Ukrainian but "so / well" in Russian ("Так, подождите"),
+ * so it only counts in a Ukrainian conversation, and only as a short answer
+ * on its own: any other word after it, or a question mark, and it doesn't.
+ */
+const UKRAINIAN_YES_PATTERN =
+  /^так(?:[\s,.!]+(?:так|підтверджую|звісно|звичайно|(?:все )?(?:вірно|правильно)|добре|дякую|будь ласка))?[\s.!,]*$/iu;
+
+/** `messages` is the conversation so far, including `text` itself. */
+export function isAffirmativeConfirmation(
+  text: string,
+  messages: ChatMessage[] = [],
+): boolean {
+  const answer = text.trim();
+  if (AFFIRMATIVE_PATTERN.test(answer)) return true;
+  return UKRAINIAN_YES_PATTERN.test(answer) && isUkrainianConversation(messages);
 }
 
 export function isNegativeConfirmation(text: string): boolean {

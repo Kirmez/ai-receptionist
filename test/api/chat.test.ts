@@ -367,6 +367,35 @@ describe("POST /api/chat — confirming or declining a pending booking", () => {
     expect(body.reply).toContain("2027-07-19");
   });
 
+  it.each([
+    ["Добрий день, хочу записатися", "так", true],
+    ["Добрий день, хочу записатися", "так, підтверджую", true],
+    ["Здравствуйте, хочу записаться", "так", false],
+    ["Здравствуйте, хочу записаться", "Так, подождите", false],
+    ["Здравствуйте, хочу записаться", "Так а сколько стоит?", false],
+  ])("after '%s', '%s' books: %s", async (first, answer, books) => {
+    createAppointmentMock.mockResolvedValue({ ok: true, status: 200 });
+
+    await POST(
+      chatRequest({
+        messages: [...userMessages(first), ...userMessages(answer)],
+        conversation_id: CONVERSATION_ID,
+      }),
+    );
+
+    expect(createAppointmentMock).toHaveBeenCalledTimes(books ? 1 : 0);
+    expect(clearPendingBookingMock).toHaveBeenCalledTimes(books ? 1 : 0);
+  });
+
+  it.each(["ні", "ні, дякую"])("'%s' declines the proposal", async (answer) => {
+    await POST(
+      chatRequest({ messages: userMessages(answer), conversation_id: CONVERSATION_ID }),
+    );
+
+    expect(createAppointmentMock).not.toHaveBeenCalled();
+    expect(clearPendingBookingMock).toHaveBeenCalled();
+  });
+
   it("does not book and clears the proposal on a negative reply", async () => {
     const res = await POST(
       chatRequest({

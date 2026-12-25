@@ -59,3 +59,64 @@ describe("isNegativeConfirmation", () => {
     expect(isNegativeConfirmation("sí")).toBe(false);
   });
 });
+
+describe("Ukrainian 'так' / 'ні'", () => {
+  const user = (content: string) => ({ role: "user" as const, content });
+  const assistant = (content: string) => ({ role: "assistant" as const, content });
+  const confirms = (text: string, ...earlier: ReturnType<typeof user | typeof assistant>[]) =>
+    isAffirmativeConfirmation(text, [...earlier, user(text)]);
+
+  const UKRAINIAN = [user("Добрий день, хочу записатися"), assistant("Підтверджуєте запис?")];
+  const RUSSIAN = [user("Здравствуйте, хочу записаться"), assistant("Подтверждаете запись?")];
+
+  const YES = ["так", "Так", "так!", "Так.", "так, підтверджую", "Так, звісно", "так, все вірно"];
+  const NOT_YES = [
+    "Так, подождите",
+    "Так а сколько стоит?",
+    "Так, а скільки коштує?",
+    "Так, але краще о 13:00",
+    "Так?",
+    "не так",
+    "такий",
+  ];
+
+  it.each(YES)("'%s' confirms in a Ukrainian conversation", (text) => {
+    expect(confirms(text, ...UKRAINIAN)).toBe(true);
+  });
+
+  it.each([...YES, ...NOT_YES])("'%s' never confirms in a Russian conversation", (text) => {
+    expect(confirms(text, ...RUSSIAN)).toBe(false);
+  });
+
+  it.each(NOT_YES)("'%s' doesn't confirm in a Ukrainian conversation either", (text) => {
+    expect(confirms(text, ...UKRAINIAN)).toBe(false);
+  });
+
+  it("follows the current language when the customer switches", () => {
+    expect(confirms("так", ...UKRAINIAN, ...RUSSIAN)).toBe(false);
+    expect(confirms("так", ...RUSSIAN, ...UKRAINIAN)).toBe(true);
+  });
+
+  it("needs the AI's Ukrainian reply when the customer's language is uncertain", () => {
+    const unsure = user("Нужна чистка лица");
+    expect(confirms("так", ...UKRAINIAN, unsure, assistant("Вы подтверждаете запись?"))).toBe(false);
+    expect(confirms("так", user("28/12 о 10:00 ботокс, Марія"), assistant("Підтверджуєте її?"))).toBe(true);
+  });
+
+  it("doesn't confirm in other languages or without the conversation", () => {
+    expect(confirms("так", user("Hola, quiero una cita"))).toBe(false);
+    expect(isAffirmativeConfirmation("так")).toBe(false);
+  });
+
+  it("'ні' and 'ні, дякую' decline, longer messages don't", () => {
+    for (const text of ["ні", "Ні!", "ні, дякую", "Ні дякую."]) {
+      expect(isNegativeConfirmation(text)).toBe(true);
+    }
+    expect(isNegativeConfirmation("ні, краще о 13:00")).toBe(false);
+  });
+
+  it("Russian 'да' and 'нет' still work", () => {
+    expect(confirms("да", ...RUSSIAN)).toBe(true);
+    expect(isNegativeConfirmation("нет")).toBe(true);
+  });
+});

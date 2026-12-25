@@ -478,6 +478,40 @@ describe("handleInboundMessage — pending booking confirmation", () => {
     );
   });
 
+  it.each([
+    ["Добрий день, хочу записатися", "так", true],
+    ["Здравствуйте, хочу записаться", "так", false],
+    ["Здравствуйте, хочу записаться", "Так, подождите", false],
+    ["Здравствуйте, хочу записаться", "Так а сколько стоит?", false],
+  ])("after '%s', '%s' books: %s", async (first, answer, books) => {
+    setDefaultMocks({
+      historyMessages: [
+        { role: "user", content: first },
+        { role: "user", content: answer },
+      ],
+    });
+    getPendingBookingMock.mockResolvedValueOnce({
+      date: "2027-06-10",
+      time: "14:00",
+      service: "Botox",
+      phone: "+34612345678",
+      name: "Laura",
+    });
+    createAppointmentMock.mockResolvedValue({ ok: true, status: 200 });
+
+    await handleInboundMessage({
+      businessId: BUSINESS_ID,
+      channel: "whatsapp",
+      externalVisitorId: "34612345678",
+      text: answer,
+      externalMessageId: "wamid.7",
+    });
+
+    expect(getPendingBookingMock).toHaveBeenCalled();
+    expect(createAppointmentMock).toHaveBeenCalledTimes(books ? 1 : 0);
+    expect(clearPendingBookingMock).toHaveBeenCalledTimes(books ? 1 : 0);
+  });
+
   it("clears the pending booking and does not book anything on a negative reply", async () => {
     getPendingBookingMock.mockResolvedValue({
       date: "2027-06-10",

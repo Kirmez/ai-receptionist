@@ -374,3 +374,19 @@ export function establishConversationLanguage(
 ): string {
   return resolveConversationLanguage(messages, fallbackLanguage).language;
 }
+
+/**
+ * Whether the customer's latest message answers a Ukrainian conversation.
+ * That message is left out: "так" says nothing about the language itself.
+ * When the customer's language isn't certain ("28/12 о 10:00, Марія"), the
+ * AI's last reply, written in the customer's language, must be Ukrainian.
+ */
+export function isUkrainianConversation(messages: ChatMessage[]): boolean {
+  const latest = messages.map((message) => message.role).lastIndexOf("user");
+  const earlier = messages.slice(0, Math.max(latest, 0));
+  const { language, modelDecides } = resolveConversationLanguage(earlier);
+  if (!modelDecides) return language === "uk";
+
+  const lastReply = earlier.filter((message) => message.role === "assistant").at(-1)?.content || "";
+  return UKRAINIAN_ONLY.test(lastReply) && !/[ыэёъў]/i.test(lastReply);
+}

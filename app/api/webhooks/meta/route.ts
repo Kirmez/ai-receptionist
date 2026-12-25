@@ -982,7 +982,7 @@ async function generateBookingAwareReply({
   } else if (
     pendingBooking &&
     !hasFreshBookingSignal &&
-    isAffirmativeConfirmation(text)
+    isAffirmativeConfirmation(text, messages)
   ) {
     // Nothing gets booked on the message that merely contains a parseable
     // date/time/service (that was the actual bug: a hypothetical/

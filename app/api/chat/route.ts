@@ -251,7 +251,7 @@ export async function POST(req: NextRequest) {
       pendingBooking &&
       conversationId &&
       !hasFreshBookingSignal &&
-      isAffirmativeConfirmation(lastUserMessage)
+      isAffirmativeConfirmation(lastUserMessage, messages)
     ) {
       // Nothing gets booked on the message that merely contains a parseable
       // date/time/service (that was the actual bug: a hypothetical/
