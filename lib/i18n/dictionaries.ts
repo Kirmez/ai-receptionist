@@ -710,7 +710,7 @@ const en: Dictionary = {
       "Your AI receptionist is live on WhatsApp and replying to messages automatically.",
     notConnectedTitle: "Not connected yet",
     notConnectedDescription:
-      "WhatsApp is set up by the Airila team, not a self-serve connection — contact us to get your WhatsApp number wired up so the AI receptionist can reply there too.",
+      "WhatsApp is set up by the AIrila team, not a self-serve connection — contact us to get your WhatsApp number wired up so the AI receptionist can reply there too.",
   },
   googleCalendar: {
     heading: "Google Calendar",
@@ -1113,7 +1113,7 @@ const es: Dictionary = {
       "Tu recepcionista con IA ya está activa en WhatsApp y responde mensajes automáticamente.",
     notConnectedTitle: "Todavía no conectado",
     notConnectedDescription:
-      "WhatsApp lo configura el equipo de Airila, no es una conexión autoservicio — contáctanos para activar tu número de WhatsApp y que la IA también responda ahí.",
+      "WhatsApp lo configura el equipo de AIrila, no es una conexión autoservicio — contáctanos para activar tu número de WhatsApp y que la IA también responda ahí.",
   },
   googleCalendar: {
     heading: "Google Calendar",

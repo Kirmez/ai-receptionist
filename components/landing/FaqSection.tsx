@@ -12,6 +12,11 @@ const copy = {
         answer: "Todavía no; de momento, WhatsApp e Instagram.",
       },
       {
+        question: "¿Uso mi número de WhatsApp actual?",
+        answer:
+          "Como prefieras: podemos conectar tu número actual o darte uno nuevo solo para el asistente. Si usas tu número actual, lo conectamos a la API oficial de WhatsApp Business y tu equipo responde desde el panel de AIrila; en la demo te explicamos cómo afecta a la app que usáis ahora.",
+      },
+      {
         question: "¿Se integra con otros programas además de Google Calendar, como Altegio?",
         answer: "Todavía no; cuéntanos cuál usas.",
       },
@@ -58,6 +63,11 @@ const copy = {
       {
         question: "Does it work on my clinic's website?",
         answer: "Not yet; for now, WhatsApp and Instagram.",
+      },
+      {
+        question: "Can I use my current WhatsApp number?",
+        answer:
+          "Your choice: we can connect your current number or set up a new one just for the assistant. If you use your current number, we connect it to the official WhatsApp Business API and your team replies from the AIrila dashboard; in the demo we'll explain how this affects the app you use today.",
       },
       {
         question: "Does it integrate with software other than Google Calendar, such as Altegio?",

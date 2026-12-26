@@ -3,7 +3,13 @@ import Link from "next/link";
 import Nav from "@/components/landing/Nav";
 import Footer from "@/components/landing/Footer";
 import Container from "@/components/landing/ui/Container";
-import { BRAND_NAME, CONTACT_EMAIL, CONTACT_LOCATION } from "@/constants/landing";
+import {
+  BRAND_NAME,
+  CONTACT_EMAIL,
+  LEGAL_ENTITY_ADDRESS,
+  LEGAL_ENTITY_NAME,
+  LEGAL_ENTITY_TAX_ID,
+} from "@/constants/landing";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -78,9 +84,10 @@ export default function PrivacyPageEn() {
           <div className="mt-10">
             <Section title="1. Who is the data controller">
               <p>
-                For account and clinic-configuration data, {BRAND_NAME}{" "}
-                ([Legal name], [Tax ID], {CONTACT_LOCATION}) acts as the data
-                controller. For patient data collected in a conversation
+                For account and clinic-configuration data, and for demo
+                requests, the data controller is {LEGAL_ENTITY_NAME}, Tax ID
+                (NIF) {LEGAL_ENTITY_TAX_ID}, with address at{" "}
+                {LEGAL_ENTITY_ADDRESS}, Spain, trading as {BRAND_NAME}. For patient data collected in a conversation
                 (name, phone, treatment of interest, messages), the clinic
                 using {BRAND_NAME} is the data controller, and {BRAND_NAME}{" "}
                 acts as data processor on its behalf.
@@ -104,6 +111,13 @@ export default function PrivacyPageEn() {
                   name, phone, email, treatment of interest, preferred date
                   and the content of the conversation with the AI
                   receptionist.
+                </li>
+                <li>
+                  <span className="font-medium text-charcoal">
+                    Demo request data:
+                  </span>{" "}
+                  name, clinic, email, how you prefer to be contacted and, if
+                  you give them, your phone and what you want to improve.
                 </li>
                 <li>
                   <span className="font-medium text-charcoal">
@@ -139,6 +153,10 @@ export default function PrivacyPageEn() {
                   appointments.
                 </li>
                 <li>
+                  Storing the demo requests you send us through this
+                  website&apos;s form so we can answer you.
+                </li>
+                <li>
                   Maintaining and improving the service&apos;s operation and
                   security.
                 </li>
@@ -152,6 +170,8 @@ export default function PrivacyPageEn() {
                 the contact form, and on the clinic&apos;s legitimate interest in
                 managing its inquiries and appointments. Client clinic data
                 is processed for the performance of the service agreement.
+                Demo requests are processed based on the consent you give when
+                you submit the form.
               </p>
             </Section>
 

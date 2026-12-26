@@ -222,13 +222,12 @@ export default function ChatWidget({
           )}&visitor_id=${encodeURIComponent(storedVisitorId)}&channel=website`,
         );
 
-        const conversationData = await conversationRes.json();
-
+        // Checked before reading the body: a crashed route answers with HTML.
         if (!conversationRes.ok) {
-          throw new Error(
-            conversationData.error || "Could not look up conversation",
-          );
+          throw new Error(`Could not look up conversation (${conversationRes.status})`);
         }
+
+        const conversationData = await conversationRes.json();
 
         const existing = conversationData.conversation as { id: string } | null;
 
@@ -242,11 +241,11 @@ export default function ChatWidget({
           )}`,
         );
 
-        const messagesData = await messagesRes.json();
-
         if (!messagesRes.ok) {
-          throw new Error(messagesData.error || "Could not load messages");
+          throw new Error(`Could not load messages (${messagesRes.status})`);
         }
+
+        const messagesData = await messagesRes.json();
 
         if (messagesData.messages?.length) {
           setMessages(
@@ -264,7 +263,8 @@ export default function ChatWidget({
           );
         }
       } catch (error) {
-        console.error("Conversation initialization failed:", error);
+        // Not fatal: the visitor just starts with an empty chat.
+        console.warn("Previous demo chat not restored:", error);
       } finally {
         setInitializing(false);
       }

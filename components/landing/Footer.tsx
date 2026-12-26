@@ -55,9 +55,11 @@ export default function Footer({ locale = "es" }: { locale?: SiteLocale }) {
               height={627}
               className="h-8 w-auto"
             />
-            <p className="mt-1.5 text-xs font-medium text-violet-deep">
-              {BRAND_TAGLINE}
-            </p>
+            {locale === "en" && (
+              <p className="mt-1.5 text-xs font-medium text-violet-deep">
+                {BRAND_TAGLINE}
+              </p>
+            )}
             <p className="mt-3 max-w-xs text-sm text-charcoal-soft">
               {t.tagline}
             </p>

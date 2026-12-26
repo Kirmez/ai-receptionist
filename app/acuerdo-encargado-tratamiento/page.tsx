@@ -14,7 +14,7 @@ const DPA_CONTACT_EMAIL = "kirill@airila.es";
 export const metadata: Metadata = {
   title: "Acuerdo de Encargado del Tratamiento",
   description:
-    "Acuerdo de Encargado del Tratamiento (DPA) de Airila, en cumplimiento del artículo 28 del RGPD.",
+    "Acuerdo de Encargado del Tratamiento (DPA) de AIrila, en cumplimiento del artículo 28 del RGPD.",
   alternates: {
     canonical: "/acuerdo-encargado-tratamiento",
     languages: {
@@ -181,7 +181,7 @@ export default function DpaPage() {
                 <span className="font-medium text-charcoal">
                   El RESPONSABLE DEL TRATAMIENTO:
                 </span>{" "}
-                el Cliente que contrata los servicios de Airila (en adelante,
+                el Cliente que contrata los servicios de AIrila (en adelante,
                 &ldquo;el Responsable&rdquo;), identificado en los datos de
                 registro de su cuenta.
               </p>
@@ -191,7 +191,7 @@ export default function DpaPage() {
                 </span>{" "}
                 Vadim Ziablov, con NIF Z2810522L, con domicilio en Avenida
                 Rafael Nadal, 11, Esc. 04, Planta 1, Pta. D, 28108 Alcobendas
-                (Madrid), operando bajo el nombre comercial &ldquo;Airila&rdquo;
+                (Madrid), operando bajo el nombre comercial &ldquo;AIrila&rdquo;
                 (en adelante, &ldquo;el Encargado&rdquo;).
               </p>
               <p>

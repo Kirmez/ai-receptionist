@@ -12,7 +12,7 @@ const DPA_CONTACT_EMAIL = "kirill@airila.es";
 export const metadata: Metadata = {
   title: "Data Processing Agreement",
   description:
-    "Airila's Data Processing Agreement (DPA), in compliance with Article 28 of the GDPR.",
+    "AIrila's Data Processing Agreement (DPA), in compliance with Article 28 of the GDPR.",
   alternates: {
     canonical: "/en/acuerdo-encargado-tratamiento",
     languages: {
@@ -179,7 +179,7 @@ export default function DpaPageEn() {
                 <span className="font-medium text-charcoal">
                   THE CONTROLLER:
                 </span>{" "}
-                the Client contracting Airila&apos;s services (the
+                the Client contracting AIrila&apos;s services (the
                 &ldquo;Controller&rdquo;), identified in its account
                 registration details.
               </p>
@@ -189,7 +189,7 @@ export default function DpaPageEn() {
                 </span>{" "}
                 Vadim Ziablov, Tax ID Z2810522L, domiciled at Avenida Rafael
                 Nadal, 11, Esc. 04, Planta 1, Pta. D, 28108 Alcobendas
-                (Madrid), Spain, trading as &ldquo;Airila&rdquo; (the
+                (Madrid), Spain, trading as &ldquo;AIrila&rdquo; (the
                 &ldquo;Processor&rdquo;).
               </p>
               <p>

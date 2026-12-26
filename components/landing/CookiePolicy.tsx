@@ -15,7 +15,7 @@ const copy = {
       "AIrila solo usa cookies y almacenamiento del navegador necesarios para que el sitio funcione. No usamos cookies de analítica ni de publicidad.",
     headers: ["Nombre", "Para qué sirve", "Duración"],
     rows: [
-      ["cookie_consent", "Recuerda tu elección en el aviso de cookies.", "1 año"],
+      ["cookie_consent", "Recuerda que ya has leído el aviso de cookies.", "1 año"],
       ["site_locale", "Recuerda el idioma de las páginas de acceso para clínicas.", "1 año"],
       ["sb-…", "Mantiene la sesión iniciada en el panel de la clínica (Supabase).", "Hasta que cierres sesión (máximo 400 días)"],
       ["ig_oauth_state", "Protege el proceso cuando una clínica conecta su cuenta de Instagram.", "10 minutos"],
@@ -38,7 +38,7 @@ const copy = {
       "AIrila only uses the cookies and browser storage the site needs to work. We don't use analytics or advertising cookies.",
     headers: ["Name", "What it's for", "Duration"],
     rows: [
-      ["cookie_consent", "Remembers your choice in the cookie notice.", "1 year"],
+      ["cookie_consent", "Remembers that you've read the cookie notice.", "1 year"],
       ["site_locale", "Remembers the language of the clinic sign-in pages.", "1 year"],
       ["sb-…", "Keeps you signed in to the clinic dashboard (Supabase).", "Until you sign out (400 days at most)"],
       ["ig_oauth_state", "Protects the process when a clinic connects its Instagram account.", "10 minutes"],

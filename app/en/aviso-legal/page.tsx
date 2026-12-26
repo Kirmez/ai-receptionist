@@ -3,7 +3,11 @@ import Link from "next/link";
 import Nav from "@/components/landing/Nav";
 import Footer from "@/components/landing/Footer";
 import Container from "@/components/landing/ui/Container";
-import { LEGAL_ENTITY_NAME } from "@/constants/landing";
+import {
+  LEGAL_ENTITY_ADDRESS,
+  LEGAL_ENTITY_NAME,
+  LEGAL_ENTITY_TAX_ID,
+} from "@/constants/landing";
 
 export const metadata: Metadata = {
   title: "Legal notice",
@@ -20,15 +24,15 @@ export const metadata: Metadata = {
 
 const LEGAL_FIELDS = [
   { label: "Owner", value: LEGAL_ENTITY_NAME },
-  { label: "Tax ID (NIF/DNI)", value: "Z2810522L" },
+  { label: "Tax ID (NIF/DNI)", value: LEGAL_ENTITY_TAX_ID },
   {
     label: "Address",
-    value: "AVDA RAFAEL NADAL NUM 11 Esc. 04 Planta 1 Pta. D 28108 ALCOBENDAS (MADRID), Spain",
+    value: `${LEGAL_ENTITY_ADDRESS}, Spain`,
   },
   {
     label: "Activity",
     value:
-      "AI-powered reception and customer-service services for businesses (Airila)",
+      "AI-powered reception and customer-service services for businesses (AIrila)",
   },
 ];
 

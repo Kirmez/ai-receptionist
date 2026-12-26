@@ -5,6 +5,9 @@ export const BRAND_TAGLINE = "AI Reception Intelligence & Lead Assistant";
  * official documents (NIF registration, aviso legal) — required in the
  * site footer for LSSI-CE compliance and Meta business verification. */
 export const LEGAL_ENTITY_NAME = "ZIABLOV VADIM";
+export const LEGAL_ENTITY_TAX_ID = "Z2810522L";
+export const LEGAL_ENTITY_ADDRESS =
+  "AVDA RAFAEL NADAL NUM 11 Esc. 04 Planta 1 Pta. D 28108 ALCOBENDAS (MADRID)";
 
 /**
  * Anchor targets shared by both languages (the section `id`s in the
@@ -25,4 +28,3 @@ export const NAV_LINKS = [
 
 export const CONTACT_EMAIL = "hello@airila.es";
 export const CONTACT_PHONE = "[Teléfono]";
-export const CONTACT_LOCATION = "Madrid, España";

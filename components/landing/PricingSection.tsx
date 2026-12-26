@@ -7,8 +7,7 @@ import { localePrefix, type SiteLocale } from "@/lib/i18n/site";
 const copy = {
   es: {
     title: "Un precio claro",
-    description: "Empieza con un piloto de 30 días en tu clínica.",
-    plan: "Piloto de 30 días",
+    plan: "Empieza con un piloto de 30 días",
     price: "149 €",
     period: "/mes",
     vat: "IVA incluido",
@@ -20,7 +19,6 @@ const copy = {
       "Reservas en Google Calendar",
       "Panel con conversaciones, contactos y citas",
       "Aviso a tu equipo cuando hace falta una persona",
-      "Configuración con los servicios, precios y horarios de tu clínica (desde 250 €, aparte de la cuota mensual)",
     ],
     cta: "Solicitar demo",
     multiple: "¿Varias sedes?",
@@ -28,8 +26,7 @@ const copy = {
   },
   en: {
     title: "One clear price",
-    description: "Start with a 30-day pilot at your clinic.",
-    plan: "30-day pilot",
+    plan: "Start with a 30-day pilot",
     price: "€149",
     period: "/month",
     vat: "VAT included",
@@ -41,7 +38,6 @@ const copy = {
       "Google Calendar bookings",
       "Dashboard with conversations, contacts and appointments",
       "An alert to your team when a person is needed",
-      "Setup with your clinic's services, prices and opening hours (from €250, on top of the monthly fee)",
     ],
     cta: "Request a demo",
     multiple: "Several locations?",
@@ -56,7 +52,7 @@ export default function PricingSection({ locale }: { locale: SiteLocale }) {
   return (
     <section id="precios" className="py-14 sm:py-20">
       <Container>
-        <SectionHeading title={t.title} description={t.description} />
+        <SectionHeading title={t.title} />
 
         <div className="mt-10 grid overflow-hidden rounded-[28px] border border-violet-strong/30 bg-white md:grid-cols-2">
           <div className="bg-violet-soft p-7 sm:p-10">

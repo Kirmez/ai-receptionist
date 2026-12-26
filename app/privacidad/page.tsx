@@ -3,7 +3,13 @@ import Link from "next/link";
 import Nav from "@/components/landing/Nav";
 import Footer from "@/components/landing/Footer";
 import Container from "@/components/landing/ui/Container";
-import { BRAND_NAME, CONTACT_EMAIL, CONTACT_LOCATION } from "@/constants/landing";
+import {
+  BRAND_NAME,
+  CONTACT_EMAIL,
+  LEGAL_ENTITY_ADDRESS,
+  LEGAL_ENTITY_NAME,
+  LEGAL_ENTITY_TAX_ID,
+} from "@/constants/landing";
 
 export const metadata: Metadata = {
   title: "Política de privacidad",
@@ -78,9 +84,11 @@ export default function PrivacyPage() {
           <div className="mt-10">
             <Section title="1. Quién es el responsable del tratamiento">
               <p>
-                Para los datos de la cuenta y configuración de la clínica,{" "}
-                {BRAND_NAME} ([Razón social], [NIF/CIF], {CONTACT_LOCATION})
-                actúa como responsable del tratamiento. Para los datos de
+                Para los datos de la cuenta y configuración de la clínica, y
+                para los de las solicitudes de demo, el responsable del
+                tratamiento es {LEGAL_ENTITY_NAME}, con NIF{" "}
+                {LEGAL_ENTITY_TAX_ID} y domicilio en {LEGAL_ENTITY_ADDRESS},
+                que opera con el nombre comercial {BRAND_NAME}. Para los datos de
                 pacientes recogidos en una conversación (nombre, teléfono,
                 tratamiento de interés, mensajes), la clínica que utiliza{" "}
                 {BRAND_NAME} es la responsable del tratamiento, y {BRAND_NAME}{" "}
@@ -105,6 +113,13 @@ export default function PrivacyPage() {
                   nombre, teléfono, email, tratamiento de interés, fecha
                   preferida y el contenido de la conversación con la
                   recepcionista con IA.
+                </li>
+                <li>
+                  <span className="font-medium text-charcoal">
+                    Datos de las solicitudes de demo:
+                  </span>{" "}
+                  nombre, clínica, email, cómo prefieres que te contactemos y,
+                  si los indicas, tu teléfono y qué quieres mejorar.
                 </li>
                 <li>
                   <span className="font-medium text-charcoal">
@@ -140,6 +155,10 @@ export default function PrivacyPage() {
                   citas.
                 </li>
                 <li>
+                  Guardar las solicitudes de demo que nos envías desde el
+                  formulario de esta web para poder responderte.
+                </li>
+                <li>
                   Mantener y mejorar el funcionamiento y la seguridad del
                   servicio.
                 </li>
@@ -153,7 +172,8 @@ export default function PrivacyPage() {
                 al enviar el formulario de contacto, y en el interés legítimo
                 de la clínica en gestionar sus consultas y citas. Los datos de
                 la clínica cliente se tratan para la ejecución del contrato de
-                prestación del servicio.
+                prestación del servicio. Las solicitudes de demo se tratan con
+                el consentimiento que das al enviar el formulario.
               </p>
             </Section>
 

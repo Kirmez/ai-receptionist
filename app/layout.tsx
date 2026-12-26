@@ -63,7 +63,7 @@ export const metadata: Metadata = {
       "Una recepcionista con IA que responde a tus pacientes por WhatsApp e Instagram y reserva citas en tu agenda de Google Calendar las 24 horas.",
     images: [
       {
-        url: "/images/og-cover.png",
+        url: "/images/og-cover-es.png",
         width: 1200,
         height: 630,
         alt: "AIrila — Recepcionista con IA para clínicas estéticas",
@@ -75,7 +75,7 @@ export const metadata: Metadata = {
     title: "Recepcionista con IA para clínicas estéticas | AIrila",
     description:
       "Una recepcionista con IA que responde a tus pacientes por WhatsApp e Instagram y reserva citas en tu agenda de Google Calendar las 24 horas.",
-    images: ["/images/og-cover.png"],
+    images: ["/images/og-cover-es.png"],
   },
   robots: {
     index: true,
@@ -93,7 +93,8 @@ export default function RootLayout({
       lang="es"
       className={`${geistSans.variable} ${geistMono.variable} ${sora.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
+      {/* Some browser extensions add attributes to <body> before React loads. */}
+      <body className="min-h-full flex flex-col" suppressHydrationWarning>
         {children}
         <CookieConsentBanner />
       </body>

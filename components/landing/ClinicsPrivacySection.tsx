@@ -65,8 +65,10 @@ export default function ClinicsPrivacySection({ locale }: { locale: SiteLocale }
             src="/images/clinic.jpg"
             alt=""
             fill
-            sizes="(min-width: 1024px) 380px, 100vw"
-            className="object-cover"
+            // Real photo of Clínica Doctora Karina. The crop leaves out
+            // the pillar and second room on its right.
+            sizes="(min-width: 1024px) 380px, 140vw"
+            className="origin-[0%_30%] scale-[1.37] object-cover object-bottom sm:object-[0%_80%] lg:scale-100 lg:object-[30%_50%]"
           />
         </div>
 

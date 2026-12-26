@@ -1,5 +1,5 @@
-/** One chat message. Shared by the hero example and the real demo widget, so
- * both look the same. */
+/** One chat message. Shared by the dashboard preview and the real demo
+ * widget, so both look the same. */
 export default function ChatBubble({
   from,
   children,

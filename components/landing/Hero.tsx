@@ -2,11 +2,10 @@ import { CalendarCheck } from "lucide-react";
 import ChannelIcon from "@/components/ChannelIcon";
 import TryDemoButton from "@/components/TryDemoButton";
 import Button, { buttonClasses } from "./ui/Button";
-import ChatBubble from "./ui/ChatBubble";
 import Container from "./ui/Container";
 import { localePrefix, type SiteLocale } from "@/lib/i18n/site";
 
-type ExampleMessage = { from: "patient" | "assistant"; text: string };
+type ExampleMessage = { from: "patient" | "assistant"; time: string; text: string };
 
 const copy: Record<
   SiteLocale,
@@ -34,14 +33,15 @@ const copy: Record<
     exampleLabel: "Ejemplo",
     exampleChannel: "Conversación por WhatsApp",
     messages: [
-      { from: "patient", text: "Hola, ¿tenéis hueco esta semana para una valoración?" },
+      { from: "patient", time: "21:14", text: "Hola, ¿tenéis hueco esta semana para una valoración?" },
       {
         from: "assistant",
+        time: "21:14",
         text: "Hola, soy el asistente virtual con IA de la clínica. El jueves tenemos hueco a las 17:00 y a las 18:30. ¿Cuál prefieres?",
       },
-      { from: "patient", text: "A las 17:00. Soy Laura." },
-      { from: "assistant", text: "Perfecto, Laura. ¿Te confirmo la valoración el jueves a las 17:00?" },
-      { from: "patient", text: "Sí, gracias" },
+      { from: "patient", time: "21:15", text: "A las 17:00. Soy Laura." },
+      { from: "assistant", time: "21:15", text: "Perfecto, Laura. ¿Te confirmo la valoración el jueves a las 17:00?" },
+      { from: "patient", time: "21:16", text: "Sí, gracias" },
     ],
     calendar: "Cita creada en Google Calendar",
     calendarEvent: "Valoración · Laura",
@@ -57,14 +57,15 @@ const copy: Record<
     exampleLabel: "Example",
     exampleChannel: "WhatsApp conversation",
     messages: [
-      { from: "patient", text: "Hi, do you have an opening this week for a consultation?" },
+      { from: "patient", time: "9:14 PM", text: "Hi, do you have an opening this week for a consultation?" },
       {
         from: "assistant",
+        time: "9:14 PM",
         text: "Hi, I'm the clinic's AI virtual assistant. On Thursday we have 5:00 PM and 6:30 PM. Which do you prefer?",
       },
-      { from: "patient", text: "5:00 PM. I'm Laura." },
-      { from: "assistant", text: "Perfect, Laura. Shall I confirm your consultation for Thursday at 5:00 PM?" },
-      { from: "patient", text: "Yes, thanks" },
+      { from: "patient", time: "9:15 PM", text: "5:00 PM. I'm Laura." },
+      { from: "assistant", time: "9:15 PM", text: "Perfect, Laura. Shall I confirm your consultation for Thursday at 5:00 PM?" },
+      { from: "patient", time: "9:16 PM", text: "Yes, thanks" },
     ],
     calendar: "Appointment added to Google Calendar",
     calendarEvent: "Consultation · Laura",
@@ -94,9 +95,10 @@ export default function Hero({ locale }: { locale: SiteLocale }) {
           <p className="mt-5 text-sm font-medium text-charcoal-soft">{t.priceLine}</p>
         </div>
 
-        <figure className="w-full max-w-lg rounded-[28px] bg-violet-soft p-3 sm:p-5 lg:max-w-none">
-          <div className="overflow-hidden rounded-[20px] border border-charcoal/10 bg-ivory">
-            <figcaption className="flex items-center justify-between gap-3 border-b border-charcoal/10 bg-white px-4 py-3 text-sm font-medium text-charcoal">
+        {/* A phone with a chat in WhatsApp's colours; not a copy of its screen. */}
+        <figure className="mx-auto w-full max-w-[22.5rem] rounded-[44px] bg-charcoal p-2.5 shadow-[0_24px_60px_-20px_rgba(34,29,26,0.45)]">
+          <div className="overflow-hidden rounded-[34px] bg-[#efe6da]">
+            <figcaption className="flex items-center justify-between gap-2 bg-white px-4 pt-5 pb-3 text-[13px] font-medium sm:text-sm text-charcoal">
               <span className="flex items-center gap-2">
                 <span aria-hidden>
                   <ChannelIcon channel="whatsapp" label="" className="h-5 w-5" />
@@ -107,14 +109,24 @@ export default function Hero({ locale }: { locale: SiteLocale }) {
                 {t.exampleLabel}
               </span>
             </figcaption>
-            <div className="flex flex-col gap-2.5 p-4">
+            <div className="flex flex-col gap-2 px-3 py-4">
               {t.messages.map((message) => (
-                <ChatBubble key={message.text} from={message.from}>
+                <p
+                  key={message.text}
+                  className={`w-fit max-w-[85%] rounded-xl px-3 py-2 text-sm leading-snug text-charcoal shadow-[0_1px_1px_rgba(34,29,26,0.12)] ${
+                    message.from === "patient"
+                      ? "ml-auto rounded-tr-none bg-[#dcf4cf]"
+                      : "mr-auto rounded-tl-none bg-white"
+                  }`}
+                >
                   {message.text}
-                </ChatBubble>
+                  <span className="float-right mt-1.5 ml-3 text-[11px] leading-none text-charcoal-soft">
+                    {message.time}
+                  </span>
+                </p>
               ))}
             </div>
-            <div className="flex items-center gap-3 border-t border-charcoal/10 bg-white p-4">
+            <div className="mx-3 mb-4 flex items-center gap-3 rounded-2xl bg-white p-3">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-strong text-white">
                 <CalendarCheck className="h-5 w-5" aria-hidden />
               </span>
