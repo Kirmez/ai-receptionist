@@ -236,6 +236,11 @@ export default function PrivacyPage() {
                 razonable, salvo obligación legal de conservarlos durante más
                 tiempo.
               </p>
+              <p>
+                Conservamos las solicitudes de demo durante 12 meses; si te
+                conviertes en cliente, pasan a regirse por la relación
+                contractual.
+              </p>
             </Section>
 
             <Section title="8. Tus derechos">

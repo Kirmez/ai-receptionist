@@ -233,6 +233,10 @@ export default function PrivacyPageEn() {
                 period, unless we are legally required to retain it for
                 longer.
               </p>
+              <p>
+                We keep demo requests for 12 months; if you become a client,
+                they are then governed by the contractual relationship.
+              </p>
             </Section>
 
             <Section title="8. Your rights">

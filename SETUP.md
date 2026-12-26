@@ -139,7 +139,8 @@ https://YOUR-DOMAIN/api/cron/reminders`.
 The landing page's demo form emails `hello@airila.es` through Resend and
 needs `RESEND_API_KEY` + `EMAIL_FROM` too. Every request is also saved in
 `demo_requests` (migration `0028_demo_requests.sql`), whether or not the
-email goes out.
+email goes out, and deleted after 12 months by a daily pg_cron job
+(migration `0029_demo_requests_retention.sql`).
 
 For the weekly report email, set `RESEND_API_KEY` + `EMAIL_FROM` (optional —
 otherwise it sends via WhatsApp only).
