@@ -1,190 +1,104 @@
-import SectionHeading from "./ui/SectionHeading";
-import Reveal from "./ui/Reveal";
+import {
+  CalendarCheck,
+  Clock,
+  Languages,
+  LayoutDashboard,
+  MessageSquareText,
+  UserRound,
+} from "lucide-react";
 import Container from "./ui/Container";
+import SectionHeading from "./ui/SectionHeading";
+import DashboardPreview from "./DashboardPreview";
 import type { SiteLocale } from "@/lib/i18n/site";
+
+const ICONS = [Clock, CalendarCheck, MessageSquareText, UserRound, LayoutDashboard, Languages];
 
 const copy = {
   es: {
-    eyebrow: "Funciones",
-    title: "Todo lo que necesita la recepción de tu clínica, en un solo asistente",
-    highlightFeatures: [
-      {
-        title: "Atención 24/7",
-        description:
-          "Responde a cualquier hora, incluso fuera del horario de la clínica.",
-      },
-      {
-        title: "Reserva automática de citas",
-        description:
-          "Comprueba disponibilidad real y confirma la cita sin intervención manual.",
-      },
-      {
-        title: "Google Calendar",
-        description:
-          "Cada cita reservada se sincroniza con el calendario de la clínica.",
-      },
-    ],
+    title: "Todo en un mismo panel, con tu equipo al mando",
     features: [
       {
-        title: "Respuestas personalizadas",
-        description: "Adaptadas a los tratamientos y tono de tu clínica.",
+        title: "WhatsApp e Instagram, 24/7",
+        text: "Contesta a cualquier hora, también con la clínica cerrada.",
       },
       {
-        title: "Captación de pacientes",
-        description: "Recoge nombre, teléfono y tratamiento de interés.",
+        title: "Reservas en Google Calendar",
+        text: "Respeta tu horario y tus citas, y crea la reserva cuando el paciente confirma.",
       },
       {
-        title: "Conversaciones multilingües",
-        description: "Atiende a pacientes en varios idiomas.",
+        title: "Datos sin formularios",
+        text: "Recoge los datos del paciente mientras conversa con él.",
       },
       {
-        title: "Horarios y disponibilidad",
-        description: "Respeta el horario real de apertura de cada clínica.",
+        title: "Paso a tu equipo",
+        text: "Si no sabe responder o el paciente pide una persona, marca la conversación para tu equipo.",
       },
       {
-        title: "Protección frente a duplicados",
-        description: "Evita reservar dos citas en el mismo hueco.",
+        title: "Conversaciones y contactos",
+        text: "Tu equipo ve cada chat, contacto y cita, y puede tomar el control cuando quiera.",
       },
       {
-        title: "Panel de administración",
-        description: "Gestiona leads, citas y conversaciones desde un solo sitio.",
-      },
-      {
-        title: "Historial de conversaciones",
-        description: "Cada conversación queda guardada y consultable.",
-      },
-      {
-        title: "Escalado al equipo humano",
-        description: "Deriva al equipo cuando la consulta lo requiere.",
-      },
-      {
-        title: "Configuración por clínica",
-        description: "FAQs, servicios y horarios propios de cada centro.",
+        title: "En el idioma del paciente",
+        text: "Responde en el idioma en el que le escriben.",
       },
     ],
   },
   en: {
-    eyebrow: "Features",
-    title: "Everything your clinic's front desk needs, in a single assistant",
-    highlightFeatures: [
-      {
-        title: "24/7 coverage",
-        description:
-          "Answers at any hour, even outside the clinic's business hours.",
-      },
-      {
-        title: "Automatic appointment booking",
-        description:
-          "Checks real availability and confirms the appointment with no manual work.",
-      },
-      {
-        title: "Google Calendar",
-        description:
-          "Every booked appointment syncs with the clinic's calendar.",
-      },
-    ],
+    title: "Everything in one dashboard, with your team in charge",
     features: [
       {
-        title: "Personalized replies",
-        description: "Matched to your clinic's treatments and tone of voice.",
+        title: "WhatsApp and Instagram, 24/7",
+        text: "Replies at any hour, even when the clinic is closed.",
       },
       {
-        title: "Patient capture",
-        description: "Collects name, phone number and treatment of interest.",
+        title: "Google Calendar bookings",
+        text: "Respects your hours and appointments, and books once the patient confirms.",
       },
       {
-        title: "Multilingual conversations",
-        description: "Handles patients in multiple languages.",
+        title: "Details without forms",
+        text: "Collects the patient's details as they chat.",
       },
       {
-        title: "Hours and availability",
-        description: "Respects each clinic's real opening hours.",
+        title: "Handover to your team",
+        text: "If it can't answer or the patient asks for a person, it flags the conversation for your team.",
       },
       {
-        title: "Duplicate protection",
-        description: "Prevents booking two appointments in the same slot.",
+        title: "Conversations and contacts",
+        text: "Your team sees every chat, contact and appointment, and can take over at any time.",
       },
       {
-        title: "Admin dashboard",
-        description: "Manage leads, appointments and conversations in one place.",
-      },
-      {
-        title: "Conversation history",
-        description: "Every conversation is saved and searchable.",
-      },
-      {
-        title: "Human handoff",
-        description: "Escalates to the team whenever the inquiry calls for it.",
-      },
-      {
-        title: "Per-clinic configuration",
-        description: "Each location has its own FAQs, services and hours.",
+        title: "In the patient's language",
+        text: "Replies in the language the patient writes in.",
       },
     ],
   },
 };
 
-function FeatureIcon() {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" className="h-5 w-5">
-      <path
-        d="M10 2.5l1.6 3.9 4.2.4-3.2 2.8.9 4.1L10 11.6l-3.5 2.1.9-4.1-3.2-2.8 4.2-.4z"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-export default function FeaturesSection({
-  locale = "es",
-}: {
-  locale?: SiteLocale;
-}) {
+export default function FeaturesSection({ locale }: { locale: SiteLocale }) {
   const t = copy[locale];
 
   return (
-    <section id="funciones" className="scroll-mt-20 py-20 sm:py-28">
+    <section id="funciones" className="py-14 sm:py-20">
       <Container>
-        <SectionHeading eyebrow={t.eyebrow} title={t.title} />
-
-        <div className="mt-14 grid gap-5 sm:grid-cols-3">
-          {t.highlightFeatures.map((feature, index) => (
-            <Reveal
-              key={feature.title}
-              delayMs={index * 80}
-              className="rounded-3xl border border-charcoal/10 bg-charcoal p-7 text-ivory"
-            >
-              <span className="ai-gradient-border flex h-11 w-11 items-center justify-center rounded-full text-ivory">
-                <FeatureIcon />
-              </span>
-              <h3 className="mt-5 text-lg font-semibold">{feature.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-ivory/70">
-                {feature.description}
-              </p>
-            </Reveal>
-          ))}
-        </div>
-
-        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {t.features.map((feature, index) => (
-            <Reveal
-              key={feature.title}
-              delayMs={index * 40}
-              className="rounded-3xl border border-charcoal/8 bg-white/70 p-6"
-            >
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-champagne-light text-charcoal-soft">
-                <FeatureIcon />
-              </span>
-              <h3 className="mt-4 text-base font-semibold text-charcoal">
-                {feature.title}
-              </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-charcoal-soft">
-                {feature.description}
-              </p>
-            </Reveal>
-          ))}
+        <SectionHeading title={t.title} />
+        <div className="mt-10 grid gap-10 lg:grid-cols-[1.25fr_0.75fr] lg:gap-14">
+          <DashboardPreview locale={locale} />
+          <ul className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-1 lg:gap-y-5">
+            {t.features.map((feature, index) => {
+              const Icon = ICONS[index];
+              return (
+                <li key={feature.title} className="flex gap-3.5">
+                  <Icon className="mt-0.5 h-5 w-5 shrink-0 text-violet-strong" aria-hidden />
+                  <div>
+                    <h3 className="font-semibold text-charcoal">{feature.title}</h3>
+                    <p className="mt-0.5 text-sm leading-relaxed text-charcoal-soft">
+                      {feature.text}
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       </Container>
     </section>

@@ -16,11 +16,10 @@ export const LEGAL_ENTITY_NAME = "ZIABLOV VADIM";
  * /privacidad and its /en counterpart.
  */
 export const NAV_LINKS = [
-  { anchor: "producto", label: { es: "Producto", en: "Product" } },
   { anchor: "como-funciona", label: { es: "Cómo funciona", en: "How it works" } },
   { anchor: "funciones", label: { es: "Funciones", en: "Features" } },
-  { anchor: "para-clinicas", label: { es: "Para clínicas", en: "For clinics" } },
-  { anchor: "precios", label: { es: "Precios", en: "Pricing" } },
+  { anchor: "para-clinicas", label: { es: "Clínicas y privacidad", en: "Clinics and privacy" } },
+  { anchor: "precios", label: { es: "Precio", en: "Pricing" } },
   { anchor: "faq", label: { es: "FAQ", en: "FAQ" } },
 ] as const;
 

@@ -28,14 +28,13 @@ export const metadata: Metadata = {
     template: "%s | AIrila",
   },
   description:
-    "AIrila es la recepcionista con inteligencia artificial para clínicas estéticas. Responde preguntas, capta pacientes y reserva citas las 24 horas, directamente en tu calendario.",
+    "Una recepcionista con IA que responde a tus pacientes por WhatsApp e Instagram y reserva citas en tu agenda de Google Calendar las 24 horas.",
   keywords: [
     "AIrila",
     "recepcionista IA clínica estética",
     "asistente virtual clínica",
     "reservas de citas automáticas",
-    "captación de pacientes",
-    "chatbot clínica estética Madrid",
+    "recepcionista IA WhatsApp clínica",
   ],
   alternates: {
     canonical: "/",
@@ -69,7 +68,7 @@ export const metadata: Metadata = {
     siteName: "AIrila",
     title: "Recepcionista con IA para clínicas estéticas | AIrila",
     description:
-      "Tu clínica responde, capta pacientes y reserva citas las 24 horas. AIrila es la recepcionista con IA diseñada para clínicas estéticas.",
+      "Una recepcionista con IA que responde a tus pacientes por WhatsApp e Instagram y reserva citas en tu agenda de Google Calendar las 24 horas.",
     images: [
       {
         url: "/images/og-cover.png",
@@ -83,7 +82,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Recepcionista con IA para clínicas estéticas | AIrila",
     description:
-      "Atiende consultas, capta pacientes y reserva citas las 24 horas directamente en el calendario de tu clínica.",
+      "Una recepcionista con IA que responde a tus pacientes por WhatsApp e Instagram y reserva citas en tu agenda de Google Calendar las 24 horas.",
     images: ["/images/og-cover.png"],
   },
   robots: {

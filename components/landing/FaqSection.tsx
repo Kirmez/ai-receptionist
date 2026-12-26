@@ -1,151 +1,108 @@
-"use client";
-
-import { useState } from "react";
-import SectionHeading from "./ui/SectionHeading";
-import Reveal from "./ui/Reveal";
+import { Plus } from "lucide-react";
 import Container from "./ui/Container";
+import SectionHeading from "./ui/SectionHeading";
 import type { SiteLocale } from "@/lib/i18n/site";
 
 const copy = {
   es: {
-    eyebrow: "Preguntas frecuentes",
-    title: "Todo lo que suelen preguntarnos las clínicas",
+    title: "Preguntas frecuentes",
     faqs: [
       {
-        question: "¿Sustituye al personal de recepción?",
-        answer:
-          "No. Se encarga de las consultas repetitivas y de captar y reservar citas, para que el equipo de recepción dedique su tiempo a los pacientes que están en la clínica.",
+        question: "¿Funciona en la web de mi clínica?",
+        answer: "Todavía no; de momento, WhatsApp e Instagram.",
       },
       {
-        question: "¿Puede responder preguntas específicas de nuestra clínica?",
-        answer:
-          "Sí. Se configura con los tratamientos, precios, horarios y FAQs propios de cada clínica antes de ponerse en marcha.",
+        question: "¿Se integra con otros programas además de Google Calendar, como Altegio?",
+        answer: "Todavía no; cuéntanos cuál usas.",
       },
       {
-        question: "¿Puede reservar citas directamente?",
+        question: "¿Qué pasa después de los 30 días?",
         answer:
-          "Sí. Comprueba la disponibilidad real del calendario y confirma la cita sin intervención manual.",
+          "Sigues al mismo precio, 149 € al mes, sin permanencia. Puedes cancelar cualquier mes.",
       },
       {
-        question: "¿Funciona fuera del horario de apertura?",
+        question: "¿Los precios incluyen IVA?",
         answer:
-          "Sí, está disponible las 24 horas, incluso cuando la clínica está cerrada.",
+          "Sí. Los 149 € al mes y la configuración inicial, desde 250 €, tienen el IVA incluido.",
       },
       {
-        question: "¿Se puede usar en varios idiomas?",
+        question: "¿Da consejos médicos?",
         answer:
-          "Sí, puede mantener conversaciones en varios idiomas según las necesidades de tu clínica y tus pacientes.",
+          "No. No hace diagnósticos ni recomienda un tratamiento concreto. Las preguntas médicas son para el equipo de tu clínica.",
       },
       {
-        question: "¿Cuánto tarda la configuración?",
+        question: "¿Dice que es una IA?",
         answer:
-          "Depende de los servicios, FAQs y horarios de cada clínica. El equipo se encarga de la configuración inicial junto contigo.",
+          "En la demo de esta página, sí: lo dice en su primer mensaje. En la demo personalizada te enseñamos cómo se presenta a tus pacientes.",
       },
       {
-        question: "¿Podemos revisar las respuestas?",
+        question: "¿Puede mi equipo continuar una conversación?",
         answer:
-          "Sí. El contenido con el que responde el asistente (FAQs, servicios y horarios) lo define y revisa la clínica.",
+          "Sí. Tu equipo puede tomar el control desde el panel y contestar al paciente; la IA se queda en pausa. Si la IA no sabe responder o el paciente pide una persona, marca la conversación para tu equipo.",
       },
       {
-        question: "¿Qué ocurre si la IA no sabe responder?",
+        question: "¿De dónde saca las respuestas?",
         answer:
-          "La conversación se puede escalar al equipo de la clínica para que continúe la atención.",
+          "De los servicios, precios, horarios y preguntas frecuentes de tu clínica. Tú decides ese contenido y puedes cambiarlo en el panel.",
       },
       {
-        question: "¿Se integra con Google Calendar?",
+        question: "¿Sustituye a mi recepción?",
         answer:
-          "Sí, las citas reservadas se sincronizan con el Google Calendar de la clínica.",
-      },
-      {
-        question: "¿Hay permanencia?",
-        answer: "El piloto inicial se ofrece sin permanencia.",
-      },
-      {
-        question: "¿Es adecuado para una clínica con varias ubicaciones?",
-        answer:
-          "Sí, el plan Clínica Pro está pensado para varias ubicaciones y configuraciones más avanzadas.",
-      },
-      {
-        question: "¿Cómo se gestionan la privacidad y los datos?",
-        answer:
-          "Los datos de cada clínica se mantienen separados y el acceso al panel de administración está protegido. Cada clínica es propietaria de su información.",
+          "No. Se ocupa de las consultas repetitivas y de las reservas para que tu equipo tenga más tiempo para los pacientes que están en la clínica.",
       },
     ],
   },
   en: {
-    eyebrow: "Frequently asked questions",
-    title: "What clinics usually ask us",
+    title: "Frequently asked questions",
     faqs: [
       {
-        question: "Does it replace front-desk staff?",
-        answer:
-          "No. It handles repetitive inquiries and captures and books appointments, so the front-desk team can spend their time with patients who are actually at the clinic.",
+        question: "Does it work on my clinic's website?",
+        answer: "Not yet; for now, WhatsApp and Instagram.",
       },
       {
-        question: "Can it answer questions specific to our clinic?",
-        answer:
-          "Yes. It's configured with each clinic's own treatments, pricing, hours and FAQs before it goes live.",
+        question: "Does it integrate with software other than Google Calendar, such as Altegio?",
+        answer: "Not yet; tell us which one you use.",
       },
       {
-        question: "Can it book appointments directly?",
+        question: "What happens after the 30 days?",
         answer:
-          "Yes. It checks the calendar's real availability and confirms the appointment with no manual intervention.",
+          "You continue at the same price, €149 a month, with no long-term contract. You can cancel any month.",
       },
       {
-        question: "Does it work outside opening hours?",
-        answer:
-          "Yes, it's available around the clock, even when the clinic is closed.",
+        question: "Do the prices include VAT?",
+        answer: "Yes. Both the €149 a month and the initial setup, from €250, include VAT.",
       },
       {
-        question: "Can it be used in multiple languages?",
+        question: "Does it give medical advice?",
         answer:
-          "Yes, it can hold conversations in multiple languages depending on your clinic's and patients' needs.",
+          "No. It doesn't diagnose or recommend a specific treatment. Medical questions are for your clinic's team.",
       },
       {
-        question: "How long does setup take?",
+        question: "Does it say it's an AI?",
         answer:
-          "It depends on each clinic's services, FAQs and hours. The team handles the initial setup together with you.",
+          "In the demo on this page, yes: it says so in its first message. In your personal demo we'll show you how it introduces itself to your patients.",
       },
       {
-        question: "Can we review the answers it gives?",
+        question: "Can my team take over a conversation?",
         answer:
-          "Yes. The content the assistant answers with (FAQs, services and hours) is defined and reviewed by the clinic.",
+          "Yes. Your team can take over from the dashboard and reply to the patient; the AI stays paused. If the AI can't answer or the patient asks for a person, it flags the conversation for your team.",
       },
       {
-        question: "What happens if the AI doesn't know the answer?",
+        question: "Where do its answers come from?",
         answer:
-          "The conversation can be escalated to the clinic's team to continue the exchange.",
+          "From your clinic's services, prices, opening hours and FAQs. You decide that content and can change it in the dashboard.",
       },
       {
-        question: "Does it integrate with Google Calendar?",
+        question: "Does it replace my front desk?",
         answer:
-          "Yes, booked appointments sync with the clinic's Google Calendar.",
-      },
-      {
-        question: "Is there a minimum commitment?",
-        answer: "The initial pilot is offered with no long-term commitment.",
-      },
-      {
-        question: "Is it suitable for a clinic with multiple locations?",
-        answer:
-          "Yes, the Clinic Pro plan is built for multiple locations and more advanced configurations.",
-      },
-      {
-        question: "How is privacy and data handled?",
-        answer:
-          "Each clinic's data is kept separate and access to the admin dashboard is protected. Each clinic owns its own information.",
+          "No. It handles repetitive questions and bookings so your team has more time for the patients who are at the clinic.",
       },
     ],
   },
 };
 
-export default function FaqSection({
-  locale = "es",
-}: {
-  locale?: SiteLocale;
-}) {
+export default function FaqSection({ locale }: { locale: SiteLocale }) {
   const t = copy[locale];
-  const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -153,68 +110,28 @@ export default function FaqSection({
     mainEntity: t.faqs.map((faq) => ({
       "@type": "Question",
       name: faq.question,
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: faq.answer,
-      },
+      acceptedAnswer: { "@type": "Answer", text: faq.answer },
     })),
   };
 
   return (
-    <section id="faq" className="scroll-mt-20 py-20 sm:py-28">
-      <Container>
-        <SectionHeading eyebrow={t.eyebrow} title={t.title} />
-
-        <Reveal delayMs={80} className="mx-auto mt-12 max-w-3xl">
-          <dl className="flex flex-col gap-3">
-            {t.faqs.map((faq, index) => {
-              const isOpen = openIndex === index;
-              const panelId = `faq-panel-${index}`;
-              const buttonId = `faq-button-${index}`;
-
-              return (
-                <div
-                  key={faq.question}
-                  className="rounded-2xl border border-charcoal/8 bg-white/70"
-                >
-                  <dt>
-                    <button
-                      id={buttonId}
-                      type="button"
-                      aria-expanded={isOpen}
-                      aria-controls={panelId}
-                      onClick={() => setOpenIndex(isOpen ? null : index)}
-                      className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-sm font-medium text-charcoal sm:text-base"
-                    >
-                      {faq.question}
-                      <svg
-                        viewBox="0 0 20 20"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.6"
-                        strokeLinecap="round"
-                        className={`h-4 w-4 shrink-0 text-charcoal-soft transition-transform duration-200 ${
-                          isOpen ? "rotate-45" : ""
-                        }`}
-                      >
-                        <path d="M10 4v12M4 10h12" />
-                      </svg>
-                    </button>
-                  </dt>
-                  <dd
-                    id={panelId}
-                    role="region"
-                    aria-labelledby={buttonId}
-                    hidden={!isOpen}
-                    className="px-5 pb-4 text-sm leading-relaxed text-charcoal-soft"
-                  >
-                    {faq.answer}
-                  </dd>
-                </div>
-              );
-            })}
-          </dl>
-        </Reveal>
+    <section id="faq" className="border-t border-charcoal/10 py-14 sm:py-20">
+      <Container className="grid gap-8 lg:grid-cols-[0.6fr_1.4fr] lg:gap-16">
+        <SectionHeading title={t.title} />
+        <div className="divide-y divide-charcoal/15 border-y border-charcoal/15">
+          {t.faqs.map((faq) => (
+            <details key={faq.question} className="group">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-medium text-charcoal hover:text-violet-deep [&::-webkit-details-marker]:hidden">
+                {faq.question}
+                <Plus
+                  className="h-5 w-5 shrink-0 text-violet-strong transition-transform group-open:rotate-45 motion-reduce:transition-none"
+                  aria-hidden
+                />
+              </summary>
+              <p className="max-w-2xl pb-5 leading-relaxed text-charcoal-soft">{faq.answer}</p>
+            </details>
+          ))}
+        </div>
       </Container>
 
       <script

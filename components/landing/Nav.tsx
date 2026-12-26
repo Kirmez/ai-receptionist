@@ -48,9 +48,15 @@ export default function Nav({ locale = "es" }: { locale?: SiteLocale }) {
   useEffect(() => {
     if (!isMenuOpen) return;
 
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setIsMenuOpen(false);
+    }
+
     document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKeyDown);
     };
   }, [isMenuOpen]);
 
@@ -77,7 +83,7 @@ export default function Nav({ locale = "es" }: { locale?: SiteLocale }) {
           />
         </Link>
 
-        <ul className="hidden items-center gap-8 lg:flex">
+        <ul className="hidden items-center gap-5 whitespace-nowrap lg:flex xl:gap-8">
           {NAV_LINKS.map((link) => (
             <li key={link.anchor}>
               <a
@@ -90,7 +96,7 @@ export default function Nav({ locale = "es" }: { locale?: SiteLocale }) {
           ))}
         </ul>
 
-        <div className="hidden items-center gap-5 lg:flex">
+        <div className="hidden items-center gap-4 whitespace-nowrap lg:flex xl:gap-5">
           <Link
             href={switchLocalePath(pathname, otherLocale)}
             className="text-sm font-medium text-charcoal-soft transition hover:text-charcoal"
@@ -110,7 +116,7 @@ export default function Nav({ locale = "es" }: { locale?: SiteLocale }) {
 
         <button
           type="button"
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-charcoal/15 text-charcoal lg:hidden"
+          className="flex h-11 w-11 items-center justify-center rounded-full border border-charcoal/15 text-charcoal lg:hidden"
           aria-expanded={isMenuOpen}
           aria-controls="mobile-menu"
           aria-label={isMenuOpen ? t.closeMenu : t.openMenu}

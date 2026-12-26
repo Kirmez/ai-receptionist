@@ -46,10 +46,17 @@ const { GET: calendarTestGET } = await import("@/app/api/calendar/test/route");
 
 const BUSINESS_ID = "biz-1";
 
+// A different visitor per request, so the per-IP rate limits (tested in
+// rateLimit.test.ts) don't get in the way.
+let visitor = 0;
+
 function req(method: string, body?: unknown): NextRequest {
   return new NextRequest("http://localhost/api/test", {
     method,
-    headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+    headers: {
+      "x-forwarded-for": `10.0.0.${++visitor}`,
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+    },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 }
@@ -119,6 +126,24 @@ describe("POST /api/demo-requests", () => {
     );
   });
 
+  it("only requires a phone when they want a call or WhatsApp", async () => {
+    const withoutPhone = { ...VALID_BODY, phone: undefined };
+
+    expect((await demoRequestPOST(req("POST", withoutPhone))).status).toBe(200);
+    for (const contactMethod of ["phone", "whatsapp"]) {
+      const res = await demoRequestPOST(req("POST", { ...withoutPhone, contactMethod }));
+      expect(res.status).toBe(400);
+    }
+  });
+
+  it("escapes what the visitor typed in the email", async () => {
+    await demoRequestPOST(req("POST", { ...VALID_BODY, objective: "<img src=x>" }));
+
+    const html = sendEmailMock.mock.lastCall?.[2];
+    expect(html).toContain("&lt;img src=x&gt;");
+    expect(html).not.toContain("<img");
+  });
+
   it("returns an error when the email genuinely fails to send", async () => {
     sendEmailMock.mockResolvedValue({ ok: false, skipped: false, error: "smtp down" });
 
@@ -138,6 +163,25 @@ describe("POST /api/extract-lead", () => {
   it("rejects empty text", async () => {
     const res = await extractLeadPOST(req("POST", { text: "   " }));
     expect(res.status).toBe(400);
+  });
+
+  it("fills in the name, service and date from earlier messages", async () => {
+    const history = ["Hola, soy Laura Gómez", "Quiero botox el jueves", "612 345 678"];
+    const res = await extractLeadPOST(req("POST", { text: "612 345 678", history }));
+
+    expect((await res.json()).lead).toMatchObject({
+      name: "Laura Gómez",
+      service: "botox",
+      preferred_date: "jueves",
+    });
+  });
+
+  it("isn't a lead again when only an earlier message has the phone", async () => {
+    const res = await extractLeadPOST(
+      req("POST", { text: "Gracias", history: ["Soy Laura, 612 345 678", "Gracias"] }),
+    );
+
+    expect((await res.json()).isLead).toBe(false);
   });
 
   it("extracts a lead from real text using the shared extraction logic", async () => {

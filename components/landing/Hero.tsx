@@ -1,215 +1,135 @@
-import Button from "./ui/Button";
-import Reveal from "./ui/Reveal";
-import { LivePulseDot } from "./ui/AiMark";
-import HeroConversation from "./HeroConversation";
+import { CalendarCheck } from "lucide-react";
+import ChannelIcon from "@/components/ChannelIcon";
+import TryDemoButton from "@/components/TryDemoButton";
+import Button, { buttonClasses } from "./ui/Button";
+import ChatBubble from "./ui/ChatBubble";
+import Container from "./ui/Container";
 import { localePrefix, type SiteLocale } from "@/lib/i18n/site";
 
-const copy = {
+type ExampleMessage = { from: "patient" | "assistant"; text: string };
+
+const copy: Record<
+  SiteLocale,
+  {
+    title: [string, string];
+    description: string;
+    ctaDemo: string;
+    ctaTry: string;
+    priceLine: string;
+    exampleLabel: string;
+    exampleChannel: string;
+    messages: ExampleMessage[];
+    calendar: string;
+    calendarEvent: string;
+    calendarTime: string;
+  }
+> = {
   es: {
-    eyebrow: "Recepcionista con IA para clínicas estéticas",
-    titleLead: "Tu clínica responde, capta pacientes y reserva citas",
-    titleHighlight: "las 24 horas",
+    title: ["Más citas.", "Menos trabajo para tu recepción."],
     description:
-      "Una recepcionista con inteligencia artificial diseñada para clínicas estéticas. Atiende consultas, recoge datos de pacientes y reserva citas directamente en tu calendario.",
-    ctaPrimary: "Solicitar una demo",
-    ctaSecondary: "Ver cómo funciona",
-    note: "Configuración personalizada para cada clínica. Sin permanencia.",
-    cardHeading: "Recepcionista de la clínica",
-    cardStatus: "En línea ahora",
-    calendarSynced: "Sincronizado con Google Calendar",
-    apptConfirmed: "Cita confirmada",
-    apptTime: "Jueves · 17:00",
-    apptService: "Valoración medicina estética",
-    newLead: "Nuevo lead",
-    leadName: "María G. · Botox",
-    leadSaved: "Guardado en el panel",
+      "Una recepcionista con IA que responde a tus pacientes por WhatsApp e Instagram y reserva citas en tu agenda las 24 horas.",
+    ctaDemo: "Solicitar demo",
+    ctaTry: "Probar el asistente",
+    priceLine: "149 €/mes · IVA incluido · Sin permanencia",
+    exampleLabel: "Ejemplo",
+    exampleChannel: "Conversación por WhatsApp",
+    messages: [
+      { from: "patient", text: "Hola, ¿tenéis hueco esta semana para una valoración?" },
+      {
+        from: "assistant",
+        text: "¡Hola! Sí, el jueves tenemos hueco a las 17:00 y a las 18:30. ¿Cuál prefieres?",
+      },
+      { from: "patient", text: "A las 17:00. Soy Laura." },
+      { from: "assistant", text: "Perfecto, Laura. ¿Te confirmo la valoración el jueves a las 17:00?" },
+      { from: "patient", text: "Sí, gracias" },
+    ],
+    calendar: "Cita creada en Google Calendar",
+    calendarEvent: "Valoración · Laura",
+    calendarTime: "Jueves, 17:00 – 18:00",
   },
   en: {
-    eyebrow: "AI receptionist for aesthetic clinics",
-    titleLead: "Your clinic answers, captures patients and books appointments",
-    titleHighlight: "around the clock",
+    title: ["More appointments.", "Less work for your front desk."],
     description:
-      "An AI-powered receptionist built for aesthetic clinics. Handles inquiries, collects patient details and books appointments directly on your calendar.",
-    ctaPrimary: "Request a demo",
-    ctaSecondary: "See how it works",
-    note: "Custom setup for every clinic. No long-term commitment.",
-    cardHeading: "Clinic receptionist",
-    cardStatus: "Online now",
-    calendarSynced: "Synced with Google Calendar",
-    apptConfirmed: "Appointment confirmed",
-    apptTime: "Thursday · 5:00 PM",
-    apptService: "Aesthetic medicine consultation",
-    newLead: "New lead",
-    leadName: "María G. · Botox",
-    leadSaved: "Saved to the dashboard",
+      "An AI receptionist that answers your patients on WhatsApp and Instagram and books appointments in your calendar, 24 hours a day.",
+    ctaDemo: "Request a demo",
+    ctaTry: "Try the assistant",
+    priceLine: "€149/month · VAT included · No long-term contract",
+    exampleLabel: "Example",
+    exampleChannel: "WhatsApp conversation",
+    messages: [
+      { from: "patient", text: "Hi, do you have an opening this week for a consultation?" },
+      {
+        from: "assistant",
+        text: "Hi! Yes, on Thursday we have 5:00 PM and 6:30 PM. Which do you prefer?",
+      },
+      { from: "patient", text: "5:00 PM. I'm Laura." },
+      { from: "assistant", text: "Perfect, Laura. Shall I confirm your consultation for Thursday at 5:00 PM?" },
+      { from: "patient", text: "Yes, thanks" },
+    ],
+    calendar: "Appointment added to Google Calendar",
+    calendarEvent: "Consultation · Laura",
+    calendarTime: "Thursday, 5:00 – 6:00 PM",
   },
 };
 
-export default function Hero({ locale = "es" }: { locale?: SiteLocale }) {
+export default function Hero({ locale }: { locale: SiteLocale }) {
   const t = copy[locale];
-  const prefix = localePrefix(locale);
 
   return (
-    <section
-      id="top"
-      className="relative overflow-hidden pt-14 pb-20 sm:pt-20 sm:pb-28"
-    >
-      <div
-        aria-hidden
-        className="ai-grid-bg pointer-events-none absolute inset-0"
-      />
-      <div
-        aria-hidden
-        className="animate-drift pointer-events-none absolute -top-32 -right-40 h-136 w-136 rounded-full bg-violet-soft/80 blur-3xl"
-      />
-      <div
-        aria-hidden
-        className="animate-drift pointer-events-none absolute -bottom-40 -left-32 h-[28rem] w-[28rem] rounded-full bg-rose-soft/70 blur-3xl"
-      />
-      <div
-        aria-hidden
-        className="animate-float pointer-events-none absolute top-1/3 left-1/3 h-64 w-64 rounded-full bg-violet-strong/10 blur-3xl"
-      />
-
-      <div className="relative mx-auto grid max-w-6xl gap-16 px-6 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-12 lg:px-8">
-        <Reveal>
-          <p className="mb-6 inline-flex items-center gap-1.5 rounded-full border border-violet/25 bg-violet-soft/60 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-violet-strong">
-            <svg viewBox="0 0 20 20" fill="none" className="h-3 w-3" aria-hidden>
-              <path
-                d="M10 2l1.7 4.3L16 8l-4.3 1.7L10 14l-1.7-4.3L4 8l4.3-1.7z"
-                fill="currentColor"
-              />
-            </svg>
-            {t.eyebrow}
-          </p>
-
-          <h1 className="font-display max-w-xl text-4xl leading-[1.08] tracking-tight text-charcoal sm:text-5xl lg:text-[3.4rem]">
-            {t.titleLead}{" "}
-            <span className="ai-gradient-text">{t.titleHighlight}</span>
+    <section id="top" className="pt-10 pb-14 sm:pt-16 sm:pb-20">
+      <Container className="grid gap-12 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:gap-16">
+        <div>
+          <h1 className="font-display max-w-xl text-4xl leading-[1.08] tracking-tight text-charcoal sm:text-5xl lg:text-[3.5rem]">
+            {t.title[0]} <span className="text-violet-strong">{t.title[1]}</span>
           </h1>
-
           <p className="mt-6 max-w-lg text-lg leading-relaxed text-charcoal-soft">
             {t.description}
           </p>
-
-          <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Button href={`${prefix}/#demo`} size="lg">
-              {t.ctaPrimary}
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <Button href={`${localePrefix(locale)}/#demo`} size="lg">
+              {t.ctaDemo}
             </Button>
-            <Button href={`${prefix}/#como-funciona`} variant="secondary" size="lg">
-              {t.ctaSecondary}
-            </Button>
+            <TryDemoButton className={buttonClasses("secondary", "lg")}>{t.ctaTry}</TryDemoButton>
           </div>
+          <p className="mt-5 text-sm font-medium text-charcoal-soft">{t.priceLine}</p>
+        </div>
 
-          <div className="mt-8 flex items-center gap-2.5 text-sm text-charcoal-soft">
-            <svg
-              viewBox="0 0 20 20"
-              fill="none"
-              className="h-5 w-5 shrink-0 text-rose"
-              aria-hidden
-            >
-              <circle cx="10" cy="10" r="9" stroke="currentColor" strokeWidth="1.5" />
-              <path
-                d="M6.5 10.2l2.4 2.4 4.6-5.2"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            {t.note}
-          </div>
-        </Reveal>
-
-        <Reveal delayMs={120} className="relative mx-auto w-full max-w-md">
-          <div className="ai-gradient-border rounded-[34px] p-[1.5px] shadow-[0_40px_80px_-30px_rgba(34,29,26,0.4)]">
-            <div className="relative rounded-[33px] bg-white/70 p-3 backdrop-blur">
-              <div className="overflow-hidden rounded-[24px] bg-ivory-soft">
-                <div className="flex items-center justify-between bg-charcoal px-5 py-3.5 text-ivory">
-                  <div>
-                    <p className="text-sm font-semibold">{t.cardHeading}</p>
-                    <p className="text-[11px] text-ivory/60">{t.cardStatus}</p>
-                  </div>
-                  <LivePulseDot />
-                </div>
-
-                <div className="h-72 px-4 py-4">
-                  <HeroConversation locale={locale} />
-                </div>
-
-                <div className="flex items-center justify-between border-t border-charcoal/10 bg-white/70 px-4 py-3 text-[11px] text-charcoal-soft">
-                  <span className="flex items-center gap-1.5">
-                    <svg
-                      viewBox="0 0 20 20"
-                      fill="none"
-                      className="h-3.5 w-3.5 text-violet-strong"
-                      aria-hidden
-                    >
-                      <rect
-                        x="3"
-                        y="4"
-                        width="14"
-                        height="13"
-                        rx="2"
-                        stroke="currentColor"
-                        strokeWidth="1.4"
-                      />
-                      <path
-                        d="M3 8h14M7 2.5v3M13 2.5v3"
-                        stroke="currentColor"
-                        strokeWidth="1.4"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                    {t.calendarSynced}
-                  </span>
-                </div>
+        <figure className="w-full max-w-lg rounded-[28px] bg-violet-soft p-3 sm:p-5 lg:max-w-none">
+          <div className="overflow-hidden rounded-[20px] border border-charcoal/10 bg-ivory">
+            <figcaption className="flex items-center justify-between gap-3 border-b border-charcoal/10 bg-white px-4 py-3 text-sm font-medium text-charcoal">
+              <span className="flex items-center gap-2">
+                <span aria-hidden>
+                  <ChannelIcon channel="whatsapp" label="" className="h-5 w-5" />
+                </span>
+                {t.exampleChannel}
+              </span>
+              <span className="rounded-md bg-violet-soft px-2 py-0.5 text-xs font-semibold text-violet-deep">
+                {t.exampleLabel}
+              </span>
+            </figcaption>
+            <div className="flex flex-col gap-2.5 p-4">
+              {t.messages.map((message) => (
+                <ChatBubble key={message.text} from={message.from}>
+                  {message.text}
+                </ChatBubble>
+              ))}
+            </div>
+            <div className="flex items-center gap-3 border-t border-charcoal/10 bg-white p-4">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-strong text-white">
+                <CalendarCheck className="h-5 w-5" aria-hidden />
+              </span>
+              <div className="text-sm">
+                <p className="font-semibold text-charcoal">{t.calendar}</p>
+                <p className="text-charcoal-soft">
+                  {t.calendarEvent}
+                  <br />
+                  {t.calendarTime}
+                </p>
               </div>
             </div>
           </div>
-
-          <div
-            className="animate-float absolute -right-6 -top-8 hidden w-52 rounded-2xl border border-white/70 bg-white/95 p-4 shadow-xl sm:block"
-            aria-hidden
-          >
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-rose">
-              {t.apptConfirmed}
-            </p>
-            <p className="mt-1 text-sm font-medium text-charcoal">
-              {t.apptTime}
-            </p>
-            <p className="text-xs text-charcoal-soft">{t.apptService}</p>
-          </div>
-
-          <div
-            className="animate-float-delayed absolute -bottom-16 -left-8 hidden w-56 rounded-2xl border border-white/70 bg-white/95 p-4 shadow-xl sm:block"
-            aria-hidden
-          >
-            <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-violet-soft text-violet-strong">
-                <svg
-                  viewBox="0 0 20 20"
-                  fill="none"
-                  className="h-3.5 w-3.5"
-                  aria-hidden
-                >
-                  <path
-                    d="M10 2l2.2 4.6 5 .7-3.6 3.5.8 5-4.4-2.3-4.4 2.3.8-5L2.8 7.3l5-.7z"
-                    fill="currentColor"
-                  />
-                </svg>
-              </span>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-violet-strong">
-                {t.newLead}
-              </p>
-            </div>
-            <p className="mt-1.5 text-sm font-medium text-charcoal">
-              {t.leadName}
-            </p>
-            <p className="text-xs text-charcoal-soft">{t.leadSaved}</p>
-          </div>
-        </Reveal>
-      </div>
+        </figure>
+      </Container>
     </section>
   );
 }

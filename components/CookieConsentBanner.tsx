@@ -1,6 +1,26 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
+
+const copy = {
+  es: {
+    label: "Consentimiento de cookies",
+    text: "Usamos únicamente cookies técnicas necesarias para el funcionamiento del sitio (por ejemplo, mantener tu sesión iniciada). No usamos cookies de analítica ni publicidad. Más información en nuestra",
+    policy: "Política de cookies",
+    policyHref: "/politica-cookies",
+    reject: "Rechazar no esenciales",
+    accept: "Aceptar",
+  },
+  en: {
+    label: "Cookie consent",
+    text: "We only use the technical cookies the site needs to work (for example, to keep you signed in). We don't use analytics or advertising cookies. More information in our",
+    policy: "Cookie policy",
+    policyHref: "/en/politica-cookies",
+    reject: "Reject non-essential",
+    accept: "Accept",
+  },
+};
 
 const COOKIE_NAME = "cookie_consent";
 const COOKIE_MAX_AGE_DAYS = 365;
@@ -62,6 +82,8 @@ export default function CookieConsentBanner() {
     getServerSnapshot,
   );
   const [dismissed, setDismissed] = useState(false);
+  const locale = /^\/en(\/|$)/.test(usePathname()) ? "en" : "es";
+  const t = copy[locale];
 
   function handleChoice(choice: "accepted" | "rejected") {
     setCookie(COOKIE_NAME, choice, COOKIE_MAX_AGE_DAYS);
@@ -74,20 +96,18 @@ export default function CookieConsentBanner() {
     <div
       role="dialog"
       aria-live="polite"
-      aria-label="Consentimiento de cookies"
+      aria-label={t.label}
+      lang={locale}
       className="fixed inset-x-0 bottom-0 z-50 border-t border-charcoal/10 bg-white/95 p-4 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur sm:p-6"
     >
       <div className="mx-auto flex max-w-5xl flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-charcoal-soft">
-          Usamos únicamente cookies técnicas necesarias para el
-          funcionamiento del sitio (por ejemplo, mantener tu sesión
-          iniciada). No usamos cookies de analítica ni publicidad. Más
-          información en nuestra{" "}
+          {t.text}{" "}
           <a
-            href="/politica-cookies"
+            href={t.policyHref}
             className="underline decoration-charcoal/30 underline-offset-2 hover:text-charcoal"
           >
-            Política de cookies
+            {t.policy}
           </a>
           .
         </p>
@@ -97,14 +117,14 @@ export default function CookieConsentBanner() {
             onClick={() => handleChoice("rejected")}
             className="rounded-xl border border-charcoal/20 px-4 py-2 text-sm font-medium text-charcoal transition hover:bg-charcoal/5"
           >
-            Rechazar no esenciales
+            {t.reject}
           </button>
           <button
             type="button"
             onClick={() => handleChoice("accepted")}
-            className="rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white transition hover:bg-charcoal/90"
+            className="rounded-xl bg-violet-strong px-4 py-2 text-sm font-medium text-white transition hover:bg-violet-deep"
           >
-            Aceptar
+            {t.accept}
           </button>
         </div>
       </div>

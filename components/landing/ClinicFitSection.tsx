@@ -1,7 +1,7 @@
+/** No longer used: replaced by ClinicsPrivacySection. Safe to delete. */
+import Image from "next/image";
 import SectionHeading from "./ui/SectionHeading";
-import Reveal from "./ui/Reveal";
 import Container from "./ui/Container";
-import PlaceholderPhoto from "./ui/PlaceholderPhoto";
 import type { SiteLocale } from "@/lib/i18n/site";
 
 const copy = {
@@ -78,18 +78,18 @@ export default function ClinicFitSection({
     <section id="para-clinicas" className="scroll-mt-20 py-20 sm:py-28">
       <Container>
         <div className="grid gap-14 lg:grid-cols-[0.9fr_1.1fr] lg:items-center lg:gap-16">
-          <Reveal>
-            <PlaceholderPhoto
+          <div>
+            <Image
+              width={480}
+              height={600}
               src="/images/clinic.jpg"
               alt={t.photoAlt}
               className="aspect-[4/5] w-full"
             />
-          </Reveal>
+          </div>
 
           <div>
             <SectionHeading
-              align="left"
-              eyebrow={t.eyebrow}
               title={t.title}
               description={t.description}
             />
@@ -122,7 +122,7 @@ export default function ClinicFitSection({
           </div>
         </div>
 
-        <Reveal delayMs={100} className="mt-16">
+        <div className="mt-16">
           <p className="text-center text-xs font-semibold uppercase tracking-[0.14em] text-charcoal-soft">
             {t.categoriesHeading}
           </p>
@@ -136,7 +136,7 @@ export default function ClinicFitSection({
               </span>
             ))}
           </div>
-        </Reveal>
+        </div>
       </Container>
     </section>
   );

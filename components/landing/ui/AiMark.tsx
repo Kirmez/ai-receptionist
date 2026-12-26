@@ -5,7 +5,7 @@ export function AiMark({
 }) {
   return (
     <span
-      className={`ai-gradient-border inline-flex shrink-0 items-center justify-center text-ivory ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center bg-violet-strong text-white ${className}`}
       aria-hidden
     >
       <svg viewBox="0 0 20 20" fill="none" className="h-[55%] w-[55%]">
@@ -14,15 +14,6 @@ export function AiMark({
           fill="currentColor"
         />
       </svg>
-    </span>
-  );
-}
-
-export function LivePulseDot({ className = "" }: { className?: string }) {
-  return (
-    <span className={`relative flex h-2.5 w-2.5 ${className}`}>
-      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-violet-strong/60" />
-      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-violet-strong" />
     </span>
   );
 }

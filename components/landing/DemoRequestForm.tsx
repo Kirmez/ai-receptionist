@@ -1,7 +1,8 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
-import { BRAND_NAME } from "@/constants/landing";
+import { useId, useRef, useState, type FormEvent } from "react";
+import { Check, LoaderCircle } from "lucide-react";
+import { buttonClasses } from "./ui/Button";
 import { localePrefix, type SiteLocale } from "@/lib/i18n/site";
 
 type FormValues = {
@@ -34,40 +35,31 @@ const copy = {
     clinicLabel: "Clínica",
     emailLabel: "Email profesional",
     phoneLabel: "Teléfono",
-    objectiveLabel: "Principal objetivo",
+    objectiveLabel: "¿Qué quieres mejorar?",
     optional: "opcional",
-    objectivePlaceholder: "Selecciona una opción",
-    objectiveOptions: [
-      { value: "captar-pacientes", label: "Captar más pacientes" },
-      { value: "reducir-llamadas", label: "Reducir llamadas y mensajes repetitivos" },
-      { value: "reservar-citas", label: "Automatizar la reserva de citas" },
-      { value: "horario-extendido", label: "Atender fuera del horario de la clínica" },
-      { value: "otro", label: "Otro" },
-    ],
-    contactMethodLegend: "Método de contacto preferido",
+    contactMethodLegend: "¿Cómo prefieres que te contactemos?",
     contactMethods: [
       { value: "email", label: "Email" },
       { value: "phone", label: "Teléfono" },
       { value: "whatsapp", label: "WhatsApp" },
     ],
-    consentPrefix: "Acepto ser contactado/a por",
-    consentSuffix: "sobre esta solicitud de demo y he leído la",
+    consentPrefix: "He leído la",
+    consentSuffix: "y acepto que me contactéis sobre esta solicitud.",
     privacyPolicy: "política de privacidad",
     submitError:
       "No hemos podido enviar tu solicitud. Inténtalo de nuevo o escríbenos directamente.",
-    submit: "Solicitar demo personalizada",
+    submit: "Solicitar demo",
     submitting: "Enviando...",
     successTitle: "Solicitud recibida",
-    successBody: (name: string, clinic: string) =>
-      `Gracias, ${name}. Nos pondremos en contacto contigo muy pronto para preparar la demo de ${clinic}.`,
-    successClinicFallback: "tu clínica",
+    successBody:
+      "Te escribimos en menos de 24 h laborables para agendar una demo de 20 minutos.",
     errors: {
       name: "Indica tu nombre.",
       clinic: "Indica el nombre de la clínica.",
       emailRequired: "Indica tu email profesional.",
       emailInvalid: "Introduce un email válido.",
-      phone: "Indica un teléfono de contacto.",
-      consent: "Necesitamos tu consentimiento para poder contactarte.",
+      phone: "Indica un teléfono para poder llamarte o escribirte por WhatsApp.",
+      consent: "Marca esta casilla para que podamos contactarte.",
     },
   },
   en: {
@@ -75,49 +67,45 @@ const copy = {
     clinicLabel: "Clinic",
     emailLabel: "Work email",
     phoneLabel: "Phone",
-    objectiveLabel: "Main goal",
+    objectiveLabel: "What would you like to improve?",
     optional: "optional",
-    objectivePlaceholder: "Select an option",
-    objectiveOptions: [
-      { value: "captar-pacientes", label: "Capture more patients" },
-      { value: "reducir-llamadas", label: "Reduce repetitive calls and messages" },
-      { value: "reservar-citas", label: "Automate appointment booking" },
-      { value: "horario-extendido", label: "Cover hours outside the clinic's schedule" },
-      { value: "otro", label: "Other" },
-    ],
-    contactMethodLegend: "Preferred contact method",
+    contactMethodLegend: "How should we contact you?",
     contactMethods: [
       { value: "email", label: "Email" },
       { value: "phone", label: "Phone" },
       { value: "whatsapp", label: "WhatsApp" },
     ],
-    consentPrefix: "I agree to be contacted by",
-    consentSuffix: "about this demo request and I've read the",
+    consentPrefix: "I've read the",
+    consentSuffix: "and agree to be contacted about this request.",
     privacyPolicy: "privacy policy",
     submitError:
       "We couldn't send your request. Please try again or email us directly.",
-    submit: "Request a personalized demo",
+    submit: "Request a demo",
     submitting: "Sending...",
     successTitle: "Request received",
-    successBody: (name: string, clinic: string) =>
-      `Thank you, ${name}. We'll be in touch shortly to set up the demo for ${clinic}.`,
-    successClinicFallback: "your clinic",
+    successBody:
+      "We'll write to you within 24 working hours to schedule a 20-minute demo.",
     errors: {
       name: "Please enter your name.",
       clinic: "Please enter your clinic's name.",
       emailRequired: "Please enter your work email.",
       emailInvalid: "Please enter a valid email.",
-      phone: "Please enter a contact phone number.",
-      consent: "We need your consent so we can contact you.",
+      phone: "Please enter a phone number so we can call or WhatsApp you.",
+      consent: "Tick this box so we can contact you.",
     },
   },
 };
+
+/** The phone is only asked for (and sent) when it's how they want to be contacted. */
+function needsPhone(values: FormValues): boolean {
+  return values.contactMethod !== "email";
+}
 
 async function submitDemoRequest(values: FormValues): Promise<void> {
   const res = await fetch("/api/demo-requests", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(values),
+    body: JSON.stringify({ ...values, phone: needsPhone(values) ? values.phone : undefined }),
   });
 
   if (!res.ok) {
@@ -141,7 +129,7 @@ function validate(
     errors.email = t.errors.emailInvalid;
   }
 
-  if (!values.phone.trim()) errors.phone = t.errors.phone;
+  if (needsPhone(values) && !values.phone.trim()) errors.phone = t.errors.phone;
   if (!values.consent) {
     errors.consent = t.errors.consent;
   }
@@ -162,6 +150,7 @@ export default function DemoRequestForm({
   >({});
   const [status, setStatus] = useState<Status>("idle");
   const formId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
 
   function updateField<K extends keyof FormValues>(key: K, value: FormValues[K]) {
     setValues((current) => ({ ...current, [key]: value }));
@@ -174,6 +163,10 @@ export default function DemoRequestForm({
     setErrors(nextErrors);
 
     if (Object.keys(nextErrors).length > 0) {
+      // After React has marked the fields that are wrong.
+      window.requestAnimationFrame(() =>
+        formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+      );
       return;
     }
 
@@ -190,137 +183,67 @@ export default function DemoRequestForm({
 
   if (status === "success") {
     return (
-      <div
-        role="status"
-        className="rounded-3xl border border-charcoal/10 bg-white/80 p-8 text-center sm:p-10"
-      >
-        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-soft text-rose">
-          <svg
-            viewBox="0 0 20 20"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            className="h-6 w-6"
-          >
-            <path d="M4 10.5l3.5 3.5L16 5.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </span>
-        <h3 className="font-display mt-4 text-xl text-charcoal">
-          {t.successTitle}
-        </h3>
-        <p className="mt-2 text-sm text-charcoal-soft">
-          {t.successBody(
-            values.name.split(" ")[0] || "",
-            values.clinic || t.successClinicFallback,
-          )}
-        </p>
+      <div role="status" className="self-start rounded-[24px] bg-white p-8 sm:p-10">
+        <Check className="h-8 w-8 text-violet-strong" aria-hidden />
+        <h3 className="font-display mt-4 text-2xl text-charcoal">{t.successTitle}</h3>
+        <p className="mt-2 text-charcoal-soft">{t.successBody}</p>
+      </div>
+    );
+  }
+
+  function textField(
+    key: "name" | "clinic" | "email" | "phone",
+    label: string,
+    type: string,
+    autoComplete: string,
+  ) {
+    const id = `${formId}-${key}`;
+    return (
+      <div>
+        <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-charcoal">
+          {label}
+        </label>
+        <input
+          id={id}
+          type={type}
+          autoComplete={autoComplete}
+          required
+          value={values[key]}
+          onChange={(event) => updateField(key, event.target.value)}
+          aria-invalid={Boolean(errors[key])}
+          aria-describedby={errors[key] ? `${id}-error` : undefined}
+          className={inputClasses(Boolean(errors[key]))}
+        />
+        <FieldError id={`${id}-error`} message={errors[key]} />
       </div>
     );
   }
 
   return (
     <form
+      ref={formRef}
       onSubmit={handleSubmit}
       noValidate
-      className="rounded-3xl border border-charcoal/10 bg-white/80 p-6 sm:p-8"
+      className="rounded-[24px] bg-white p-6 sm:p-8"
     >
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field
-          id={`${formId}-name`}
-          label={t.nameLabel}
-          error={errors.name}
-        >
-          <input
-            id={`${formId}-name`}
-            type="text"
-            autoComplete="name"
-            value={values.name}
-            onChange={(event) => updateField("name", event.target.value)}
-            aria-invalid={Boolean(errors.name)}
-            className={inputClasses(Boolean(errors.name))}
-          />
-        </Field>
-
-        <Field id={`${formId}-clinic`} label={t.clinicLabel} error={errors.clinic}>
-          <input
-            id={`${formId}-clinic`}
-            type="text"
-            autoComplete="organization"
-            value={values.clinic}
-            onChange={(event) => updateField("clinic", event.target.value)}
-            aria-invalid={Boolean(errors.clinic)}
-            className={inputClasses(Boolean(errors.clinic))}
-          />
-        </Field>
-
-        <Field
-          id={`${formId}-email`}
-          label={t.emailLabel}
-          error={errors.email}
-        >
-          <input
-            id={`${formId}-email`}
-            type="email"
-            autoComplete="email"
-            value={values.email}
-            onChange={(event) => updateField("email", event.target.value)}
-            aria-invalid={Boolean(errors.email)}
-            className={inputClasses(Boolean(errors.email))}
-          />
-        </Field>
-
-        <Field id={`${formId}-phone`} label={t.phoneLabel} error={errors.phone}>
-          <input
-            id={`${formId}-phone`}
-            type="tel"
-            autoComplete="tel"
-            value={values.phone}
-            onChange={(event) => updateField("phone", event.target.value)}
-            aria-invalid={Boolean(errors.phone)}
-            className={inputClasses(Boolean(errors.phone))}
-          />
-        </Field>
-
-        <Field
-          id={`${formId}-objective`}
-          label={t.objectiveLabel}
-          optional
-          optionalLabel={t.optional}
-          className="sm:col-span-2"
-        >
-          <select
-            id={`${formId}-objective`}
-            value={values.objective}
-            onChange={(event) => updateField("objective", event.target.value)}
-            className={inputClasses(false)}
-          >
-            <option value="">{t.objectivePlaceholder}</option>
-            {t.objectiveOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </Field>
+        {textField("name", t.nameLabel, "text", "name")}
+        {textField("clinic", t.clinicLabel, "text", "organization")}
+        <div className="sm:col-span-2">{textField("email", t.emailLabel, "email", "email")}</div>
       </div>
 
       <fieldset className="mt-5">
-        <legend className="mb-2 text-sm font-medium text-charcoal">
-          {t.contactMethodLegend}
-        </legend>
-        <div className="flex flex-wrap gap-4">
+        <legend className="mb-1 text-sm font-medium text-charcoal">{t.contactMethodLegend}</legend>
+        <div className="flex flex-wrap gap-x-6">
           {t.contactMethods.map((option) => (
-            <label
-              key={option.value}
-              className="flex items-center gap-2 text-sm text-charcoal-soft"
-            >
+            <label key={option.value} className="flex items-center gap-2 py-2 text-sm text-charcoal">
               <input
                 type="radio"
                 name={`${formId}-contact-method`}
                 value={option.value}
                 checked={values.contactMethod === option.value}
                 onChange={() => updateField("contactMethod", option.value)}
-                className="h-4 w-4 accent-charcoal"
+                className="h-4 w-4 accent-violet-strong"
               />
               {option.label}
             </label>
@@ -328,40 +251,56 @@ export default function DemoRequestForm({
         </div>
       </fieldset>
 
-      <div className="mt-6">
+      {needsPhone(values) && (
+        <div className="mt-3">{textField("phone", t.phoneLabel, "tel", "tel")}</div>
+      )}
+
+      <div className="mt-5">
+        <label
+          htmlFor={`${formId}-objective`}
+          className="mb-1.5 block text-sm font-medium text-charcoal"
+        >
+          {t.objectiveLabel} <span className="font-normal text-charcoal-soft">({t.optional})</span>
+        </label>
+        <textarea
+          id={`${formId}-objective`}
+          rows={3}
+          maxLength={2000}
+          value={values.objective}
+          onChange={(event) => updateField("objective", event.target.value)}
+          className={inputClasses(false)}
+        />
+      </div>
+
+      <div className="mt-5">
         <label className="flex items-start gap-3 text-sm text-charcoal-soft">
           <input
             type="checkbox"
+            required
             checked={values.consent}
             onChange={(event) => updateField("consent", event.target.checked)}
             aria-invalid={Boolean(errors.consent)}
-            className="mt-0.5 h-4 w-4 shrink-0 accent-charcoal"
+            aria-describedby={errors.consent ? `${formId}-consent-error` : undefined}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-violet-strong"
           />
           <span>
-            {t.consentPrefix} {BRAND_NAME} {t.consentSuffix}{" "}
+            {t.consentPrefix}{" "}
             <a
               href={`${prefix}/privacidad`}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-medium text-charcoal underline decoration-champagne decoration-2 underline-offset-4 hover:text-charcoal-soft"
+              className="font-medium text-violet-deep underline underline-offset-4 hover:text-charcoal"
             >
               {t.privacyPolicy}
-            </a>
-            .
+            </a>{" "}
+            {t.consentSuffix}
           </span>
         </label>
-        {errors.consent && (
-          <p className="mt-1.5 text-xs text-rose" role="alert">
-            {errors.consent}
-          </p>
-        )}
+        <FieldError id={`${formId}-consent-error`} message={errors.consent} />
       </div>
 
       {status === "error" && (
-        <p
-          role="alert"
-          className="mt-5 rounded-xl bg-rose-soft px-4 py-3 text-sm text-rose"
-        >
+        <p role="alert" className="mt-5 text-sm font-medium text-danger">
           {t.submitError}
         </p>
       )}
@@ -369,28 +308,10 @@ export default function DemoRequestForm({
       <button
         type="submit"
         disabled={status === "submitting"}
-        className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-full bg-charcoal px-6 py-3.5 text-sm font-medium text-ivory transition hover:bg-[#332b26] disabled:cursor-not-allowed disabled:opacity-70"
+        className={`mt-6 w-full disabled:cursor-not-allowed disabled:opacity-70 ${buttonClasses("primary", "lg")}`}
       >
         {status === "submitting" && (
-          <svg
-            className="h-4 w-4 animate-spin text-ivory"
-            viewBox="0 0 24 24"
-            fill="none"
-          >
-            <circle
-              className="opacity-25"
-              cx="12"
-              cy="12"
-              r="10"
-              stroke="currentColor"
-              strokeWidth="4"
-            />
-            <path
-              className="opacity-75"
-              fill="currentColor"
-              d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
-            />
-          </svg>
+          <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden />
         )}
         {status === "submitting" ? t.submitting : t.submit}
       </button>
@@ -399,44 +320,16 @@ export default function DemoRequestForm({
 }
 
 function inputClasses(hasError: boolean) {
-  return `w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-charcoal outline-none transition focus:border-charcoal ${
-    hasError ? "border-rose" : "border-charcoal/15"
+  return `w-full rounded-xl border bg-white px-3.5 py-2.5 text-base text-charcoal sm:text-sm ${
+    hasError ? "border-danger" : "border-charcoal/45"
   }`;
 }
 
-function Field({
-  id,
-  label,
-  error,
-  optional,
-  optionalLabel,
-  className = "",
-  children,
-}: {
-  id: string;
-  label: string;
-  error?: string;
-  optional?: boolean;
-  optionalLabel?: string;
-  className?: string;
-  children: React.ReactNode;
-}) {
+function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
   return (
-    <div className={className}>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-charcoal">
-        {label}
-        {optional && (
-          <span className="ml-1 font-normal text-charcoal-soft">
-            ({optionalLabel})
-          </span>
-        )}
-      </label>
-      {children}
-      {error && (
-        <p className="mt-1.5 text-xs text-rose" role="alert">
-          {error}
-        </p>
-      )}
-    </div>
+    <p id={id} className="mt-1.5 text-sm text-danger" role="alert">
+      {message}
+    </p>
   );
 }

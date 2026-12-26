@@ -4,7 +4,6 @@ import {
   BRAND_NAME,
   BRAND_TAGLINE,
   CONTACT_EMAIL,
-  CONTACT_LOCATION,
   NAV_LINKS,
 } from "@/constants/landing";
 import { localePrefix, type SiteLocale } from "@/lib/i18n/site";
@@ -12,7 +11,7 @@ import { localePrefix, type SiteLocale } from "@/lib/i18n/site";
 const copy = {
   es: {
     tagline:
-      "Recepcionista con IA para clínicas estéticas. Atiende, capta pacientes y reserva citas las 24 horas.",
+      "Recepcionista con IA para clínicas estéticas. Responde por WhatsApp e Instagram y reserva citas las 24 horas.",
     product: "Producto",
     contact: "Contacto",
     clinicLogin: "Acceso para clínicas",
@@ -26,7 +25,7 @@ const copy = {
   },
   en: {
     tagline:
-      "AI receptionist for aesthetic clinics. Handles inquiries, captures patients and books appointments around the clock.",
+      "AI receptionist for aesthetic clinics. Answers on WhatsApp and Instagram and books appointments 24 hours a day.",
     product: "Product",
     contact: "Contact",
     clinicLogin: "Clinic sign in",
@@ -56,7 +55,7 @@ export default function Footer({ locale = "es" }: { locale?: SiteLocale }) {
               height={627}
               className="h-8 w-auto"
             />
-            <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-wide text-violet-strong">
+            <p className="mt-1.5 text-xs font-medium text-violet-deep">
               {BRAND_TAGLINE}
             </p>
             <p className="mt-3 max-w-xs text-sm text-charcoal-soft">
@@ -87,18 +86,12 @@ export default function Footer({ locale = "es" }: { locale?: SiteLocale }) {
               {t.contact}
             </p>
             <ul className="mt-3 flex flex-col gap-2 text-sm text-charcoal-soft">
-              <li>{CONTACT_LOCATION}</li>
               <li>
                 <a
                   href={`mailto:${CONTACT_EMAIL}`}
                   className="transition hover:text-charcoal"
                 >
                   {CONTACT_EMAIL}
-                </a>
-              </li>
-              <li>
-                <a href="#" className="transition hover:text-charcoal">
-                  LinkedIn
                 </a>
               </li>
               <li>
@@ -134,7 +127,10 @@ export default function Footer({ locale = "es" }: { locale?: SiteLocale }) {
                 </a>
               </li>
               <li>
-                <a href="#" className="transition hover:text-charcoal">
+                <a
+                  href={`${prefix}/politica-cookies`}
+                  className="transition hover:text-charcoal"
+                >
                   {t.cookiePolicy}
                 </a>
               </li>
@@ -152,13 +148,7 @@ export default function Footer({ locale = "es" }: { locale?: SiteLocale }) {
 
         <div className="mt-12 flex flex-col gap-2 border-t border-charcoal/10 pt-6 text-xs text-charcoal-soft sm:flex-row sm:items-center sm:justify-between">
           <p>
-            © {new Date().getFullYear()} {BRAND_NAME}. {t.rightsReserved} ·{" "}
-            <a
-              href={`${prefix}/aviso-legal`}
-              className="underline decoration-charcoal/30 underline-offset-2 transition hover:text-charcoal"
-            >
-              {t.legalNotice}
-            </a>
+            © {new Date().getFullYear()} {BRAND_NAME}. {t.rightsReserved}
           </p>
           <p>{t.location}</p>
         </div>

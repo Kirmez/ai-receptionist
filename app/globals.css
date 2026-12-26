@@ -18,6 +18,9 @@
   --color-violet: #6f6bb0;
   --color-violet-strong: #635fc9;
   --color-violet-soft: #e7e5f6;
+  /* Text on violet-soft, and hover states. */
+  --color-violet-deep: #46429c;
+  --color-danger: #a3382c;
 
   /* Admin dashboard accents: deep pine-teal + warm coral. */
   --color-pine: #1f4a43;
@@ -41,6 +44,8 @@
   --color-violet: var(--color-violet);
   --color-violet-strong: var(--color-violet-strong);
   --color-violet-soft: var(--color-violet-soft);
+  --color-violet-deep: var(--color-violet-deep);
+  --color-danger: var(--color-danger);
 
   --color-pine: var(--color-pine);
   --color-pine-soft: var(--color-pine-soft);
@@ -52,52 +57,16 @@
   --font-display: var(--font-display);
 }
 
-/* Signature AI gradient: reused for text, borders, and glows. */
-.ai-gradient-text {
-  background-image: linear-gradient(
-    100deg,
-    var(--color-violet-strong),
-    var(--color-rose)
-  );
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-}
-
-.ai-gradient-border {
-  background-image: linear-gradient(
-    155deg,
-    color-mix(in srgb, var(--color-violet-strong) 55%, transparent),
-    color-mix(in srgb, var(--color-rose) 45%, transparent) 55%,
-    color-mix(in srgb, var(--color-champagne) 60%, transparent)
-  );
-}
-
-/* Faint dot-grid texture, faded toward the edges so it reads as an
-   ambient tech backdrop rather than a hard-edged grid. */
-.ai-grid-bg {
-  background-image: radial-gradient(
-    circle,
-    color-mix(in srgb, var(--color-violet-strong) 22%, transparent) 1px,
-    transparent 1px
-  );
-  background-size: 24px 24px;
-  -webkit-mask-image: radial-gradient(
-    ellipse 65% 55% at 50% 40%,
-    black 0%,
-    transparent 75%
-  );
-  mask-image: radial-gradient(
-    ellipse 65% 55% at 50% 40%,
-    black 0%,
-    transparent 75%
-  );
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+}
+
+/* One visible keyboard focus style for the landing page. */
+.public-site :is(a, button, summary, input, textarea):focus-visible {
+  outline: 2px solid var(--color-violet-strong);
+  outline-offset: 2px;
 }
 
 /* Scroll offset so anchored sections clear the sticky nav. */
@@ -109,62 +78,6 @@ html {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
-  }
-}
-
-/* --- Reveal-on-scroll --- */
-.reveal {
-  opacity: 0;
-  transform: translateY(16px);
-  transition: opacity 0.7s ease, transform 0.7s ease;
-}
-
-.reveal.is-visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .reveal {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
-}
-
-/* --- Floating card idle animation --- */
-@keyframes float-soft {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-10px);
-  }
-}
-
-.animate-float {
-  animation: float-soft 6s ease-in-out infinite;
-}
-
-@keyframes float-soft-delayed {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-8px);
-  }
-}
-
-.animate-float-delayed {
-  animation: float-soft-delayed 7s ease-in-out infinite 1.2s;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-float,
-  .animate-float-delayed {
-    animation: none;
   }
 }
 
@@ -198,48 +111,5 @@ html {
   .typing-dot {
     animation: none;
     opacity: 1;
-  }
-}
-
-/* --- Message fade-in-up --- */
-@keyframes message-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-message-in {
-  animation: message-in 0.35s ease-out both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-message-in {
-    animation: none;
-  }
-}
-
-/* --- Slow ambient gradient drift for hero backdrop --- */
-@keyframes drift {
-  0%,
-  100% {
-    transform: translate(0, 0) scale(1);
-  }
-  50% {
-    transform: translate(2%, 3%) scale(1.05);
-  }
-}
-
-.animate-drift {
-  animation: drift 18s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-drift {
-    animation: none;
   }
 }

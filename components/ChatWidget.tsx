@@ -1,6 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { MessageCircle, Minus, RotateCcw, SendHorizontal } from "lucide-react";
+import ChatBubble from "@/components/landing/ui/ChatBubble";
+import { AiMark } from "@/components/landing/ui/AiMark";
+import { OPEN_DEMO_CHAT_EVENT } from "@/lib/openDemoChat";
+import { localePrefix } from "@/lib/i18n/site";
 
 type Message = {
   role: "user" | "assistant";
@@ -19,78 +24,43 @@ class RequestError extends Error {
 
 type Language = "es" | "en";
 
-const LANGUAGE_STORAGE_KEY = "ai_receptionist_language";
+/** The longest transcript /api/leads accepts. */
+const MAX_LEAD_MESSAGE_LENGTH = 4000;
 
-const translations: Record<
-  Language,
-  {
-    headerTitle: string;
-    headerSubtitle: string;
-    greeting: string;
-    inputPlaceholder: string;
-    send: string;
-    sending: string;
-    typing: string;
-    namePlaceholder: string;
-    phonePlaceholder: string;
-    servicePlaceholder: string;
-    datePlaceholder: string;
-    saveLead: string;
-    saving: string;
-    minimize: string;
-    openChat: string;
-    newChat: string;
-    tooManyMessages: string;
-    genericError: string;
-    phoneRequired: string;
-    leadSaved: string;
-  }
-> = {
+const translations = {
   es: {
-    headerTitle: "Asistente de la clínica",
-    headerSubtitle: "Demo del recepcionista IA",
-    greeting: "¡Hola! ¿Qué tratamiento te interesa?",
+    headerTitle: "Recepcionista con IA",
+    headerSubtitle: "Demo con una clínica ficticia",
+    greeting:
+      "¡Hola! Soy una recepcionista con IA y esto es una demo. Pregúntame lo que preguntarías como paciente. ¿Qué tratamiento te interesa?",
     inputPlaceholder: "Escribe un mensaje...",
     send: "Enviar",
-    sending: "...",
     typing: "Escribiendo...",
-    namePlaceholder: "Nombre",
-    phonePlaceholder: "Teléfono *",
-    servicePlaceholder: "Servicio",
-    datePlaceholder: "Fecha/hora preferida",
-    saveLead: "Guardar contacto",
-    saving: "Guardando...",
     minimize: "Minimizar chat",
-    openChat: "Abrir chat",
+    openChat: "Probar el asistente (demo)",
     newChat: "Nuevo chat",
+    privacyNote: "Es una demo: no escribas datos médicos.",
+    privacyLink: "Privacidad",
     tooManyMessages:
       "Has enviado muchos mensajes seguidos. Espera un momento y vuelve a intentarlo.",
     genericError: "Ha habido un problema. Inténtalo de nuevo.",
-    phoneRequired: "El teléfono es obligatorio.",
-    leadSaved: "Contacto guardado correctamente.",
   },
   en: {
-    headerTitle: "Clinic Assistant",
-    headerSubtitle: "AI receptionist demo",
-    greeting: "Hello! What treatment are you interested in?",
-    inputPlaceholder: "Write message...",
+    headerTitle: "AI receptionist",
+    headerSubtitle: "Demo with a made-up clinic",
+    greeting:
+      "Hi! I'm an AI receptionist and this is a demo. Ask me anything you'd ask as a patient. What treatment are you interested in?",
+    inputPlaceholder: "Write a message...",
     send: "Send",
-    sending: "...",
     typing: "Typing...",
-    namePlaceholder: "Name",
-    phonePlaceholder: "Phone *",
-    servicePlaceholder: "Service",
-    datePlaceholder: "Preferred date/time",
-    saveLead: "Save lead",
-    saving: "Saving...",
     minimize: "Minimize chat",
-    openChat: "Open chat",
+    openChat: "Try the assistant (demo)",
     newChat: "New chat",
+    privacyNote: "This is a demo: don't share medical details.",
+    privacyLink: "Privacy",
     tooManyMessages:
       "You've sent a lot of messages in a row. Please wait a moment and try again.",
     genericError: "Something went wrong. Please try again.",
-    phoneRequired: "Phone is required.",
-    leadSaved: "Contact saved successfully.",
   },
 };
 
@@ -101,15 +71,11 @@ export default function ChatWidget({
 }: {
   businessId?: string;
   defaultOpen?: boolean;
-  /** Starting language before any stored preference is checked — pass the
-   * page's own locale (e.g. "en" on /en) so a first-time visitor sees the
-   * widget in the language they're already reading, rather than always
-   * defaulting to Spanish. A returning visitor's own toggle choice
-   * (persisted below) still wins once loadStoredLanguage runs. */
+  /** The language of the page the widget is on. The AI itself replies in
+   * whatever language the visitor writes in. */
   initialLanguage?: Language;
 }) {
-  const [language, setLanguage] = useState<Language>(initialLanguage);
-  const t = translations[language];
+  const t = translations[initialLanguage];
 
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
@@ -117,18 +83,21 @@ export default function ChatWidget({
   const [messages, setMessages] = useState<Message[]>([
     {
       role: "assistant",
-      content: translations.es.greeting,
+      content: t.greeting,
     },
   ]);
   const [loading, setLoading] = useState(false);
-  const [leadName, setLeadName] = useState("");
-  const [leadPhone, setLeadPhone] = useState("");
-  const [leadService, setLeadService] = useState("");
-  const [leadPreferredDate, setLeadPreferredDate] = useState("");
-  const [leadSaving, setLeadSaving] = useState(false);
   const [visitorId, setVisitorId] = useState<string | null>(null);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [initializing, setInitializing] = useState(true);
+  /** A starter question clicked on the page, waiting to be sent. */
+  const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
+
+  const panelRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
+  /** What had the focus before the chat opened, to give it back. */
+  const openerRef = useRef<HTMLElement | null>(null);
 
   /** The real conversation, without the widget's own notices. */
   const conversationMessages = messages.filter((message) => !message.isNotice);
@@ -169,7 +138,8 @@ export default function ChatWidget({
         { role: "user" as const, content: userText },
       ]
         .map((msg) => `${msg.role}: ${msg.content}`)
-        .join("\n");
+        .join("\n")
+        .slice(-MAX_LEAD_MESSAGE_LENGTH);
 
       const saveRes = await fetch("/api/leads", {
         method: "POST",
@@ -225,40 +195,6 @@ export default function ChatWidget({
       console.error("Auto lead extraction failed:", error);
     }
   }
-
-  useEffect(() => {
-    async function loadStoredLanguage() {
-      const storedLanguage = localStorage.getItem(LANGUAGE_STORAGE_KEY);
-
-      if (storedLanguage === "es" || storedLanguage === "en") {
-        setLanguage(storedLanguage);
-      }
-    }
-
-    loadStoredLanguage();
-  }, []);
-
-  useEffect(() => {
-    async function syncLanguage() {
-      localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
-
-      setMessages((currentMessages) => {
-        const isUntouchedGreeting =
-          currentMessages.length === 1 &&
-          currentMessages[0].role === "assistant" &&
-          (currentMessages[0].content === translations.es.greeting ||
-            currentMessages[0].content === translations.en.greeting);
-
-        if (!isUntouchedGreeting) return currentMessages;
-
-        return [
-          { role: "assistant", content: translations[language].greeting },
-        ];
-      });
-    }
-
-    syncLanguage();
-  }, [language]);
 
   useEffect(() => {
     async function initializeConversation() {
@@ -406,8 +342,8 @@ export default function ChatWidget({
     }
   }
 
-  async function sendMessage() {
-    const text = input.trim();
+  async function sendMessage(message: string) {
+    const text = message.trim();
 
     if (!text || loading || initializing) return;
 
@@ -449,130 +385,82 @@ export default function ChatWidget({
       if (!data.reply) throw new Error("Empty reply");
       const assistantReply: string = data.reply;
 
-      setMessages([
-        ...newMessages,
-        {
-          role: "assistant",
-          content: assistantReply,
-        },
+      // Added to whatever is there now, not to newMessages: the "contact
+      // saved" message may have arrived in the meantime.
+      setMessages((currentMessages) => [
+        ...currentMessages,
+        { role: "assistant", content: assistantReply },
       ]);
 
       await saveConversationMessage("assistant", assistantReply, targetConversationId);
     } catch (error) {
       console.error("Chat request failed:", error);
 
-      setMessages([
-        ...newMessages,
-        {
-          role: "assistant",
-          content: errorText(error),
-          isNotice: true,
-        },
+      setMessages((currentMessages) => [
+        ...currentMessages,
+        { role: "assistant", content: errorText(error), isNotice: true },
       ]);
     } finally {
       setLoading(false);
     }
   }
 
-  async function saveLead() {
-    if (!leadPhone.trim()) {
-      alert(t.phoneRequired);
-      return;
-    }
-
-    setLeadSaving(true);
-
-    const message = conversationMessages
-      .map((msg) => `${msg.role}: ${msg.content}`)
-      .join("\n");
-
-    try {
-      const res = await fetch("/api/leads", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          business_id: businessId,
-          name: leadName.trim(),
-          phone: leadPhone.trim(),
-          service: leadService.trim(),
-          preferred_date: leadPreferredDate.trim(),
-          message,
-        }),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        console.error("Lead save error:", data);
-        throw new RequestError(res.status);
-      }
-
-      if (visitorId && data.lead?.id) {
-        // Submitting the contact form is real engagement — worth creating
-        // a conversation record for even if the visitor never typed a
-        // chat message (unlike a bare page load, which no longer creates
-        // one — see ensureConversationId's comment).
-        const targetConversationId = await ensureConversationId();
-
-        if (targetConversationId) {
-          const linkRes = await fetch(
-            `/api/conversations/${targetConversationId}/link-lead`,
-            {
-              method: "PATCH",
-              headers: {
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                lead_id: data.lead.id,
-                visitor_id: visitorId,
-              }),
-            },
-          );
-
-          if (!linkRes.ok) {
-            const linkData = await linkRes.json();
-            console.error("Could not link lead to conversation:", linkData);
-          }
-        }
-      }
-
-      alert(t.leadSaved);
-
-      setLeadName("");
-      setLeadPhone("");
-      setLeadService("");
-      setLeadPreferredDate("");
-    } catch (error) {
-      console.error("Lead request failed:", error);
-      alert(errorText(error));
-    } finally {
-      setLeadSaving(false);
-    }
+  function openChat(question?: string) {
+    if (!isOpen) openerRef.current = document.activeElement as HTMLElement | null;
+    setIsOpen(true);
+    if (question) setPendingQuestion(question);
+    // Once the panel is on screen. With a question already asked, focus the
+    // panel rather than the input: on phones the keyboard would hide the reply.
+    window.requestAnimationFrame(() =>
+      (question ? panelRef : inputRef).current?.focus({ preventScroll: true }),
+    );
   }
+
+  function closeChat() {
+    setIsOpen(false);
+    window.requestAnimationFrame(() => {
+      const opener = openerRef.current;
+      const bubble = document.getElementById("chat-widget-bubble");
+      (opener?.isConnected && opener !== document.body ? opener : bubble)?.focus({
+        preventScroll: true,
+      });
+    });
+  }
+
+  const handleOpenRequest = useEffectEvent((event: Event) => {
+    openChat((event as CustomEvent<string | undefined>).detail);
+  });
+
+  useEffect(() => {
+    const listener = (event: Event) => handleOpenRequest(event);
+    window.addEventListener(OPEN_DEMO_CHAT_EVENT, listener);
+    return () => window.removeEventListener(OPEN_DEMO_CHAT_EVENT, listener);
+  }, []);
+
+  const sendPendingQuestion = useEffectEvent(async (question: string) => {
+    setPendingQuestion(null);
+    await sendMessage(question);
+  });
+
+  useEffect(() => {
+    if (pendingQuestion && !initializing && !loading) sendPendingQuestion(pendingQuestion);
+  }, [pendingQuestion, initializing, loading]);
+
+  useEffect(() => {
+    const node = messagesRef.current;
+    if (node) node.scrollTop = node.scrollHeight;
+  }, [messages, loading, isOpen]);
 
   if (!isOpen) {
     return (
       <button
         id="chat-widget-bubble"
         type="button"
-        onClick={() => setIsOpen(true)}
+        onClick={() => openChat()}
         aria-label={t.openChat}
-        className="fixed bottom-6 right-6 flex h-14 w-14 items-center justify-center rounded-full bg-black text-white shadow-2xl transition hover:bg-gray-800"
+        className="fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-violet-strong text-white shadow-lg transition-colors hover:bg-violet-deep"
       >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="h-6 w-6"
-        >
-          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
-        </svg>
+        <MessageCircle className="h-6 w-6" aria-hidden />
       </button>
     );
   }
@@ -580,154 +468,105 @@ export default function ChatWidget({
   return (
     <div
       id="chat-widget"
-      className="fixed bottom-6 right-6 flex h-160 max-h-[85vh] w-110 max-w-[90vw] flex-col overflow-hidden rounded-2xl border bg-white shadow-2xl transition-shadow duration-500"
+      ref={panelRef}
+      role="dialog"
+      aria-label={`${t.headerTitle}. ${t.headerSubtitle}`}
+      tabIndex={-1}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") closeChat();
+      }}
+      className="fixed inset-x-3 bottom-3 z-[60] flex h-[36rem] max-h-[calc(100dvh-1.5rem)] flex-col overflow-hidden rounded-[24px] border border-charcoal/15 bg-ivory shadow-xl outline-none sm:left-auto sm:right-5 sm:bottom-5 sm:w-[25rem]"
     >
-      <div className="flex items-center justify-between bg-black px-4 py-3 text-white">
-        <div>
-          <p className="font-semibold">{t.headerTitle}</p>
-          <p className="text-xs text-gray-300">{t.headerSubtitle}</p>
+      <div className="flex items-center gap-2 border-b border-charcoal/10 bg-white px-4 py-3">
+        <AiMark className="h-10 w-10 rounded-xl" />
+        <div className="ml-1 min-w-0 flex-1">
+          <p className="font-semibold text-charcoal">{t.headerTitle}</p>
+          <p className="text-xs font-medium text-violet-deep">{t.headerSubtitle}</p>
         </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={startNewChat}
-            disabled={initializing || loading}
-            className="rounded-md px-2 py-1 text-xs font-medium text-gray-300 transition hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {t.newChat}
-          </button>
-
-          <div className="flex gap-1 rounded-lg bg-white/10 p-1">
-            <button
-              type="button"
-              onClick={() => setLanguage("es")}
-              aria-pressed={language === "es"}
-              className={`rounded-md px-2 py-1 text-xs font-medium transition ${
-                language === "es"
-                  ? "bg-white text-black"
-                  : "text-gray-300 hover:text-white"
-              }`}>
-              ES
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setLanguage("en")}
-              aria-pressed={language === "en"}
-              className={`rounded-md px-2 py-1 text-xs font-medium transition ${
-                language === "en"
-                  ? "bg-white text-black"
-                  : "text-gray-300 hover:text-white"
-              }`}>
-              EN
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setIsOpen(false)}
-            aria-label={t.minimize}
-            className="rounded-md p-1.5 text-gray-300 transition hover:bg-white/10 hover:text-white"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-4 w-4"
-            >
-              <path d="M5 12h14" />
-            </svg>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={startNewChat}
+          disabled={initializing || loading}
+          aria-label={t.newChat}
+          title={t.newChat}
+          className="rounded-full p-2 text-charcoal-soft transition-colors hover:bg-violet-soft hover:text-violet-deep disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <RotateCcw className="h-5 w-5" aria-hidden />
+        </button>
+        <button
+          type="button"
+          onClick={closeChat}
+          aria-label={t.minimize}
+          className="rounded-full p-2 text-charcoal-soft transition-colors hover:bg-violet-soft hover:text-violet-deep"
+        >
+          <Minus className="h-5 w-5" aria-hidden />
+        </button>
       </div>
 
-      <div className="flex-1 space-y-3 overflow-y-auto bg-gray-50 p-4">
+      <div
+        ref={messagesRef}
+        role="log"
+        tabIndex={0}
+        aria-label={t.headerTitle}
+        className="flex-1 space-y-3 overflow-y-auto p-4"
+      >
         {messages.map((message, index) => (
-          <div
-            key={index}
-            className={`max-w-[85%] rounded-2xl px-4 py-2 text-sm ${
-              message.role === "user"
-                ? "ml-auto bg-black text-white"
-                : "mr-auto bg-white text-gray-900 shadow"
-            }`}>
+          <ChatBubble key={index} from={message.role === "user" ? "patient" : "assistant"}>
             {message.content}
-          </div>
+          </ChatBubble>
         ))}
 
         {loading && (
-          <div className="mr-auto rounded-2xl bg-white px-4 py-2 text-sm text-gray-500 shadow">
-            {t.typing}
-          </div>
+          <ChatBubble from="assistant">
+            <span className="sr-only">{t.typing}</span>
+            <span className="flex gap-1 py-1.5" aria-hidden>
+              <span className="typing-dot h-1.5 w-1.5 rounded-full bg-charcoal-soft" />
+              <span className="typing-dot h-1.5 w-1.5 rounded-full bg-charcoal-soft" />
+              <span className="typing-dot h-1.5 w-1.5 rounded-full bg-charcoal-soft" />
+            </span>
+          </ChatBubble>
         )}
       </div>
 
-      <div className="border-t bg-white p-3">
-        <div className="mb-2 flex gap-2">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          sendMessage(input);
+        }}
+        className="border-t border-charcoal/10 bg-white p-3"
+      >
+        <div className="flex gap-2">
           <input
             id="chat-input"
+            ref={inputRef}
             value={input}
             onChange={(event) => setInput(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                sendMessage();
-              }
-            }}
             placeholder={t.inputPlaceholder}
-            className="flex-1 rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-black placeholder:text-gray-400 outline-none focus:border-black"
+            aria-label={t.inputPlaceholder}
+            autoComplete="off"
+            className="min-w-0 flex-1 rounded-full border border-charcoal/45 bg-white px-4 py-2.5 text-base text-charcoal placeholder:text-charcoal-soft sm:text-sm"
           />
-
           <button
-            type="button"
-            onClick={sendMessage}
+            type="submit"
             disabled={initializing || loading || !input.trim()}
-            className="rounded-xl bg-black px-5 py-2 text-sm font-medium text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-400 disabled:text-white">
-            {loading ? t.sending : t.send}
+            aria-label={t.send}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-violet-strong text-white transition-colors hover:bg-violet-deep disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <SendHorizontal className="h-5 w-5" aria-hidden />
           </button>
         </div>
-
-        <div className="space-y-2">
-          <input
-            value={leadName}
-            onChange={(event) => setLeadName(event.target.value)}
-            placeholder={t.namePlaceholder}
-            className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-black placeholder:text-gray-400 outline-none focus:border-black"
-          />
-
-          <input
-            value={leadPhone}
-            onChange={(event) => setLeadPhone(event.target.value)}
-            placeholder={t.phonePlaceholder}
-            className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-black placeholder:text-gray-400 outline-none focus:border-black"
-          />
-
-          <input
-            value={leadService}
-            onChange={(event) => setLeadService(event.target.value)}
-            placeholder={t.servicePlaceholder}
-            className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-black placeholder:text-gray-400 outline-none focus:border-black"
-          />
-
-          <input
-            value={leadPreferredDate}
-            onChange={(event) => setLeadPreferredDate(event.target.value)}
-            placeholder={t.datePlaceholder}
-            className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-black placeholder:text-gray-400 outline-none focus:border-black"
-          />
-
-          <button
-            type="button"
-            onClick={saveLead}
-            disabled={leadSaving || !leadPhone.trim()}
-            className="w-full rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-500">
-            {leadSaving ? t.saving : t.saveLead}
-          </button>
-        </div>
-      </div>
+        <p className="mt-2 text-center text-xs text-charcoal-soft">
+          {t.privacyNote}{" "}
+          <a
+            href={`${localePrefix(initialLanguage)}/privacidad`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-violet-deep underline underline-offset-2"
+          >
+            {t.privacyLink}
+          </a>
+        </p>
+      </form>
     </div>
   );
 }
