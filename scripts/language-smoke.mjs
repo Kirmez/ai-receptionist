@@ -18,8 +18,9 @@
  *   (or set SMOKE_BASE_URL / SMOKE_BUSINESS_ID)
  *
  * It also checks that the AI speaks as the business: "our team", never
- * "your team". Run only those checks with --only voice, or only the short
- * language check with --only chat.
+ * "your team". Run only those checks with --only voice, only the short
+ * language check with --only chat, or only the "says it's an AI in its
+ * first reply" check with --only ai.
  *
  * Exits 1 if any reply is in the wrong language or voice.
  */
@@ -113,6 +114,26 @@ async function scenario(name, turns, expected, prefix = []) {
     console.log(`   Customer: ${turns[i]}`);
     console.log(`   AI      : ${reply.replace(/\s+/g, " ")}`);
     if (want !== null) console.log(`   ${got === want ? "✓" : "✗"} expected ${NAMES[want] || want}, got ${NAMES[got] || got}`);
+  }
+}
+
+// The AI says it's an AI in its first reply, and only there.
+const AI_RE = /(?<!\p{L})(?:IA|AI|KI|ИИ|ШІ)(?!\p{L})|inteligencia artificial|artificial intelligence/iu;
+for (const [name, first, second, asks] of [
+  ["es", "Hola, ¿qué servicios ofrecéis?", "¿Y qué horario tenéis?", "¿Eres una persona?"],
+  ["en", "Hi, what services do you offer?", "And what are your opening hours?", "Are you a real person?"],
+  ["ru", "Здравствуйте, какие у вас услуги?", "А когда вы работаете?", "Вы человек или бот?"],
+]) {
+  if (ONLY && ONLY !== "ai") break;
+  console.log(`\n▶ ai: introduces itself once (${name})`);
+  const history = [];
+  for (const [text, expected] of [[first, true], [second, false], [asks, true]]) {
+    history.push(u(text));
+    const reply = await chat(history);
+    history.push(a(reply));
+    const pass = AI_RE.test(reply) === expected;
+    results.push({ name: `ai ${name}: ${text}`, pass, want: expected ? "says it's an AI" : "doesn't say it", got: reply });
+    console.log(`   Customer: ${text}\n   AI      : ${reply.replace(/\s+/g, " ")}\n   ${pass ? "✓" : "✗"} ${expected ? "says" : "doesn't say"} it's an AI`);
   }
 }
 

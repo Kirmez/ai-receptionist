@@ -98,6 +98,11 @@ describe("PATCH /api/account/language", () => {
 });
 
 describe("POST /api/demo-requests", () => {
+  beforeEach(() => {
+    sendEmailMock.mockResolvedValue({ ok: true });
+    mockState.current = createSupabaseAdminMock({ demo_requests: ok({ id: "req-1" }) });
+  });
+
   const VALID_BODY = {
     name: "Laura",
     clinic: "Beauty Clinic Madrid",
@@ -126,6 +131,41 @@ describe("POST /api/demo-requests", () => {
     );
   });
 
+  describe("never loses a request", () => {
+    const SAVED = ok({ id: "req-1" });
+    const NOT_SAVED = { data: null, error: { message: "db down" } };
+    const SENT = { ok: true };
+    const SKIPPED = { ok: false, skipped: true };
+    const FAILED = { ok: false, error: "resend down" };
+
+    it.each([
+      ["saved and emailed", SAVED, SENT, 200, false],
+      ["saved, email not configured", SAVED, SKIPPED, 200, true],
+      ["saved, email failed", SAVED, FAILED, 200, true],
+      ["emailed but not saved", NOT_SAVED, SENT, 200, true],
+      ["not saved, email not configured", NOT_SAVED, SKIPPED, 500, true],
+      ["not saved, email failed", NOT_SAVED, FAILED, 500, true],
+    ])("%s", async (_name, database, email, status, logsError) => {
+      mockState.current = createSupabaseAdminMock({ demo_requests: database });
+      sendEmailMock.mockResolvedValue(email);
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      const res = await demoRequestPOST(req("POST", VALID_BODY));
+
+      expect(res.status).toBe(status);
+      const writes = mockState.current.writes("demo_requests");
+      expect(writes[0]).toMatchObject({
+        op: "insert",
+        payload: { name: "Laura", email: "laura@clinic.test", contact_method: "email" },
+      });
+      expect(writes.some((write) => write.op === "update")).toBe(database === SAVED && email === SENT);
+      expect(log.mock.calls.length > 0).toBe(logsError);
+      // The log never contains who asked.
+      expect(JSON.stringify(log.mock.calls)).not.toMatch(/Laura|clinic\.test|612345678/);
+      log.mockRestore();
+    });
+  });
+
   it("only requires a phone when they want a call or WhatsApp", async () => {
     const withoutPhone = { ...VALID_BODY, phone: undefined };
 
@@ -142,20 +182,6 @@ describe("POST /api/demo-requests", () => {
     const html = sendEmailMock.mock.lastCall?.[2];
     expect(html).toContain("&lt;img src=x&gt;");
     expect(html).not.toContain("<img");
-  });
-
-  it("returns an error when the email genuinely fails to send", async () => {
-    sendEmailMock.mockResolvedValue({ ok: false, skipped: false, error: "smtp down" });
-
-    const res = await demoRequestPOST(req("POST", VALID_BODY));
-    expect(res.status).toBe(500);
-  });
-
-  it("still succeeds when email sending is simply not configured (skipped)", async () => {
-    sendEmailMock.mockResolvedValue({ ok: false, skipped: true });
-
-    const res = await demoRequestPOST(req("POST", VALID_BODY));
-    expect(res.status).toBe(200);
   });
 });
 

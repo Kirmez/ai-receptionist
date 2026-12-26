@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Sora } from "next/font/google";
 import CookieConsentBanner from "@/components/CookieConsentBanner";
+import { SITE_URL } from "@/constants/site";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -19,10 +20,8 @@ const sora = Sora({
   weight: ["500", "600", "700"],
 });
 
-const siteUrl = "https://www.airila.es";
-
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Recepcionista con IA para clínicas estéticas | AIrila",
     template: "%s | AIrila",
@@ -36,13 +35,6 @@ export const metadata: Metadata = {
     "reservas de citas automáticas",
     "recepcionista IA WhatsApp clínica",
   ],
-  alternates: {
-    canonical: "/",
-    languages: {
-      es: "/",
-      en: "/en",
-    },
-  },
   icons: {
     icon: [
       { url: "/images/favicon.ico", sizes: "any" },
@@ -64,7 +56,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "es_ES",
-    url: siteUrl,
+    url: SITE_URL,
     siteName: "AIrila",
     title: "Recepcionista con IA para clínicas estéticas | AIrila",
     description:

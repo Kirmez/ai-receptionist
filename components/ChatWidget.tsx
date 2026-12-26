@@ -452,13 +452,15 @@ export default function ChatWidget({
   }, [messages, loading, isOpen]);
 
   if (!isOpen) {
+    // Only on screens wide enough for it to sit beside the text. On smaller
+    // ones the button is in the header (Nav).
     return (
       <button
         id="chat-widget-bubble"
         type="button"
         onClick={() => openChat()}
         aria-label={t.openChat}
-        className="fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-violet-strong text-white shadow-lg transition-colors hover:bg-violet-deep"
+        className="fixed bottom-5 right-5 z-40 hidden h-14 w-14 items-center justify-center rounded-full bg-violet-strong text-white shadow-lg transition-colors hover:bg-violet-deep xl:flex"
       >
         <MessageCircle className="h-6 w-6" aria-hidden />
       </button>

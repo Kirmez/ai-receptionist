@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import LandingPage from "@/components/landing/LandingPage";
 
 export const metadata: Metadata = {
-  title: "AI Receptionist for Aesthetic Clinics | AIrila",
+  // The root layout adds "| AIrila".
+  title: "AI Receptionist for Aesthetic Clinics",
   description:
     "An AI receptionist that answers your patients on WhatsApp and Instagram and books appointments in your Google Calendar, 24 hours a day.",
   keywords: [
@@ -17,6 +18,7 @@ export const metadata: Metadata = {
     languages: {
       es: "/",
       en: "/en",
+      "x-default": "/",
     },
   },
   openGraph: {

@@ -597,33 +597,41 @@ describe("photos", () => {
 });
 
 describe("generatePhotoHandoffReply", () => {
+  const INTRO = "Hola, soy el asistente virtual con IA de Beauty Clinic Madrid.";
   const photoOnly = [user("[The customer sent a photo. You cannot see it and must not describe, assess, or comment on it.]")];
 
-  it("sends the owner's custom message verbatim without calling the model", async () => {
+  it("sends the owner's custom message without calling the model, after the AI introduction if it's the first reply", async () => {
     const { generatePhotoHandoffReply } = await import("@/lib/aiReceptionist");
-    const reply = await generatePhotoHandoffReply(BUSINESS_ID, photoOnly, "  Hola, lo revisamos  ");
-    expect(reply).toBe("Hola, lo revisamos");
+    const later = [user("Hola"), { role: "assistant" as const, content: "¿En qué te ayudo?" }, ...photoOnly];
+    expect(await generatePhotoHandoffReply(BUSINESS_ID, later, "  Lo revisamos  ")).toBe("Lo revisamos");
+    expect(await generatePhotoHandoffReply(BUSINESS_ID, photoOnly, "Lo revisamos")).toBe(`${INTRO} Lo revisamos`);
     expect(openaiCreateMock).not.toHaveBeenCalled();
   });
 
   it("Spanish conversation: sends the assessment template verbatim, no model call", async () => {
     const { generatePhotoHandoffReply, DEFAULT_PHOTO_HANDOFF_MESSAGE } = await import("@/lib/aiReceptionist");
     const reply = await generatePhotoHandoffReply(BUSINESS_ID, [user("Hola, ¿qué tal? Os envío una foto"), ...photoOnly]);
-    expect(reply).toBe(DEFAULT_PHOTO_HANDOFF_MESSAGE);
+    expect(reply).toBe(`${INTRO} ${DEFAULT_PHOTO_HANDOFF_MESSAGE}`);
     expect(openaiCreateMock).not.toHaveBeenCalled();
+  });
+
+  it("later in the conversation the template goes without the introduction", async () => {
+    const { generatePhotoHandoffReply, DEFAULT_PHOTO_HANDOFF_MESSAGE } = await import("@/lib/aiReceptionist");
+    const later = [user("Hola"), { role: "assistant" as const, content: "¿En qué te ayudo?" }, ...photoOnly];
+    expect(await generatePhotoHandoffReply(BUSINESS_ID, later)).toBe(DEFAULT_PHOTO_HANDOFF_MESSAGE);
   });
 
   it("quote-based business (booking off): promises a presupuesto instead", async () => {
     setMocks({ business: { booking_enabled: false } });
     const { generatePhotoHandoffReply, DEFAULT_PHOTO_HANDOFF_MESSAGE_QUOTE } = await import("@/lib/aiReceptionist");
     const reply = await generatePhotoHandoffReply(BUSINESS_ID, photoOnly);
-    expect(reply).toBe(DEFAULT_PHOTO_HANDOFF_MESSAGE_QUOTE);
+    expect(reply).toBe(`${INTRO} ${DEFAULT_PHOTO_HANDOFF_MESSAGE_QUOTE}`);
     expect(reply).toContain("presupuesto");
   });
 
   it("photo-only first message uses the business default language, not the placeholder's English", async () => {
     const { generatePhotoHandoffReply, DEFAULT_PHOTO_HANDOFF_MESSAGE } = await import("@/lib/aiReceptionist");
-    expect(await generatePhotoHandoffReply(BUSINESS_ID, photoOnly)).toBe(DEFAULT_PHOTO_HANDOFF_MESSAGE);
+    expect(await generatePhotoHandoffReply(BUSINESS_ID, photoOnly)).toBe(`${INTRO} ${DEFAULT_PHOTO_HANDOFF_MESSAGE}`);
 
     const context = await getBusinessContext(BUSINESS_ID, photoOnly);
     expect(context).toContain("Reply in Spanish");
@@ -656,7 +664,7 @@ describe("generatePhotoHandoffReply", () => {
     const reply = await generatePhotoHandoffReply(BUSINESS_ID, [
       user("Hello, I would like some information about your treatments please"),
     ]);
-    expect(reply).toBe(DEFAULT_PHOTO_HANDOFF_MESSAGE);
+    expect(reply).toBe(`${INTRO} ${DEFAULT_PHOTO_HANDOFF_MESSAGE}`);
   });
 });
 
@@ -762,5 +770,54 @@ describe("generateAiReplyDetailed — structured needs-human signal", () => {
     const { generateAiReply } = await import("@/lib/aiReceptionist");
     openaiCreateMock.mockResolvedValue({ output_text: JSON.stringify({ reply: "Texto", needs_human: "complaint" }) });
     expect(await generateAiReply(BUSINESS_ID, [user("hola")])).toBe("Texto");
+  });
+});
+
+describe("the AI says it's an AI, once", () => {
+  const LANGUAGES = [
+    ["Spanish", "Hola, ¿tenéis cita mañana?", "Hola, soy el asistente virtual con IA de Beauty Clinic Madrid."],
+    ["English", "Hi, how much is a facial?", "Hi, I'm the AI virtual assistant of Beauty Clinic Madrid."],
+    ["Russian", "Здравствуйте, сколько стоит чистка?", "Здравствуйте, я виртуальный ИИ-ассистент Beauty Clinic Madrid."],
+    ["Ukrainian", "Добрий день, хочу записатися", "Вітаю, я віртуальний ШІ-асистент Beauty Clinic Madrid."],
+  ];
+
+  async function instructionsFor(messages: ChatMessage[]): Promise<string> {
+    await generateAiReply(BUSINESS_ID, messages);
+    return openaiCreateMock.mock.lastCall?.[0].instructions;
+  }
+
+  it.each(LANGUAGES)("%s: first reply begins with the introduction", async (_language, text, intro) => {
+    const instructions = await instructionsFor([user(text)]);
+    expect(instructions).toContain("FIRST reply in this conversation");
+    expect(instructions).toContain(`"${intro}"`);
+    // Several messages before the first reply still count as the first.
+    expect(await instructionsFor([user(text), user(text)])).toContain(`"${intro}"`);
+  });
+
+  it.each(LANGUAGES)("%s: later replies never introduce themselves again", async (_language, text, intro) => {
+    const instructions = await instructionsFor([
+      user(text),
+      { role: "assistant", content: `${intro} ...` },
+      user(text),
+    ]);
+    expect(instructions).toContain("do NOT introduce yourself");
+    expect(instructions).not.toContain(intro);
+    expect(instructions).not.toContain("FIRST reply");
+  });
+
+  it("translates the introduction when the model decides the language", async () => {
+    const instructions = await instructionsFor([user("Здравейте, искам да запиша час")]);
+    expect(instructions).toContain("translated into the language of your reply");
+  });
+
+  it("first or later, answers honestly when asked and offers our team", async () => {
+    for (const messages of [
+      [user("¿Eres una persona o un bot?")],
+      [user("Hola"), { role: "assistant" as const, content: "¿En qué te ayudo?" }, user("Ты бот?")],
+    ]) {
+      const instructions = await instructionsFor(messages);
+      expect(instructions).toMatch(/honestly that you are an AI virtual assistant and offer to pass them to\s+our team/);
+      expect(instructions).toContain("Never claim or imply that you are a person");
+    }
   });
 });

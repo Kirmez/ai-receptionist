@@ -567,7 +567,7 @@ const en: Dictionary = {
       "When a customer sends a photo, the AI replies once saying it is an automated assistant and that a professional will review it, then pauses so your team can answer from Conversations. The AI never looks at or comments on photos.",
     messageLabel: "Custom confirmation message (optional)",
     messageHelp:
-      "Sent exactly as written. Leave empty to use the default message, adapted to your business and translated to the customer's language.",
+      "Sent exactly as written (if it's the first reply, after the AI introduces itself). Leave empty to use the default message, adapted to your business and translated to the customer's language.",
     messagePlaceholder:
       "Gracias por la foto. Soy un asistente virtual, no un profesional, así que no puedo valorarla. Un miembro de nuestro equipo la revisará y te dará su valoración lo antes posible.",
     save: "Save",
@@ -968,7 +968,7 @@ const es: Dictionary = {
       "Cuando un cliente envía una foto, la IA responde una vez diciendo que es un asistente automático y que un profesional la revisará, y después se pausa para que tu equipo responda desde Conversaciones. La IA nunca mira ni comenta las fotos.",
     messageLabel: "Mensaje de confirmación personalizado (opcional)",
     messageHelp:
-      "Se envía tal cual. Déjalo vacío para usar el mensaje por defecto, adaptado a tu negocio y traducido al idioma del cliente.",
+      "Se envía tal cual (si es la primera respuesta, después de que la IA se presente). Déjalo vacío para usar el mensaje por defecto, adaptado a tu negocio y traducido al idioma del cliente.",
     messagePlaceholder:
       "Gracias por la foto. Soy un asistente virtual, no un profesional, así que no puedo valorarla. Un miembro de nuestro equipo la revisará y te dará su valoración lo antes posible.",
     save: "Guardar",

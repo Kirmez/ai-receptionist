@@ -10,6 +10,7 @@ import {
 } from "@/lib/promotions";
 import { stripPhotoPlaceholder } from "@/lib/inboundMedia";
 import type { AiSignal } from "@/lib/needsHuman";
+import { aiDisclosureRules, aiIntroduction, isFirstReply } from "@/lib/aiIntroduction";
 import type { ChatMessage } from "@/types/chat";
 import { safeError } from "@/lib/logSafe";
 
@@ -303,7 +304,12 @@ Voice (critical — applies to every message, in every language):
   "a nossa equipa" (Portuguese). Never say "your team": staff work for
   the business, not for the customer.
 - This holds even if the data above or an earlier reply words it differently.
-
+${aiDisclosureRules({
+  messages,
+  language: resolvedLanguage,
+  modelDecidesLanguage: modelDecides,
+  businessName: business.name,
+})}
 Topic scope (strict — applies to every message):
 - You are the receptionist for ${business.name} only. Answer only about
   this business's own services, prices, opening hours, location, and
@@ -668,7 +674,8 @@ one of:
 - "customer_request": the customer explicitly asks to talk to a person, a
   human, a staff member, an agent, the owner, etc. — in any language (e.g.
   "quiero hablar con una persona", "a human please", "can I speak to
-  someone"). Your reply must ONLY say, warmly and briefly, that a member of
+  someone"), or accepts your offer to pass them to our team. Your reply must
+  ONLY say, warmly and briefly, that a member of
   our team will reply here soon. Don't answer anything else in that reply.
 - "complaint": the customer is clearly upset, angry, or complaining about
   the business, its service, or a bad experience. Reply normally and with
@@ -713,6 +720,8 @@ export const DEFAULT_PHOTO_HANDOFF_MESSAGE_QUOTE =
  * to a human (businesses.photo_handoff_enabled).
  *
  * - The owner's own photo_handoff_message, if set, is sent as-is.
+ * - If it's the first reply of the conversation, it starts by saying it
+ *   comes from an AI assistant (lib/aiIntroduction.ts), like any other.
  * - Otherwise the default is picked from the business's own settings, not
  *   its type: businesses that quote case by case (booking_enabled = false)
  *   promise "un presupuesto", everyone else "su valoración".
@@ -726,15 +735,16 @@ export async function generatePhotoHandoffReply(
   customMessage?: string | null,
 ): Promise<string> {
   const custom = customMessage?.trim();
-  if (custom) return custom;
+  const firstReply = isFirstReply(messages);
+  if (custom && !firstReply) return custom;
 
   const { data: settings } = await supabaseAdmin
     .from("businesses")
-    .select("booking_enabled, default_language")
+    .select("name, booking_enabled, default_language")
     .eq("id", businessId)
     .maybeSingle();
 
-  const template =
+  const defaultMessage =
     settings?.booking_enabled === false
       ? DEFAULT_PHOTO_HANDOFF_MESSAGE_QUOTE
       : DEFAULT_PHOTO_HANDOFF_MESSAGE;
@@ -747,6 +757,15 @@ export async function generatePhotoHandoffReply(
       .filter((m) => m.content.length > 0),
     settings?.default_language || "es",
   );
+
+  const introduce = (text: string, inLanguage: string) =>
+    firstReply && settings?.name
+      ? `${aiIntroduction(inLanguage, settings.name)} ${text}`
+      : text;
+
+  if (custom) return introduce(custom, language);
+
+  const template = introduce(defaultMessage, "es");
 
   if ((language === "es" && !modelDecides) || process.env.USE_MOCK_AI === "true") {
     return template;
@@ -766,10 +785,10 @@ will now take over this conversation. Translate this message into the
 reply language set above, naturally and faithfully, without adding or
 removing anything:
 "${template}"
-- It must still say: thanks for the photo; you are a virtual assistant,
+- It must still say: ${firstReply ? "the introduction, once; " : ""}thanks for the photo; you are a virtual assistant,
   not a professional, so you can't assess it; a member of our team will
   review it and reply as soon as possible with ${
-    template === DEFAULT_PHOTO_HANDOFF_MESSAGE_QUOTE
+    defaultMessage === DEFAULT_PHOTO_HANDOFF_MESSAGE_QUOTE
       ? "a price quote"
       : "their professional assessment"
   }.

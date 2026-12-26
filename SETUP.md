@@ -136,5 +136,10 @@ Set `CRON_SECRET` in Vercel; Vercel Cron sends it automatically as a Bearer
 token. To run one manually: `curl -H "Authorization: Bearer $CRON_SECRET" \
 https://YOUR-DOMAIN/api/cron/reminders`.
 
+The landing page's demo form emails `hello@airila.es` through Resend and
+needs `RESEND_API_KEY` + `EMAIL_FROM` too. Every request is also saved in
+`demo_requests` (migration `0028_demo_requests.sql`), whether or not the
+email goes out.
+
 For the weekly report email, set `RESEND_API_KEY` + `EMAIL_FROM` (optional —
 otherwise it sends via WhatsApp only).

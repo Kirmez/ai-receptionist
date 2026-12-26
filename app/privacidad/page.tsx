@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   },
 };
 
-const LAST_UPDATED = "8 de julio de 2026";
+const LAST_UPDATED = "26 de diciembre de 2026";
 
 function Section({
   title,
@@ -67,8 +67,9 @@ export default function PrivacyPage() {
             Esta política explica qué datos recopila {BRAND_NAME}, con qué
             finalidad los tratamos y qué derechos tienes al respecto, tanto si
             eres una clínica que utiliza {BRAND_NAME} como si eres un paciente
-            que conversa con la recepcionista con IA en la web de una clínica
-            cliente. {BRAND_NAME} está diseñado teniendo en cuenta la
+            que conversa con la recepcionista con IA de una clínica cliente por
+            WhatsApp o Instagram, o si pruebas el chat de demostración de esta
+            web. {BRAND_NAME} está diseñado teniendo en cuenta la
             privacidad y la gestión responsable de los datos, pero esta
             página no sustituye el asesoramiento legal: cada clínica es
             responsable de cumplir con la normativa aplicable a su actividad.
@@ -99,7 +100,7 @@ export default function PrivacyPage() {
                 </li>
                 <li>
                   <span className="font-medium text-charcoal">
-                    Datos de pacientes o visitantes web:
+                    Datos de pacientes y de quienes prueban el chat de demostración:
                   </span>{" "}
                   nombre, teléfono, email, tratamiento de interés, fecha
                   preferida y el contenido de la conversación con la

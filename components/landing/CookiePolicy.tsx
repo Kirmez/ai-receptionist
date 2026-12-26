@@ -16,10 +16,10 @@ const copy = {
     rows: [
       ["cookie_consent", "Recuerda tu elección en el aviso de cookies.", "1 año"],
       ["site_locale", "Recuerda el idioma de las páginas de acceso para clínicas.", "1 año"],
-      ["sb-…", "Mantiene la sesión iniciada en el panel de la clínica (Supabase).", "Mientras dure la sesión"],
-      ["Conexión con Instagram", "Protege el proceso cuando una clínica conecta su cuenta de Instagram.", "Unos minutos"],
+      ["sb-…", "Mantiene la sesión iniciada en el panel de la clínica (Supabase).", "Hasta que cierres sesión (máximo 400 días)"],
+      ["ig_oauth_state", "Protege el proceso cuando una clínica conecta su cuenta de Instagram.", "10 minutos"],
       ["ai_receptionist_visitor_id (almacenamiento local)", "Recupera tu conversación con el asistente de demostración.", "Hasta que lo borres"],
-      ["Lista de configuración (almacenamiento local)", "Recuerda en el panel si la clínica ha ocultado la lista de configuración.", "Hasta que lo borres"],
+      ["setup_checklist_dismissed_… (almacenamiento local)", "Recuerda en el panel si la clínica ha ocultado la lista de configuración.", "Hasta que lo borres"],
     ],
     manageTitle: "Cómo borrarlas",
     manage:
@@ -34,10 +34,10 @@ const copy = {
     rows: [
       ["cookie_consent", "Remembers your choice in the cookie notice.", "1 year"],
       ["site_locale", "Remembers the language of the clinic sign-in pages.", "1 year"],
-      ["sb-…", "Keeps you signed in to the clinic dashboard (Supabase).", "While the session lasts"],
-      ["Instagram connection", "Protects the process when a clinic connects its Instagram account.", "A few minutes"],
+      ["sb-…", "Keeps you signed in to the clinic dashboard (Supabase).", "Until you sign out (400 days at most)"],
+      ["ig_oauth_state", "Protects the process when a clinic connects its Instagram account.", "10 minutes"],
       ["ai_receptionist_visitor_id (local storage)", "Brings back your conversation with the demo assistant.", "Until you delete it"],
-      ["Setup checklist (local storage)", "Remembers in the dashboard whether the clinic has hidden the setup checklist.", "Until you delete it"],
+      ["setup_checklist_dismissed_… (local storage)", "Remembers in the dashboard whether the clinic has hidden the setup checklist.", "Until you delete it"],
     ],
     manageTitle: "How to delete them",
     manage:

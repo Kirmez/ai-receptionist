@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   },
 };
 
-const LAST_UPDATED = "July 8, 2026";
+const LAST_UPDATED = "December 26, 2026";
 
 function Section({
   title,
@@ -66,8 +66,9 @@ export default function PrivacyPageEn() {
           <p className="mt-6 text-sm leading-relaxed text-charcoal-soft sm:text-base">
             This policy explains what data {BRAND_NAME} collects, why we
             process it, and what rights you have over it — whether you&apos;re a
-            clinic using {BRAND_NAME} or a patient chatting with the AI
-            receptionist on a client clinic&apos;s website. {BRAND_NAME} is
+            clinic using {BRAND_NAME}, a patient chatting with a client
+            clinic&apos;s AI receptionist on WhatsApp or Instagram, or someone
+            trying the demo chat on this website. {BRAND_NAME} is
             designed with privacy and responsible data handling in mind, but
             this page does not replace legal advice: each clinic is
             responsible for complying with the regulations applicable to its
@@ -98,7 +99,7 @@ export default function PrivacyPageEn() {
                 </li>
                 <li>
                   <span className="font-medium text-charcoal">
-                    Patient or website visitor data:
+                    Data from patients and people who try the demo chat:
                   </span>{" "}
                   name, phone, email, treatment of interest, preferred date
                   and the content of the conversation with the AI

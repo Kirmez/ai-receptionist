@@ -37,7 +37,7 @@ const copy: Record<
       { from: "patient", text: "Hola, ¿tenéis hueco esta semana para una valoración?" },
       {
         from: "assistant",
-        text: "¡Hola! Sí, el jueves tenemos hueco a las 17:00 y a las 18:30. ¿Cuál prefieres?",
+        text: "Hola, soy el asistente virtual con IA de la clínica. El jueves tenemos hueco a las 17:00 y a las 18:30. ¿Cuál prefieres?",
       },
       { from: "patient", text: "A las 17:00. Soy Laura." },
       { from: "assistant", text: "Perfecto, Laura. ¿Te confirmo la valoración el jueves a las 17:00?" },
@@ -60,7 +60,7 @@ const copy: Record<
       { from: "patient", text: "Hi, do you have an opening this week for a consultation?" },
       {
         from: "assistant",
-        text: "Hi! Yes, on Thursday we have 5:00 PM and 6:30 PM. Which do you prefer?",
+        text: "Hi, I'm the clinic's AI virtual assistant. On Thursday we have 5:00 PM and 6:30 PM. Which do you prefer?",
       },
       { from: "patient", text: "5:00 PM. I'm Laura." },
       { from: "assistant", text: "Perfect, Laura. Shall I confirm your consultation for Thursday at 5:00 PM?" },

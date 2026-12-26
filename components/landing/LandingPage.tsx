@@ -1,5 +1,6 @@
 import ChatWidget from "@/components/ChatWidget";
 import type { SiteLocale } from "@/lib/i18n/site";
+import StructuredData from "./StructuredData";
 import Nav from "./Nav";
 import Hero from "./Hero";
 import TrustStrip from "./TrustStrip";
@@ -18,7 +19,8 @@ export default function LandingPage({ locale }: { locale: SiteLocale }) {
   return (
     // The root layout's <html> is always lang="es".
     <div lang={locale} className="public-site bg-ivory">
-      <Nav locale={locale} />
+      <StructuredData locale={locale} />
+      <Nav locale={locale} hasDemoChat />
       <main>
         <Hero locale={locale} />
         <TrustStrip locale={locale} />

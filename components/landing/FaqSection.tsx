@@ -33,7 +33,7 @@ const copy = {
       {
         question: "¿Dice que es una IA?",
         answer:
-          "En la demo de esta página, sí: lo dice en su primer mensaje. En la demo personalizada te enseñamos cómo se presenta a tus pacientes.",
+          "Sí, en todos los canales. Se presenta como asistente virtual con IA en su primer mensaje y, si un paciente pregunta si es una persona, dice la verdad y le ofrece pasarle con tu equipo.",
       },
       {
         question: "¿Puede mi equipo continuar una conversación?",
@@ -80,7 +80,7 @@ const copy = {
       {
         question: "Does it say it's an AI?",
         answer:
-          "In the demo on this page, yes: it says so in its first message. In your personal demo we'll show you how it introduces itself to your patients.",
+          "Yes, on every channel. It introduces itself as an AI virtual assistant in its first message and, if a patient asks whether it's a person, it tells the truth and offers to pass them to your team.",
       },
       {
         question: "Can my team take over a conversation?",

@@ -4,6 +4,7 @@ import { sendEmail } from "@/lib/email";
 import { CONTACT_EMAIL } from "@/constants/landing";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/rateLimit";
 import { safeError } from "@/lib/logSafe";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 export const runtime = "nodejs";
 
@@ -46,6 +47,24 @@ export async function POST(req: NextRequest) {
     const { name, clinic, email, phone, objective, contactMethod } =
       parsed.data;
 
+    // Saved before emailing, so no request is lost if the email fails.
+    const { data: saved, error: saveError } = await supabaseAdmin
+      .from("demo_requests")
+      .insert({
+        name,
+        clinic,
+        email,
+        phone: phone || null,
+        contact_method: contactMethod,
+        objective: objective || null,
+      })
+      .select("id")
+      .single();
+
+    if (saveError || !saved) {
+      console.error("[demo request] could not save to the database:", safeError(saveError));
+    }
+
     const html = `
       <h2>Nueva solicitud de demo</h2>
       <ul>
@@ -64,11 +83,29 @@ export async function POST(req: NextRequest) {
       html,
     );
 
-    if (!result.ok && !result.skipped) {
-      return NextResponse.json(
-        { error: result.error || "Could not send demo request" },
-        { status: 500 },
+    if (result.ok && saved) {
+      const { error: updateError } = await supabaseAdmin
+        .from("demo_requests")
+        .update({ email_sent: true })
+        .eq("id", saved.id);
+      if (updateError) {
+        console.error("[demo request] could not mark as emailed:", safeError(updateError));
+      }
+    }
+
+    if (!result.ok) {
+      const reason = result.skipped
+        ? "RESEND_API_KEY or EMAIL_FROM is not configured"
+        : safeError(result.error);
+      console.error(
+        `[demo request] EMAIL NOT SENT, ${saved ? `saved as demo_requests ${saved.id}` : "AND NOT SAVED"}:`,
+        reason,
       );
+    }
+
+    // Neither saved nor emailed: the visitor must know it didn't arrive.
+    if (!result.ok && !saved) {
+      return NextResponse.json({ error: "Could not send demo request" }, { status: 500 });
     }
 
     return NextResponse.json({ success: true });
